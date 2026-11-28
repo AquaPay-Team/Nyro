@@ -64,11 +64,11 @@ export function ServicesSkeleton() {
         <Skeleton className="w-20 h-7 rounded-full" />
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-3">
+      <div className="flex gap-4 overflow-x-auto pb-2 pt-0.5">
         {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => (
           <div
             key={i}
-            className="rounded-2xl border border-borderDefault bg-surface p-5 min-h-[162px] flex flex-col justify-between shadow-xs"
+            className="w-[260px] sm:w-[275px] shrink-0 rounded-2xl border border-borderDefault bg-surface p-5 min-h-[162px] flex flex-col justify-between shadow-xs"
           >
             <div className="flex items-center justify-between">
               <Skeleton className="size-10 rounded-full" />
