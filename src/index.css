@@ -1,0 +1,340 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-panel: var(--panel);
+  --color-line: var(--line);
+  --color-ink: var(--text);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-pos: var(--pos);
+  --color-neg: var(--neg);
+  --color-warn: var(--warn);
+
+  --color-s1: var(--s1);
+  --color-s2: var(--s2);
+  --color-s3: var(--s3);
+  --color-s4: var(--s4);
+
+  --text-caption: 0.75rem;
+  --text-body-sm: 0.8125rem;
+  --text-body: 0.875rem;
+  --text-body-lg: 1rem;
+  --text-title-sm: 1.125rem;
+  --text-title: 1.625rem;
+  --text-display: 2.125rem;
+}
+
+@theme {
+  --color-c1: #14213f;
+  --color-c1e: #3b56a9;
+  --color-c2: #3b56a9;
+  --color-c2e: #2b4290;
+  --color-c3: #c94a22;
+  --color-c3e: #a8381a;
+}
+
+/* ==========================================================================
+   DESIGN TOKENS: NYRO TECHNOLOGIES SIGNATURE PALETTE (LIGHT MODE DEFAULT)
+   - Deep Midnight Navy: #0F1E3D / #0B162C
+   - Royal Cobalt Blue:  #2E489E / #3652B3
+   - Vibrant Vermilion:  #E6552B / #F06236
+   - Warm Alabaster:     #F4F1EC / #EAE5DC
+   ========================================================================== */
+:root {
+  --bg: #f8fafc;
+  --panel: #ffffff;
+  --line: #e2e8f0;
+  --text: #0f172a;
+  --muted: #64748b;
+  --accent: #152c69;
+  --accent-soft: #eff6ff;
+  --pos: #059669;
+  --neg: #dc2626;
+  --warn: #d97706;
+
+  --s1: #152c69;
+  --s2: #1d4ed8;
+  --s3: #e6552b;
+  --s4: #64748b;
+
+  --bg-canvas: #f8fafc;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f1f5f9;
+  --border-default: #e2e8f0;
+  --border-subtle: #f8fafc;
+
+  --brand-navy: #0f172a;
+  --brand-primary: #152c69;
+  --brand-primary-hover: #0f1e48;
+  --brand-tint: #eef2fb;
+  --brand-accent: #e6552b;
+
+  --text-primary: #0f172a;
+  --text-secondary: #334155;
+  --text-muted: #64748b;
+
+  --shadow-card: 0 1px 3px 0 rgba(0, 0, 0, 0.05), 0 1px 2px -1px rgba(0, 0, 0, 0.05);
+  --nav-active-bg: #152c69;
+  --nav-active-text: #ffffff;
+
+  /* Deep Brand Gradients for Top 3 Balance Cards matching user reference image */
+  --card-bal-1: radial-gradient(115% 100% at 100% 0%, rgba(46, 72, 158, 0.44) 0%, transparent 62%), linear-gradient(145deg, #18274B 0%, #0E172E 100%);
+  --card-bal-2: radial-gradient(110% 100% at 100% 100%, rgba(86, 130, 245, 0.45) 0%, transparent 60%), linear-gradient(145deg, #183278 0%, #284AB0 58%, #3A63CE 100%);
+  --card-bal-3: radial-gradient(115% 110% at 100% 100%, rgba(230, 85, 43, 0.65) 0%, rgba(164, 59, 44, 0.35) 45%, transparent 72%), linear-gradient(145deg, #211C2E 0%, #3A2635 55%, #75342D 100%);
+
+  /* Satin Alabaster & Brand Tinted Service Tiles */
+  --service-tile-bg: #ffffff;
+  --service-tile-border: #e2e8f0;
+  --service-tile-hover-bg: #ffffff;
+  --service-tile-hover-border: #152c69;
+
+  /* Multi-stop Satin Metric Cards */
+  --metric-1-bg: linear-gradient(135deg, #ffffff 0%, #f0f3fa 100%);
+  --metric-2-bg: linear-gradient(135deg, #ffffff 0%, #eef2fb 100%);
+  --metric-3-bg: linear-gradient(135deg, #ffffff 0%, #f6f3ee 100%);
+  --metric-4-bg: linear-gradient(135deg, #ffffff 0%, #fdf2ee 100%);
+
+  --sheen-color: rgba(21, 44, 105, 0.07);
+}
+
+/* ==========================================================================
+   NYRO MIDNIGHT DARK MODE (EXECUTIVE PRESENTATION THEME)
+   ========================================================================== */
+[data-theme="dark"],
+.dark {
+  --bg: #0c1430;
+  --panel: #14213f;
+  --line: #27355c;
+  --text: #f4f1ea;
+  --muted: #a9b3cc;
+  --accent: #8fa5ea;
+  --accent-soft: #1e2d5a;
+  --pos: #4ade9b;
+  --neg: #ff9a78;
+  --warn: #f5b94a;
+
+  --s1: #c9d2f0;
+  --s2: #8fa5ea;
+  --s3: #ff8a5c;
+  --s4: #6f86c9;
+
+  --bg-canvas: #091122;
+  --bg-surface: #0F1E3D;
+  --bg-subtle: #14264B;
+  --border-default: #1E335E;
+  --border-subtle: #172A50;
+
+  --brand-navy: #0B162C;
+  --brand-primary: #4B6BD1;
+  --brand-primary-hover: #5D7CE0;
+  --brand-tint: rgba(46, 72, 158, 0.25);
+  --brand-accent: #F06236;
+
+  --text-primary: #F4F1EC;
+  --text-secondary: #B8C2D6;
+  --text-muted: #7C8BA8;
+
+  --shadow-card: 0 8px 24px -4px rgba(4, 9, 20, 0.45);
+  --nav-active-bg: linear-gradient(135deg, #2E489E 0%, #E6552B 145%);
+  --nav-active-text: #FFFFFF;
+
+  --card-bal-1: linear-gradient(135deg, #070E1D 0%, #12244A 58%, #2E489E 120%);
+  --card-bal-2: linear-gradient(135deg, #16295C 0%, #2E489E 65%, #4464C9 100%);
+  --card-bal-3: linear-gradient(135deg, #121E3A 0%, #522833 55%, #E6552B 120%);
+
+  --service-tile-bg: linear-gradient(145deg, #132447 0%, #0E1B36 100%);
+  --service-tile-border: #1E335E;
+  --service-tile-hover-bg: linear-gradient(145deg, #192E59 0%, #142547 100%);
+  --service-tile-hover-border: #F06236;
+
+  --metric-1-bg: linear-gradient(135deg, #122347 0%, #0F1E3D 100%);
+  --metric-2-bg: linear-gradient(135deg, #152852 0%, #0F1E3D 100%);
+  --metric-3-bg: linear-gradient(135deg, #132447 0%, #111F3D 100%);
+  --metric-4-bg: linear-gradient(135deg, #212242 0%, #141E3B 100%);
+
+  --sheen-color: rgba(240, 98, 54, 0.12);
+}
+
+/* Custom Color and Background Utility Mappings */
+.bg-canvas { background-color: var(--bg-canvas); }
+.bg-surface { background-color: var(--bg-surface); }
+.bg-subtle { background-color: var(--bg-subtle); }
+.border-borderDefault { border-color: var(--border-default); }
+.border-borderSubtle { border-color: var(--border-subtle); }
+
+.text-brand { color: var(--brand-primary); }
+.hover\:text-brand:hover { color: var(--brand-primary); }
+.bg-brand { background-color: var(--brand-primary); }
+.bg-brandTint { background-color: var(--brand-tint); }
+.border-brand { border-color: var(--brand-primary); }
+
+.text-inkPrimary { color: var(--text-primary); }
+.text-inkSecondary { color: var(--text-secondary); }
+.text-inkMuted { color: var(--text-muted); }
+
+/* Tabular numerals for strict financial alignment */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Base elevated surface card */
+.fintech-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  box-shadow: var(--shadow-card);
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.22s ease, border-color 0.22s ease;
+}
+
+/* Deep NYRO Brand Balance Cards with diagonal ribbon sheen */
+.bal-card {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 10px 25px -6px rgba(15, 30, 61, 0.22);
+  transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.24s ease;
+}
+.bal-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 14px 30px -6px rgba(15, 30, 61, 0.30);
+}
+
+[data-card-theme="signature"] .balance-card-main,
+.balance-card-main,
+.bal-card-1 {
+  background:
+    radial-gradient(115% 100% at 100% 0%, rgba(46, 72, 158, 0.44) 0%, transparent 62%),
+    linear-gradient(145deg, #18274B 0%, #0E172E 100%);
+  box-shadow: 0 18px 34px -14px rgba(15, 30, 61, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+[data-card-theme="signature"] .balance-card-settlement,
+.balance-card-settlement,
+.bal-card-2 {
+  background:
+    radial-gradient(110% 100% at 100% 100%, rgba(86, 130, 245, 0.45) 0%, transparent 60%),
+    linear-gradient(145deg, #183278 0%, #284AB0 58%, #3A63CE 100%);
+  box-shadow: 0 18px 34px -14px rgba(40, 74, 176, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+[data-card-theme="signature"] .balance-card-upi,
+.balance-card-upi,
+.bal-card-3 {
+  background:
+    radial-gradient(115% 110% at 100% 100%, rgba(230, 85, 43, 0.65) 0%, rgba(164, 59, 44, 0.35) 45%, transparent 72%),
+    linear-gradient(145deg, #211C2E 0%, #3A2635 55%, #75342D 100%);
+  box-shadow: 0 18px 34px -14px rgba(117, 52, 45, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+/* Ambient continuous watermark animations (work smoothly without hover) */
+@keyframes watermarkFloat {
+  0%, 100% {
+    transform: translateY(-50%) scale(1) rotate(0deg);
+    opacity: 0.13;
+  }
+  50% {
+    transform: translateY(calc(-50% - 6px)) scale(1.08) rotate(-3deg);
+    opacity: 0.22;
+  }
+}
+
+@keyframes watermarkShift {
+  0%, 100% {
+    transform: translateY(-50%) translateX(0) scale(1);
+    opacity: 0.13;
+  }
+  50% {
+    transform: translateY(calc(-50% - 5px)) translateX(4px) scale(1.06);
+    opacity: 0.22;
+  }
+}
+
+.animate-watermark-float {
+  animation: watermarkFloat 4s ease-in-out infinite;
+}
+
+.animate-watermark-shift {
+  animation: watermarkShift 3.5s ease-in-out infinite;
+}
+
+/* Interactive Sheen Layer for Satin Service & KPI Cards */
+.sheen-card {
+  position: relative;
+  overflow: hidden;
+}
+.sheen-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(260px circle at var(--mouse-x, 50%) var(--mouse-y, 50%), var(--sheen-color), transparent 70%);
+  opacity: 0;
+  transition: opacity 0.25s ease;
+  pointer-events: none;
+}
+.sheen-card:hover::after {
+  opacity: 1;
+}
+
+.service-tile {
+  background: var(--service-tile-bg);
+  border: 1px solid var(--service-tile-border);
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.service-tile:hover {
+  background: var(--service-tile-hover-bg);
+  border-color: var(--service-tile-hover-border);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 18px -4px rgba(15, 30, 61, 0.10);
+}
+.service-tile:hover .service-icon-wrap {
+  background: linear-gradient(135deg, #0F1E3D 0%, #2E489E 100%);
+  color: #FFFFFF;
+  border-color: transparent;
+}
+
+.metric-card-1 { background: var(--metric-1-bg); border-top: 2.5px solid #0F1E3D; }
+.metric-card-2 { background: var(--metric-2-bg); border-top: 2.5px solid #2E489E; }
+.metric-card-3 { background: var(--metric-3-bg); border-top: 2.5px solid #4764B8; }
+.metric-card-4 { background: var(--metric-4-bg); border-top: 2.5px solid #E6552B; }
+
+/* Custom subtle scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #C9C2B6;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #9E9689;
+}
+
+/* Explicit class to completely hide scrollbar while allowing smooth scrolling */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+  width: 0 !important;
+  height: 0 !important;
+}
+.no-scrollbar {
+  -ms-overflow-style: none !important; /* IE and Edge */
+  scrollbar-width: none !important; /* Firefox */
+}
+
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  20%, 60% { transform: translateX(-6px); }
+  40%, 80% { transform: translateX(6px); }
+}
+.animate-shake {
+  animation: shake 0.4s ease-in-out;
+}

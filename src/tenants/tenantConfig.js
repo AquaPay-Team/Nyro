@@ -1,0 +1,110 @@
+/**
+ * Static registry of tenant configurations and fallback defaults.
+ * Each tenant defines branding (name, logo, favicon, document title),
+ * dynamic CSS theme variables, and feature flags.
+ */
+export const TENANT_REGISTRY = {
+  default: {
+    id: 'default',
+    slug: 'default',
+    name: 'NYRO Technologies',
+    shortName: 'NYRO',
+    title: 'NYRO Technologies — Institutional B2B Fintech Portal',
+    favicon: '/favicon.ico',
+    logo: {
+      type: 'svg', // 'svg' or 'image'
+      url: null,
+      markColor: '#2E489E',
+      accentColor: '#E6552B',
+    },
+    theme: {
+      colorPrimary: '#152C69',
+      colorPrimaryHover: '#0F1E48',
+      colorSecondary: '#1D4ED8',
+      colorSecondaryHover: '#1E40AF',
+      colorBrandNavy: '#0F172A',
+      colorBrandTint: '#EEF2FB',
+      radiusBase: '1rem',
+    },
+    features: {
+      enableKyc: true,
+      enableBilling: true,
+      enableRupayUpi: true,
+      enableReports: true,
+      enableCommissionSlabs: true,
+      enableSettlementLedger: true,
+    },
+  },
+  acme: {
+    id: 'acme',
+    slug: 'acme',
+    name: 'Acme Payments',
+    shortName: 'Acme',
+    title: 'Acme Payments Portal',
+    favicon: '/favicon.ico',
+    logo: {
+      type: 'text',
+      text: 'ACME',
+      subtext: 'PAYMENTS',
+      markColor: '#059669',
+      accentColor: '#10B981',
+    },
+    theme: {
+      colorPrimary: '#059669',
+      colorPrimaryHover: '#047857',
+      colorSecondary: '#10B981',
+      colorSecondaryHover: '#059669',
+      colorBrandNavy: '#064E3B',
+      colorBrandTint: '#ECFDF5',
+      radiusBase: '0.75rem',
+    },
+    features: {
+      enableKyc: true,
+      enableBilling: true,
+      enableRupayUpi: false,
+      enableReports: true,
+      enableCommissionSlabs: false,
+      enableSettlementLedger: true,
+    },
+  },
+  globex: {
+    id: 'globex',
+    slug: 'globex',
+    name: 'Globex Financial',
+    shortName: 'Globex',
+    title: 'Globex Financial B2B Platform',
+    favicon: '/favicon.ico',
+    logo: {
+      type: 'text',
+      text: 'GLOBEX',
+      subtext: 'FINANCIAL',
+      markColor: '#7C3AED',
+      accentColor: '#EC4899',
+    },
+    theme: {
+      colorPrimary: '#7C3AED',
+      colorPrimaryHover: '#6D28D9',
+      colorSecondary: '#EC4899',
+      colorSecondaryHover: '#DB2777',
+      colorBrandNavy: '#2E1065',
+      colorBrandTint: '#F5F3FF',
+      radiusBase: '1.25rem',
+    },
+    features: {
+      enableKyc: true,
+      enableBilling: false,
+      enableRupayUpi: true,
+      enableReports: true,
+      enableCommissionSlabs: true,
+      enableSettlementLedger: false,
+    },
+  },
+}
+
+/**
+ * Get tenant config by slug with automatic fallback to 'default'.
+ */
+export function getTenantConfig(slug) {
+  const normalized = (slug || '').toLowerCase()
+  return TENANT_REGISTRY[normalized] || TENANT_REGISTRY.default
+}

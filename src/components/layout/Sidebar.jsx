@@ -1,0 +1,275 @@
+import { useState } from 'react'
+import Logo from '../common/Logo'
+import { navigationConfig } from '../../data/dashboardData'
+
+export default function Sidebar({
+  sidebarOpen,
+  onCloseSidebar,
+  currentView = 'dashboard',
+  onViewChange,
+  onOpenModal,
+  onOpenRupayModal,
+  onFilterChange,
+  onShowToast,
+  onLogout,
+}) {
+  const [openSubmenu, setOpenSubmenu] = useState(() => {
+    if (currentView === 'rupay-upi' || currentView === 'transfer-return') {
+      return 'sub-fund'
+    }
+    return 'sub-fund'
+  })
+  const [notifExpanded, setNotifExpanded] = useState(false)
+
+  const toggleSubmenu = (id) => {
+    setOpenSubmenu((prev) => (prev === id ? null : id))
+  }
+
+  const renderIcon = (iconName) => {
+    switch (iconName) {
+      case 'dashboard':
+        return (
+          <svg className="w-[18px] h-[18px] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <rect x="3" y="4" width="18" height="16" rx="2" />
+            <path d="M3 10h18" />
+            <path d="M9 15h2" />
+          </svg>
+        )
+      case 'fund':
+        return (
+          <svg className="w-[18px] h-[18px] text-inkMuted" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="12" cy="12" r="9" />
+            <path d="M9 8h6M9 11.5h6M13.5 11.5c0 2.5-4.5 2.5-4.5 2.5l5 4" />
+          </svg>
+        )
+      case 'services':
+        return (
+          <svg className="w-[18px] h-[18px] text-inkMuted" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <rect x="3" y="3" width="7" height="7" rx="1.5" />
+            <rect x="14" y="3" width="7" height="7" rx="1.5" />
+            <rect x="14" y="14" width="7" height="7" rx="1.5" />
+            <rect x="3" y="14" width="7" height="7" rx="1.5" />
+          </svg>
+        )
+      case 'report':
+        return (
+          <svg className="w-[18px] h-[18px] text-inkMuted" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+            <polyline points="14 2 14 8 20 8" />
+            <line x1="8" y1="13" x2="16" y2="13" />
+            <line x1="8" y1="17" x2="13" y2="17" />
+          </svg>
+        )
+      case 'statement':
+        return (
+          <svg className="w-[18px] h-[18px] text-inkMuted" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+          </svg>
+        )
+      default:
+        return null
+    }
+  }
+
+  const handleSubItemClick = (item) => {
+    if (item.action === 'view') {
+      onViewChange?.(item.view)
+      onShowToast?.(`Opened ${item.label}`)
+    } else if (item.action === 'modal') {
+      onOpenModal(item.service)
+    } else if (item.action === 'rupay-modal') {
+      if (onOpenRupayModal) {
+        onOpenRupayModal()
+      } else {
+        onViewChange?.('rupay-upi')
+      }
+    } else if (item.action === 'filter') {
+      onViewChange?.('dashboard')
+      onFilterChange(item.filter)
+      onShowToast(`Filtered: ${item.label}`)
+    } else if (item.action === 'toast') {
+      onShowToast(item.message)
+    }
+  }
+
+  return (
+    <>
+      {/* Mobile Sidebar Backdrop */}
+      {sidebarOpen && (
+        <div
+          className="fixed inset-0 bg-[#0F1E3D]/50 backdrop-blur-[1px] z-30 lg:hidden"
+          onClick={onCloseSidebar}
+          aria-hidden="true"
+        />
+      )}
+
+      {/* Static Sidebar: Always fixed/sticky on desktop, slide-out drawer on mobile */}
+      <aside
+        id="sidebar"
+        className={`fixed lg:sticky top-0 inset-y-0 left-0 z-40 w-[240px] h-screen shrink-0 bg-surface border-r border-borderDefault flex flex-col transition-transform duration-200 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
+          }`}
+      >
+        <Logo />
+
+        {/* Navigation List */}
+        <nav className="flex-1 px-3 py-4 flex flex-col gap-1 overflow-y-auto">
+          {navigationConfig.map((item, index) => {
+            if (item.type === 'link') {
+              const isDashboardActive = currentView === 'dashboard'
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    onViewChange?.('dashboard')
+                    onShowToast('Navigated to Dashboard')
+                  }}
+                  style={
+                    isDashboardActive
+                      ? { background: 'var(--nav-active-bg)', color: 'var(--nav-active-text)' }
+                      : undefined
+                  }
+                  className={`nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-all cursor-pointer ${isDashboardActive
+                      ? 'active shadow-sm'
+                      : 'text-inkSecondary hover:bg-subtle hover:text-inkPrimary'
+                    }`}
+                >
+                  {renderIcon(item.icon)}
+                  <span>{item.label}</span>
+                </button>
+              )
+            }
+
+            if (item.type === 'section') {
+              return (
+                <div key={`section-${index}`} className="pt-4 pb-1.5 px-3">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-inkMuted">
+                    {item.label}
+                  </span>
+                </div>
+              )
+            }
+
+            if (item.type === 'submenu') {
+              const isOpen = openSubmenu === item.id
+              return (
+                <div key={item.id}>
+                  <button
+                    type="button"
+                    onClick={() => toggleSubmenu(item.id)}
+                    className="nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-sm font-medium text-inkSecondary hover:bg-subtle hover:text-inkPrimary transition-colors cursor-pointer"
+                  >
+                    <span className="flex items-center gap-3">
+                      {renderIcon(item.icon)}
+                      <span>{item.label}</span>
+                    </span>
+                    <svg
+                      className={`chevron w-4 h-4 text-inkMuted transition-transform duration-200 ${isOpen ? 'rotate-90' : 'rotate-0'
+                        }`}
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                    >
+                      <path d="M9 18l6-6-6-6" />
+                    </svg>
+                  </button>
+                  <div
+                    className={`pl-10 pr-2 space-y-1 overflow-hidden transition-all duration-200 ${isOpen ? 'max-h-96 py-1' : 'max-h-0'
+                      }`}
+                  >
+                    {item.items.map((subItem) => {
+                      const isSubActive =
+                        (subItem.action === 'view' && currentView === subItem.view) ||
+                        (subItem.action === 'rupay-modal' && currentView === 'rupay-upi')
+                      return (
+                        <button
+                          key={subItem.id}
+                          type="button"
+                          onClick={() => handleSubItemClick(subItem)}
+                          className={`block w-full text-left py-1.5 px-2.5 text-[12.5px] rounded-md transition-colors cursor-pointer ${isSubActive
+                              ? 'text-brand font-bold bg-brandTint'
+                              : 'text-inkSecondary hover:text-brand hover:bg-subtle'
+                            }`}
+                        >
+                          {subItem.label}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+              )
+            }
+
+            return null
+          })}
+
+          {/* Bottom Section: Notification Section + Logout */}
+          <div className="pt-2 mt-auto border-t border-borderSubtle space-y-1">
+            {/* Notification Trigger Button */}
+            <button
+              type="button"
+              onClick={() => setNotifExpanded((prev) => !prev)}
+              className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-[13px] font-medium text-inkSecondary hover:bg-subtle hover:text-inkPrimary transition-colors cursor-pointer"
+            >
+              <span className="flex items-center gap-2.5">
+                <span className="relative">
+                  <svg className="w-[18px] h-[18px] text-inkMuted" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+                    <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+                  </svg>
+                  <span className="w-2 h-2 rounded-full bg-[#E6552B] absolute -top-0.5 -right-0.5 ring-2 ring-surface"></span>
+                </span>
+                <span>Notifications</span>
+              </span>
+              <span className="text-[10.5px] font-semibold text-[#E6552B] bg-[#E6552B]/10 px-2 py-0.5 rounded-full">
+                2 New
+              </span>
+            </button>
+
+            {/* Expandable Notification Alerts List */}
+            {notifExpanded && (
+              <div className="p-2 rounded-lg bg-subtle border border-borderSubtle space-y-2 text-left">
+                <div
+                  className="p-1.5 rounded-md hover:bg-surface cursor-pointer transition-colors"
+                  onClick={() => onShowToast('Alert: UPI Load Credited (+101.35)')}
+                >
+                  <p className="text-[11.5px] font-semibold text-inkPrimary leading-tight">UPI Load Credited (+101.35)</p>
+                  <p className="text-[10px] text-inkMuted mt-0.5">TXN T1321795673866128 · 11:47 AM</p>
+                </div>
+                <div
+                  className="p-1.5 rounded-md hover:bg-surface cursor-pointer transition-colors"
+                  onClick={() => onShowToast('Alert: 4 Pending Load Requests awaiting confirmation')}
+                >
+                  <p className="text-[11.5px] font-semibold text-inkPrimary leading-tight">4 Pending Load Requests</p>
+                  <p className="text-[10px] text-inkMuted mt-0.5">Awaiting bank gateway confirmation</p>
+                </div>
+              </div>
+            )}
+
+            {/* Logout Button */}
+            <button
+              type="button"
+              onClick={() => {
+                if (onLogout) {
+                  onLogout()
+                } else {
+                  onViewChange?.('login')
+                }
+                onShowToast?.('Logged out safely. Please sign in with OTP.')
+              }}
+              className="w-full flex items-center gap-3 px-3.5 py-2 rounded-lg text-[13.5px] font-medium text-inkSecondary hover:bg-[#E6552B]/10 hover:text-[#E6552B] transition-colors cursor-pointer"
+            >
+              <svg className="w-[18px] h-[18px] text-inkMuted" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M18.36 6.64a9 9 0 1 1-12.73 0" />
+                <line x1="12" y1="2" x2="12" y2="12" />
+              </svg>
+              <span>Logout</span>
+            </button>
+          </div>
+        </nav>
+      </aside>
+    </>
+  )
+}
