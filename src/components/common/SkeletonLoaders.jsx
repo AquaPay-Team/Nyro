@@ -68,18 +68,19 @@ export function ServicesSkeleton() {
         {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => (
           <div
             key={i}
-            className="w-[260px] sm:w-[275px] shrink-0 rounded-2xl border border-borderDefault bg-surface p-5 min-h-[162px] flex flex-col justify-between shadow-xs"
+            className="w-[270px] sm:w-[285px] shrink-0 rounded-2xl border border-borderDefault bg-surface p-5 flex flex-col justify-between shadow-xs"
           >
             <div className="flex items-center justify-between">
-              <Skeleton className="size-10 rounded-full" />
+              <Skeleton className="size-10 rounded-xl" />
               <Skeleton className="w-16 h-4 rounded-full" />
             </div>
-            <div className="my-2 space-y-1.5">
+            <div className="my-3.5 space-y-1.5">
               <Skeleton className="w-24 h-4 rounded-md" />
-              <Skeleton className="w-36 h-3 rounded-md" />
+              <Skeleton className="w-full h-3 rounded-md" />
+              <Skeleton className="w-3/4 h-3 rounded-md" />
             </div>
-            <div className="pt-2 border-t border-borderDefault/40 flex items-center justify-between">
-              <Skeleton className="w-16 h-3 rounded-md" />
+            <div className="pt-3 border-t border-borderDefault/60 flex items-center justify-between">
+              <Skeleton className="w-20 h-3 rounded-md" />
               <Skeleton className="size-6 rounded-full" />
             </div>
           </div>

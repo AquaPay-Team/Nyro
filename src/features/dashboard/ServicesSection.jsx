@@ -76,7 +76,7 @@ export default function ServicesSection({ onOpenModal, onShowToast }) {
             key={s.id}
             name={`ServiceCard-${s.id}`}
             fallback={
-              <div className="w-[260px] sm:w-[275px] shrink-0 snap-start rounded-2xl border border-borderDefault bg-surface p-5 min-h-[162px] flex flex-col justify-between text-center shadow-xs">
+              <div className="w-[270px] sm:w-[285px] shrink-0 snap-start rounded-2xl border border-borderDefault bg-surface p-5 min-h-[162px] flex flex-col justify-between text-center shadow-xs">
                 <div className="text-sm font-bold text-inkPrimary">{s.name}</div>
                 <div className="text-xs text-inkMuted">Temporarily unavailable</div>
               </div>
@@ -85,32 +85,37 @@ export default function ServicesSection({ onOpenModal, onShowToast }) {
             <button
               type="button"
               onClick={() => onOpenModal(s.name)}
-              className="w-[260px] sm:w-[275px] shrink-0 snap-start relative overflow-hidden rounded-2xl border border-borderDefault bg-surface p-5 min-h-[162px] flex flex-col justify-between text-left shadow-xs hover:border-brand/40 hover:shadow-md transition-all duration-200 cursor-pointer group"
+              className="w-[270px] sm:w-[285px] shrink-0 snap-start relative overflow-hidden rounded-2xl border border-borderDefault dark:border-white/10 bg-surface dark:bg-[#14213F] p-5 flex flex-col justify-between text-left shadow-xs hover:border-brand/40 dark:hover:border-blue-400/40 hover:shadow-lg hover:-translate-y-1 transition-all duration-300 cursor-pointer group"
             >
-              {/* Concentric rings watermark matching reference image */}
-              <span className="pointer-events-none absolute -right-6 -top-6 size-28 rounded-full border-2 border-blue-500/10 dark:border-white/5" />
-              <span className="pointer-events-none absolute -right-14 -top-14 size-44 rounded-full border-2 border-blue-500/10 dark:border-white/5" />
-
-              {/* Top Icon Circle */}
-              <div className="relative z-10 size-9 rounded-full bg-slate-50 dark:bg-white/10 border border-slate-200/80 dark:border-white/15 flex items-center justify-center text-inkPrimary shrink-0 transition-transform group-hover:scale-105">
-                <Icon name={s.icon} size={16} strokeWidth={1.9} />
+              {/* Top Row: Elevated Icon + Category Tag */}
+              <div className="flex items-center justify-between w-full">
+                <div className="size-10 rounded-xl bg-slate-50 dark:bg-white/10 border border-slate-200/80 dark:border-white/10 flex items-center justify-center text-brand dark:text-blue-400 group-hover:bg-brand group-hover:text-white transition-all duration-300 shadow-2xs">
+                  <Icon name={s.icon} size={18} strokeWidth={2} />
+                </div>
+                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-white/10 text-inkSecondary dark:text-slate-300 border border-slate-200/60 dark:border-white/10">
+                  {s.category}
+                </span>
               </div>
 
-              {/* Title & Description */}
-              <div className="relative z-10 my-2.5">
-                <div className="text-[0.9375rem] font-bold text-inkPrimary group-hover:text-brand transition-colors">
+              {/* Middle: Title & Clear Description */}
+              <div className="my-3.5">
+                <div className="text-[15px] font-bold text-inkPrimary group-hover:text-brand dark:group-hover:text-blue-400 transition-colors">
                   {s.name}
                 </div>
-                <div className="text-xs text-inkMuted mt-1 leading-snug line-clamp-2">
+                <div className="text-xs text-inkMuted mt-1 leading-relaxed line-clamp-2 min-h-[34px]">
                   {s.description}
                 </div>
               </div>
 
-              {/* Footer Link + Circular Chevron */}
-              <div className="relative z-10 w-full pt-1 flex items-center justify-between">
-                <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">{s.note}</span>
-                <span className="size-6 rounded-full bg-slate-50 dark:bg-white/10 border border-slate-200/80 dark:border-white/15 flex items-center justify-center text-inkSecondary group-hover:translate-x-0.5 group-hover:border-brand/40 transition-all">
-                  <Icon name="right" size={12} strokeWidth={2.4} />
+              {/* Bottom: Action Pill Bar */}
+              <div className="w-full pt-3 border-t border-borderDefault/60 dark:border-white/10 flex items-center justify-between">
+                <span className="text-xs font-semibold text-brand dark:text-blue-400 group-hover:translate-x-0.5 transition-transform">
+                  {s.actionName}
+                </span>
+                <span className="size-6 rounded-full bg-slate-100 dark:bg-white/10 text-inkSecondary group-hover:bg-brand group-hover:text-white dark:group-hover:bg-blue-600 flex items-center justify-center transition-all duration-200">
+                  <svg className="w-3 h-3 transition-transform group-hover:translate-x-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                    <path d="M5 12h14M12 5l7 7-7 7" />
+                  </svg>
                 </span>
               </div>
             </button>
