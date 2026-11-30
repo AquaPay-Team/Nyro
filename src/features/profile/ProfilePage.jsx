@@ -9,17 +9,17 @@ import { sanitizeErrorMessage } from '../../utils/errorHandler'
 import { useAuth } from '../../hooks/useAuth'
 import { userService } from '../../services/users/userService'
 
-const buildInitial = (u) => ({
-  name: u.name,
-  email: u.email,
-  phone: u.phone,
-  dob: u.dob,
-  shop: u.shop,
-  street: u.street,
-  city: u.city,
-  state: u.state,
-  pincode: u.pincode,
-  avatar: null,
+const buildInitial = (u = {}) => ({
+  name: u?.name || '',
+  email: u?.email || '',
+  phone: u?.phone || '',
+  dob: u?.dob || '',
+  shop: u?.shop || '',
+  street: u?.street || '',
+  city: u?.city || '',
+  state: u?.state || '',
+  pincode: u?.pincode || '',
+  avatar: u?.avatar || null,
 })
 
 const tabs = [
@@ -29,9 +29,9 @@ const tabs = [
 
 const validate = (f) => {
   const e = {}
-  if (!f.name.trim()) e.name = 'Enter your full name'
-  if (!/^\S+@\S+\.\S+$/.test(f.email)) e.email = 'Enter a valid email address'
-  if (!/^\d{10}$/.test(f.phone)) e.phone = 'Enter a 10-digit mobile number'
+  if (!f.name?.trim()) e.name = 'Enter your full name'
+  if (!/^\S+@\S+\.\S+$/.test(f.email || '')) e.email = 'Enter a valid email address'
+  if (!/^\d{10}$/.test(f.phone || '')) e.phone = 'Enter a 10-digit mobile number'
   if (f.pincode && !/^\d{6}$/.test(f.pincode)) e.pincode = 'Pincode must be 6 digits'
   return e
 }
@@ -98,9 +98,9 @@ export default function ProfilePage({ onBack }) {
           <nav aria-label="Breadcrumb" className="mb-2 flex items-center gap-2 text-muted">
             <Icon name="home" size={16} />
             <Icon name="right" size={14} />
-            <span className="font-medium text-ink">Merchant Center</span>
+            <span className="font-medium text-ink">Profile page</span>
           </nav>
-          <h1 className="m-0 text-[26px] font-bold tracking-tight">Merchant Center</h1>
+          <h1 className="m-0 text-[26px] font-bold tracking-tight">Profile page</h1>
           <p className="m-0 mt-1 text-muted">Retailer account &amp; verification settings</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">

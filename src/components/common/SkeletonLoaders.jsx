@@ -5,7 +5,7 @@
 export function Skeleton({ className = '', rounded = 'rounded-xl', ...props }) {
   return (
     <div
-      className={`animate-pulse bg-slate-200/75 dark:bg-slate-700/40 ${rounded} ${className}`}
+      className={`animate-pulse bg-slate-200/80 dark:bg-slate-700/50 ${rounded} ${className}`}
       {...props}
     />
   )
@@ -31,16 +31,18 @@ export function BalanceCardsSkeleton() {
               <Skeleton className="size-8 rounded-full" />
             </div>
 
-            <div className="my-3 space-y-1.5">
+            <div className="my-3 space-y-2">
               <Skeleton className="w-28 h-2.5 rounded-md" />
               <Skeleton className="w-36 h-7 rounded-lg" />
             </div>
 
-            {i === 1 && (
+            {i === 1 ? (
               <div className="flex items-center gap-2.5">
-                <Skeleton className="flex-1 h-9.5 rounded-full" />
-                <Skeleton className="flex-1 h-9.5 rounded-full" />
+                <Skeleton className="w-28 h-9 rounded-lg" />
+                <Skeleton className="w-24 h-9 rounded-lg" />
               </div>
+            ) : (
+              <div className="h-9" />
             )}
           </div>
         ))}
@@ -50,7 +52,7 @@ export function BalanceCardsSkeleton() {
 }
 
 /**
- * Services Grid Skeleton (matches exact 4-card service grid)
+ * Services Grid Skeleton
  */
 export function ServicesSkeleton() {
   return (
@@ -65,7 +67,7 @@ export function ServicesSkeleton() {
       </div>
 
       <div className="flex gap-4 overflow-x-auto pb-2 pt-0.5">
-        {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => (
+        {[1, 2, 3, 4, 5, 6].map((i) => (
           <div
             key={i}
             className="w-[270px] sm:w-[285px] shrink-0 rounded-2xl border border-borderDefault bg-surface p-5 flex flex-col justify-between shadow-xs"
@@ -91,7 +93,7 @@ export function ServicesSkeleton() {
 }
 
 /**
- * Summary Metrics Skeleton (matches exact 4 summary cards with sparkline height)
+ * Summary Metrics Skeleton
  */
 export function MetricsSkeleton() {
   return (
@@ -105,11 +107,11 @@ export function MetricsSkeleton() {
         <Skeleton className="w-28 h-7 rounded-full" />
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-3">
-        {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((i) => (
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-4">
+        {[1, 2, 3, 4].map((i) => (
           <div
             key={i}
-            className="rounded-2xl border border-borderDefault bg-surface p-5 min-h-[178px] flex flex-col justify-between shadow-xs"
+            className="rounded-2xl border border-borderDefault bg-surface p-5 min-h-[140px] flex flex-col justify-between shadow-xs"
           >
             <div className="flex items-center justify-between">
               <Skeleton className="size-9 rounded-full" />
@@ -117,63 +119,10 @@ export function MetricsSkeleton() {
             </div>
             <div className="my-2 space-y-1.5">
               <Skeleton className="w-28 h-6 rounded-lg" />
-              <Skeleton className="w-24 h-3 rounded-md" />
+              <Skeleton className="w-20 h-3 rounded-md" />
             </div>
-            <Skeleton className="w-full h-11 rounded-lg" />
-            <Skeleton className="w-20 h-3 rounded-md mt-2" />
           </div>
         ))}
-      </div>
-    </section>
-  )
-}
-
-/**
- * Revenue & Commissions Skeleton (matches container, 3 KPI cards, 2 wide slabs & 3 compact slabs)
- */
-export function RevenueCommissionsSkeleton() {
-  return (
-    <section aria-label="Loading commissions" className="rounded-2xl border border-gray-200 dark:border-white/10 bg-surface p-5 sm:p-6 shadow-xs space-y-5">
-      <div className="flex items-center justify-between pb-4 border-b border-gray-200/80 dark:border-white/10">
-        <div className="space-y-1.5">
-          <Skeleton className="w-48 h-5 rounded-md" />
-          <Skeleton className="w-72 h-3 rounded-md" />
-        </div>
-        <Skeleton className="w-36 h-6 rounded-full" />
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {[1, 2, 3].map((i) => (
-          <div key={i} className="rounded-2xl border border-borderDefault bg-surface p-5 min-h-[148px] flex flex-col justify-between shadow-xs">
-            <div className="flex items-center justify-between">
-              <Skeleton className="w-28 h-3 rounded-md" />
-              <Skeleton className="size-9 rounded-full" />
-            </div>
-            <Skeleton className="w-32 h-7 rounded-lg my-2" />
-            <Skeleton className="w-20 h-4 rounded-full" />
-          </div>
-        ))}
-      </div>
-
-      <div className="pt-2 space-y-3.5">
-        <div className="flex items-center justify-between">
-          <Skeleton className="w-36 h-3 rounded-md" />
-          <Skeleton className="w-24 h-3 rounded-md" />
-        </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {[1, 2].map((i) => (
-            <div key={i} className="rounded-2xl border border-borderDefault bg-surface p-5 flex items-center justify-between shadow-xs">
-              <div className="flex items-center gap-3">
-                <Skeleton className="size-10 rounded-full" />
-                <div className="space-y-1.5">
-                  <Skeleton className="w-36 h-4 rounded-md" />
-                  <Skeleton className="w-24 h-3 rounded-md" />
-                </div>
-              </div>
-              <Skeleton className="w-20 h-6 rounded-md" />
-            </div>
-          ))}
-        </div>
       </div>
     </section>
   )
@@ -184,8 +133,8 @@ export function RevenueCommissionsSkeleton() {
  */
 export function TransactionsTableSkeleton() {
   return (
-    <section aria-label="Loading transactions table" className="bg-surface border border-gray-200 dark:border-white/10 rounded-2xl shadow-xs overflow-hidden">
-      <div className="px-5 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3 border-b border-gray-200/80 dark:border-white/10">
+    <section aria-label="Loading transactions table" className="bg-surface border border-borderDefault rounded-2xl shadow-xs overflow-hidden">
+      <div className="px-5 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3 border-b border-borderSubtle">
         <div className="space-y-1.5">
           <Skeleton className="w-40 h-4 rounded-md" />
           <Skeleton className="w-56 h-3 rounded-md" />
@@ -196,7 +145,7 @@ export function TransactionsTableSkeleton() {
         </div>
       </div>
 
-      <div className="divide-y divide-gray-200/80 dark:divide-white/10">
+      <div className="divide-y divide-borderSubtle">
         {[1, 2, 3, 4, 5].map((i) => (
           <div key={i} className="px-5 sm:px-6 py-4 flex items-center justify-between gap-4">
             <div className="flex items-center gap-3 min-w-[200px]">
@@ -235,8 +184,112 @@ export function DashboardPageSkeleton() {
       <BalanceCardsSkeleton />
       <ServicesSkeleton />
       <MetricsSkeleton />
-      <RevenueCommissionsSkeleton />
       <TransactionsTableSkeleton />
+    </div>
+  )
+}
+
+/**
+ * Report Page Skeleton (matches TransactionReportView / TransferReturnView)
+ */
+export function ReportPageSkeleton() {
+  return (
+    <div className="space-y-6" aria-label="Loading report">
+      {/* Top Header Row */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <div className="space-y-2">
+          <div className="flex items-center gap-2">
+            <Skeleton className="w-20 h-3 rounded-md" />
+            <Skeleton className="w-3 h-3 rounded-md" />
+            <Skeleton className="w-28 h-3 rounded-md" />
+          </div>
+          <div className="flex items-center gap-3">
+            <Skeleton className="w-32 h-7 rounded-lg" />
+            <Skeleton className="w-28 h-6 rounded-md" />
+          </div>
+        </div>
+        <Skeleton className="w-36 h-4 rounded-md" />
+      </div>
+
+      {/* Main Card */}
+      <div className="bg-surface border border-borderDefault rounded-2xl shadow-sm overflow-hidden">
+        {/* Controls Row */}
+        <div className="p-4 sm:p-5 border-b border-borderSubtle flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <Skeleton className="w-24 h-8 rounded-lg" />
+            <Skeleton className="w-48 h-8 rounded-lg" />
+          </div>
+          <div className="flex items-center gap-2">
+            <Skeleton className="w-24 h-8 rounded-lg" />
+            <Skeleton className="w-20 h-8 rounded-lg" />
+            <Skeleton className="w-16 h-8 rounded-lg" />
+          </div>
+        </div>
+
+        {/* Shimmering Table */}
+        <div className="divide-y divide-borderSubtle">
+          <div className="p-4 bg-subtle/50 flex items-center justify-between gap-4">
+            <Skeleton className="w-36 h-4 rounded-md" />
+            <Skeleton className="w-32 h-4 rounded-md hidden md:block" />
+            <Skeleton className="w-24 h-4 rounded-md hidden sm:block" />
+            <Skeleton className="w-20 h-4 rounded-md" />
+            <Skeleton className="w-16 h-4 rounded-md" />
+          </div>
+          {[1, 2, 3, 4, 5, 6].map((i) => (
+            <div key={i} className="p-4 flex items-center justify-between gap-4">
+              <div className="space-y-1.5 min-w-[160px]">
+                <Skeleton className="w-32 h-3.5 rounded-md" />
+                <Skeleton className="w-24 h-2.5 rounded-md" />
+              </div>
+              <Skeleton className="w-28 h-3.5 rounded-md hidden md:block" />
+              <Skeleton className="w-20 h-5 rounded-md hidden sm:block" />
+              <Skeleton className="w-18 h-4 rounded-md" />
+              <Skeleton className="w-16 h-5 rounded-full" />
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * Form Page Skeleton (e.g. Rupay UPI Load Request)
+ */
+export function FormPageSkeleton() {
+  return (
+    <div className="space-y-6" aria-label="Loading form">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <div className="space-y-2">
+          <div className="flex items-center gap-2">
+            <Skeleton className="w-20 h-3 rounded-md" />
+            <Skeleton className="w-3 h-3 rounded-md" />
+            <Skeleton className="w-28 h-3 rounded-md" />
+          </div>
+          <Skeleton className="w-48 h-7 rounded-lg" />
+        </div>
+        <Skeleton className="w-36 h-4 rounded-md" />
+      </div>
+
+      <div className="bg-surface border border-borderDefault rounded-2xl p-6 sm:p-8 max-w-2xl mx-auto space-y-5 shadow-sm">
+        <div className="space-y-2">
+          <Skeleton className="w-28 h-3 rounded-md" />
+          <Skeleton className="w-full h-11 rounded-xl" />
+        </div>
+        <div className="space-y-2">
+          <Skeleton className="w-24 h-3 rounded-md" />
+          <Skeleton className="w-full h-11 rounded-xl" />
+        </div>
+        <div className="space-y-2">
+          <Skeleton className="w-32 h-3 rounded-md" />
+          <div className="grid grid-cols-3 gap-2">
+            <Skeleton className="h-10 rounded-lg" />
+            <Skeleton className="h-10 rounded-lg" />
+            <Skeleton className="h-10 rounded-lg" />
+          </div>
+        </div>
+        <Skeleton className="w-full h-11 rounded-xl mt-6" />
+      </div>
     </div>
   )
 }
@@ -283,6 +336,86 @@ export function ProfilePageSkeleton() {
             ))}
           </div>
         </div>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * Login Page Skeleton
+ */
+export function LoginPageSkeleton() {
+  return (
+    <div className="min-h-screen bg-canvas flex items-center justify-center p-4">
+      <div className="w-full max-w-md bg-surface border border-borderDefault rounded-2xl p-6 sm:p-8 space-y-5 shadow-sm">
+        <div className="flex flex-col items-center space-y-2">
+          <Skeleton className="w-36 h-10 rounded-xl" />
+          <Skeleton className="w-48 h-4 rounded-md" />
+        </div>
+        <div className="space-y-4 pt-4">
+          <div className="space-y-1.5">
+            <Skeleton className="w-24 h-3 rounded-md" />
+            <Skeleton className="w-full h-11 rounded-xl" />
+          </div>
+          <div className="space-y-1.5">
+            <Skeleton className="w-20 h-3 rounded-md" />
+            <Skeleton className="w-full h-11 rounded-xl" />
+          </div>
+          <Skeleton className="w-full h-11 rounded-xl mt-2" />
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * Full Application Skeleton (Sidebar + Header + Dashboard)
+ * Used during application startup / initial load.
+ */
+export function FullAppSkeleton() {
+  return (
+    <div className="min-h-screen flex bg-canvas text-inkPrimary font-sans antialiased">
+      {/* Sidebar Skeleton */}
+      <aside className="hidden lg:flex flex-col w-[240px] h-screen shrink-0 bg-surface border-r border-borderDefault p-4 space-y-6">
+        <div className="flex items-center gap-3 px-2 py-1">
+          <Skeleton className="size-8 rounded-lg" />
+          <Skeleton className="w-28 h-6 rounded-md" />
+        </div>
+        <div className="space-y-2 pt-2">
+          {[1, 2, 3, 4, 5, 6, 7].map((i) => (
+            <div key={i} className="flex items-center gap-3 px-3 py-2.5 rounded-lg">
+              <Skeleton className="size-5 rounded-md" />
+              <Skeleton className="w-28 h-4 rounded-md" />
+            </div>
+          ))}
+        </div>
+        <div className="mt-auto pt-4 border-t border-borderDefault">
+          <div className="flex items-center gap-3 px-3 py-2">
+            <Skeleton className="size-8 rounded-full" />
+            <div className="space-y-1 flex-1">
+              <Skeleton className="w-20 h-3 rounded-md" />
+              <Skeleton className="w-14 h-2.5 rounded-md" />
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      {/* Main Content Area */}
+      <div className="flex-1 flex flex-col min-w-0">
+        {/* Header Skeleton */}
+        <header className="h-16 px-4 sm:px-6 border-b border-borderDefault bg-surface flex items-center justify-between gap-4">
+          <Skeleton className="w-48 sm:w-64 h-9 rounded-xl" />
+          <div className="flex items-center gap-3">
+            <Skeleton className="size-8 rounded-full" />
+            <Skeleton className="size-8 rounded-full" />
+            <Skeleton className="w-28 h-8 rounded-full" />
+          </div>
+        </header>
+
+        {/* Body Canvas Skeleton */}
+        <main className="flex-1 px-4 sm:px-6 lg:px-7 py-6 space-y-6 max-w-[1440px] w-full mx-auto">
+          <DashboardPageSkeleton />
+        </main>
       </div>
     </div>
   )

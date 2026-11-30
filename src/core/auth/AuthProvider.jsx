@@ -1,6 +1,6 @@
 import { createContext, useContext, useCallback, useEffect, useMemo, useState } from 'react'
 import { ROLES, normalizeRole, canManageRole } from '../../config/roles'
-import { apiClient, tokenStorage, setUnauthorizedCallback } from '../http/apiClient'
+import { tokenStorage, setUnauthorizedCallback } from '../http/apiClient'
 import { authService } from '../../services/auth/authService'
 import { resolvePermissionsForUser } from '../../constants/roles'
 
@@ -17,6 +17,16 @@ export function AuthProvider({ children }) {
         role: ROLES.ADMIN,
         email: 'KaranGehlot2002@gmail.com',
         phone: '9104202120',
+        dob: '2002-05-15',
+        shop: 'NYRO Pay Point #132',
+        street: 'Station Road, Opp. Axis Bank',
+        city: 'Jodhpur',
+        state: 'Rajasthan',
+        pincode: '342001',
+        pan: 'ABCDE1234F',
+        aadhaar: '987654321098',
+        kycPercent: 100,
+        dailyLimit: 500000,
       }
     }
     return null

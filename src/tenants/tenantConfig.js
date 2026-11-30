@@ -13,16 +13,16 @@ export const TENANT_REGISTRY = {
     favicon: '/favicon.ico',
     logo: {
       type: 'svg', // 'svg' or 'image'
-      url: null,
+      url: '/nyro-logo.png',
       markColor: '#2E489E',
       accentColor: '#E6552B',
     },
     theme: {
-      colorPrimary: '#152C69',
-      colorPrimaryHover: '#0F1E48',
-      colorSecondary: '#1D4ED8',
-      colorSecondaryHover: '#1E40AF',
-      colorBrandNavy: '#0F172A',
+      colorPrimary: '#2E489E',
+      colorPrimaryHover: '#233A7C',
+      colorSecondary: '#E6552B',
+      colorSecondaryHover: '#D1441B',
+      colorBrandNavy: '#0F1E3D',
       colorBrandTint: '#EEF2FB',
       radiusBase: '1rem',
     },

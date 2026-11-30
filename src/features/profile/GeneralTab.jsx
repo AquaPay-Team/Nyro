@@ -32,7 +32,11 @@ export default function GeneralTab({ form, errors, setField }) {
     ...extra,
   })
 
-  const aadhaar = showAadhaar ? user.aadhaar.replace(/(\d{4})(?=\d)/g, '$1 ') : `•••• •••• ${user.aadhaar.slice(-4)}`
+  const aadhaar = user?.aadhaar
+    ? showAadhaar
+      ? user.aadhaar.replace(/(\d{4})(?=\d)/g, '$1 ')
+      : `•••• •••• ${user.aadhaar.slice(-4)}`
+    : '•••• •••• ••••'
 
   return (
     <div className="flex flex-col gap-8 p-5 sm:p-6">
@@ -129,7 +133,7 @@ export default function GeneralTab({ form, errors, setField }) {
         <Field label="PAN identification number" hint="Verified by KYC, so it can't be edited here.">
           {(p) => (
             <div className="relative">
-              <input {...p} readOnly value={user.pan} className={`${inputClass()} pr-10 font-mono`} />
+              <input {...p} readOnly value={user?.pan || 'ABCDE1234F'} className={`${inputClass()} pr-10 font-mono`} />
               <Icon name="lock" size={16} className="absolute top-3.5 right-3 text-muted" />
             </div>
           )}

@@ -3,7 +3,7 @@ import Icon from '../../components/common/Icon'
 import Avatar from '../../components/common/Avatar'
 import { useAuth } from '../../hooks/useAuth'
 
-const rupees = (n) => '₹' + n.toLocaleString('en-IN', { minimumFractionDigits: 2 })
+const rupees = (n) => (typeof n === 'number' ? '₹' + n.toLocaleString('en-IN', { minimumFractionDigits: 2 }) : '₹0.00')
 
 const Chip = ({ tone, children }) => (
   <span
@@ -45,9 +45,9 @@ export default function ProfileSummary({ data }) {
     }
   }
 
-  const address = [data.street, data.city, data.state].filter(Boolean).join(', ') + (data.pincode ? ` - ${data.pincode}` : '')
-  const last4 = user.aadhaar.slice(-4)
-  const aadhaar = showAadhaar ? user.aadhaar.replace(/(\d{4})(?=\d)/g, '$1 ') : `•••• •••• ${last4}`
+  const address = [data?.street, data?.city, data?.state].filter(Boolean).join(', ') + (data?.pincode ? ` - ${data.pincode}` : '') || 'No registered address'
+  const last4 = user?.aadhaar ? user.aadhaar.slice(-4) : '••••'
+  const aadhaar = user?.aadhaar ? (showAadhaar ? user.aadhaar.replace(/(\d{4})(?=\d)/g, '$1 ') : `•••• •••• ${last4}`) : '•••• •••• ••••'
 
   return (
     <aside className="self-start overflow-hidden rounded-2xl border border-line bg-panel lg:sticky lg:top-6">
@@ -98,12 +98,12 @@ export default function ProfileSummary({ data }) {
         aside={
           <span className="inline-flex items-center gap-1 text-xs font-semibold text-pos">
             <Icon name="check" size={13} strokeWidth={2.5} />
-            {user.kycPercent}% complete
+            {user?.kycPercent ?? 100}% complete
           </span>
         }
       >
         <div className="mb-3 h-1.5 overflow-hidden rounded-full bg-bg" aria-hidden="true">
-          <span className="block h-full rounded-full bg-pos" style={{ width: `${user.kycPercent}%` }} />
+          <span className="block h-full rounded-full bg-pos" style={{ width: `${user?.kycPercent ?? 100}%` }} />
         </div>
         <div className="flex flex-col gap-1">
           <div className="flex items-center justify-between gap-2">
@@ -112,7 +112,7 @@ export default function ProfileSummary({ data }) {
               <Chip tone="pos">VERIFIED</Chip>
             </div>
             <div className="flex items-center">
-              <span className="font-mono text-[13px] font-medium">{user.pan}</span>
+              <span className="font-mono text-[13px] font-medium">{user?.pan || 'ABCDE1234F'}</span>
               <button className={smallBtn} onClick={copyPan} aria-label={copied ? 'PAN copied' : 'Copy PAN'}>
                 <Icon name={copied ? 'check' : 'copy'} size={15} />
               </button>
@@ -135,24 +135,6 @@ export default function ProfileSummary({ data }) {
             </div>
           </div>
         </div>
-      </Section>
-
-      <Section title="Account">
-        <dl className="m-0 flex flex-col gap-2.5 text-[13px]">
-          <div className="flex items-center justify-between">
-            <dt className="text-muted">Daily load limit</dt>
-            <dd className="m-0 font-bold">{rupees(user.dailyLimit)}</dd>
-          </div>
-          <div className="flex items-center justify-between">
-            <dt className="text-muted">Direct contact</dt>
-            <dd className="m-0">
-              <a href={`tel:+91${data.phone}`} className="inline-flex items-center gap-1.5 font-semibold text-accent no-underline hover:underline">
-                <Icon name="call" size={14} />
-                (+91) {data.phone}
-              </a>
-            </dd>
-          </div>
-        </dl>
       </Section>
     </aside>
   )

@@ -227,7 +227,7 @@ export default function LoginPage({ onLoginSuccess }) {
               <span className="text-[22px] font-extrabold tracking-[0.05em] text-inkPrimary">
                 NYRO
               </span>
-              <span className="text-[9px] font-bold tracking-[0.28em] text-[#E6552B] mt-1 uppercase">
+              <span className="text-[9px] font-bold tracking-[0.28em] text-[#2E489E] dark:text-[#6A8BFA] mt-1 uppercase">
                 Technologies
               </span>
             </div>

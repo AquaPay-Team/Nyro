@@ -183,10 +183,10 @@ export default function RupayUpiView({ onBackToDashboard, onSubmitEntry, onShowT
                       key={vendor}
                       type="button"
                       onClick={() => setFormData((prev) => ({ ...prev, vendor }))}
-                      className={`h-10 rounded-lg text-xs font-bold border flex items-center justify-center transition-all cursor-pointer ${
+                      className={`h-10 rounded-lg text-xs font-bold border flex items-center justify-center transition-all duration-200 cursor-pointer ${
                         isSelected
-                          ? 'bg-emerald-50 text-emerald-700 border-emerald-500 ring-2 ring-emerald-500/20'
-                          : 'bg-subtle text-inkSecondary border-borderDefault hover:bg-surface hover:text-inkPrimary'
+                          ? 'bg-surface text-inkPrimary border-slate-400 dark:border-slate-500 font-bold shadow-xs'
+                          : 'bg-subtle text-inkSecondary border-borderDefault hover:bg-surface hover:text-inkPrimary hover:border-slate-300 dark:hover:border-slate-600 hover:shadow-xs'
                       }`}
                     >
                       {vendor}
@@ -199,7 +199,7 @@ export default function RupayUpiView({ onBackToDashboard, onSubmitEntry, onShowT
             <div>
               <label className="block text-[12.5px] font-semibold text-inkSecondary mb-1.5">Slip (Required)</label>
               <div className="flex items-center gap-3">
-                <label className="px-3.5 py-2 rounded-lg bg-subtle border border-borderDefault text-xs font-semibold text-inkPrimary hover:bg-surface cursor-pointer shadow-2xs transition-colors">
+                <label className="px-3.5 py-2 rounded-lg bg-subtle border border-borderDefault text-xs font-semibold text-inkPrimary hover:bg-surface hover:border-slate-300 cursor-pointer shadow-2xs transition-colors">
                   Choose File
                   <input type="file" onChange={handleFileChange} className="hidden" accept="image/*,.pdf" />
                 </label>
@@ -212,7 +212,7 @@ export default function RupayUpiView({ onBackToDashboard, onSubmitEntry, onShowT
             <div className="pt-3">
               <button
                 type="submit"
-                className="w-full h-11 rounded-xl text-[13.5px] font-bold text-white bg-emerald-500 hover:bg-emerald-600 shadow-md shadow-emerald-500/20 transition-all cursor-pointer"
+                className="w-full h-11 rounded-xl text-[13.5px] font-bold text-white bg-[#2E489E] hover:bg-[#243C88] shadow-md shadow-blue-900/10 hover:shadow-blue-900/20 transition-all active:scale-[0.99] cursor-pointer"
               >
                 Submit Request
               </button>

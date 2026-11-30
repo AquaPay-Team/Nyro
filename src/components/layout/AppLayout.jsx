@@ -11,6 +11,10 @@ export default function AppLayout({
   onToggleSidebar,
   onCloseSidebar,
   currentView,
+  currentReport,
+  onSelectReport,
+  currentStatement,
+  onSelectStatement,
   onViewChange,
   searchQuery,
   onSearchChange,
@@ -31,6 +35,10 @@ export default function AppLayout({
         sidebarOpen={sidebarOpen}
         onCloseSidebar={onCloseSidebar}
         currentView={currentView}
+        currentReport={currentReport}
+        onSelectReport={onSelectReport}
+        currentStatement={currentStatement}
+        onSelectStatement={onSelectStatement}
         onViewChange={onViewChange}
         onOpenModal={onOpenModal}
         onOpenRupayModal={onOpenRupayModal}

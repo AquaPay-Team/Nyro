@@ -142,10 +142,10 @@ export default function RupayUpiModal({ isOpen, onClose, onSubmitEntry, onShowTo
                         key={vendor}
                         type="button"
                         onClick={() => setFormData((prev) => ({ ...prev, vendor }))}
-                        className={`h-9 rounded-lg text-xs font-semibold border flex items-center justify-center transition-all cursor-pointer ${
+                        className={`h-9 rounded-lg text-xs font-semibold border flex items-center justify-center transition-all duration-200 cursor-pointer ${
                           isSelected
-                            ? 'bg-emerald-50 text-emerald-700 border-emerald-500 ring-1 ring-emerald-500/20'
-                            : 'bg-subtle text-inkSecondary border-borderDefault hover:bg-surface hover:text-inkPrimary'
+                            ? 'bg-surface text-inkPrimary border-slate-400 dark:border-slate-500 font-bold shadow-xs'
+                            : 'bg-subtle text-inkSecondary border-borderDefault hover:bg-surface hover:text-inkPrimary hover:border-slate-300 dark:hover:border-slate-600 hover:shadow-xs'
                         }`}
                       >
                         {vendor}
@@ -158,7 +158,7 @@ export default function RupayUpiModal({ isOpen, onClose, onSubmitEntry, onShowTo
               <div>
                 <label className="block text-[12px] font-semibold text-inkSecondary mb-1">Slip (Required)</label>
                 <div className="flex items-center gap-2">
-                  <label className="px-3 py-1.5 rounded-lg bg-subtle border border-borderDefault text-xs font-semibold text-inkPrimary hover:bg-surface cursor-pointer shadow-2xs">
+                  <label className="px-3 py-1.5 rounded-lg bg-subtle border border-borderDefault text-xs font-semibold text-inkPrimary hover:bg-surface hover:border-slate-300 cursor-pointer shadow-2xs transition-colors">
                     Choose File
                     <input type="file" onChange={handleFileChange} className="hidden" accept="image/*,.pdf" />
                   </label>
@@ -171,7 +171,7 @@ export default function RupayUpiModal({ isOpen, onClose, onSubmitEntry, onShowTo
               <div className="pt-2">
                 <button
                   type="submit"
-                  className="w-full h-10 rounded-lg text-xs font-bold text-white bg-emerald-500 hover:bg-emerald-600 shadow-sm transition-all cursor-pointer"
+                  className="w-full h-10 rounded-lg text-xs font-bold text-white bg-[#2E489E] hover:bg-[#243C88] shadow-sm hover:shadow-md transition-all active:scale-[0.99] cursor-pointer"
                 >
                   Submit Request
                 </button>

@@ -6,6 +6,10 @@ export default function Sidebar({
   sidebarOpen,
   onCloseSidebar,
   currentView = 'dashboard',
+  currentReport,
+  onSelectReport,
+  currentStatement,
+  onSelectStatement,
   onViewChange,
   onOpenModal,
   onOpenRupayModal,
@@ -16,6 +20,12 @@ export default function Sidebar({
   const [openSubmenu, setOpenSubmenu] = useState(() => {
     if (currentView === 'rupay-upi' || currentView === 'transfer-return') {
       return 'sub-fund'
+    }
+    if (currentView === 'transaction-report') {
+      return 'sub-reports'
+    }
+    if (currentView === 'account-statement') {
+      return 'sub-statement'
     }
     return 'sub-fund'
   })
@@ -33,6 +43,13 @@ export default function Sidebar({
             <rect x="3" y="4" width="18" height="16" rx="2" />
             <path d="M3 10h18" />
             <path d="M9 15h2" />
+          </svg>
+        )
+      case 'user':
+        return (
+          <svg className="w-[18px] h-[18px] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+            <circle cx="12" cy="7" r="4" />
           </svg>
         )
       case 'fund':
@@ -75,7 +92,6 @@ export default function Sidebar({
   const handleSubItemClick = (item) => {
     if (item.action === 'view') {
       onViewChange?.(item.view)
-      onShowToast?.(`Opened ${item.label}`)
     } else if (item.action === 'modal') {
       onOpenModal(item.service)
     } else if (item.action === 'rupay-modal') {
@@ -84,10 +100,21 @@ export default function Sidebar({
       } else {
         onViewChange?.('rupay-upi')
       }
+    } else if (item.action === 'report') {
+      if (onSelectReport) {
+        onSelectReport(item)
+      } else {
+        onViewChange?.('transaction-report')
+      }
+    } else if (item.action === 'statement') {
+      if (onSelectStatement) {
+        onSelectStatement(item)
+      } else {
+        onViewChange?.('account-statement')
+      }
     } else if (item.action === 'filter') {
       onViewChange?.('dashboard')
       onFilterChange(item.filter)
-      onShowToast(`Filtered: ${item.label}`)
     } else if (item.action === 'toast') {
       onShowToast(item.message)
     }
@@ -116,24 +143,25 @@ export default function Sidebar({
         <nav className="flex-1 px-3 py-4 flex flex-col gap-1 overflow-y-auto">
           {navigationConfig.map((item, index) => {
             if (item.type === 'link') {
-              const isDashboardActive = currentView === 'dashboard'
+              const targetView = item.view || item.id
+              const isActive = currentView === targetView
               return (
                 <button
                   key={item.id}
                   type="button"
                   onClick={() => {
-                    onViewChange?.('dashboard')
-                    onShowToast('Navigated to Dashboard')
+                    onViewChange?.(targetView)
                   }}
                   style={
-                    isDashboardActive
+                    isActive
                       ? { background: 'var(--nav-active-bg)', color: 'var(--nav-active-text)' }
                       : undefined
                   }
-                  className={`nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-all cursor-pointer ${isDashboardActive
+                  className={`nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-all cursor-pointer ${
+                    isActive
                       ? 'active shadow-sm'
                       : 'text-inkSecondary hover:bg-subtle hover:text-inkPrimary'
-                    }`}
+                  }`}
                 >
                   {renderIcon(item.icon)}
                   <span>{item.label}</span>
@@ -182,7 +210,9 @@ export default function Sidebar({
                     {item.items.map((subItem) => {
                       const isSubActive =
                         (subItem.action === 'view' && currentView === subItem.view) ||
-                        (subItem.action === 'rupay-modal' && currentView === 'rupay-upi')
+                        (subItem.action === 'rupay-modal' && currentView === 'rupay-upi') ||
+                        (subItem.action === 'report' && currentView === 'transaction-report' && currentReport?.id === subItem.id) ||
+                        (subItem.action === 'statement' && currentView === 'account-statement' && currentStatement?.id === subItem.id)
                       return (
                         <button
                           key={subItem.id}

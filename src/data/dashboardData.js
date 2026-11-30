@@ -10,7 +10,14 @@ export const navigationConfig = [
     id: 'dashboard',
     label: 'Dashboard',
     icon: 'dashboard',
-    active: true,
+    view: 'dashboard',
+  },
+  {
+    type: 'link',
+    id: 'profile',
+    label: 'My Profile',
+    icon: 'user',
+    view: 'profile',
   },
   {
     type: 'section',
@@ -59,13 +66,13 @@ export const navigationConfig = [
     label: 'Transaction Report',
     icon: 'report',
     items: [
-      { id: 'rep-all', label: 'All Transaction Report', action: 'filter', filter: 'All' },
-      { id: 'rep-payout', label: 'Payout Report', action: 'filter', filter: 'Payout' },
-      { id: 'rep-bbps', label: 'BBPS Report', action: 'filter', filter: 'BBPS' },
-      { id: 'rep-cc', label: 'Credit Card Report', action: 'filter', filter: 'Credit Card' },
-      { id: 'rep-add', label: 'Add Money Report', action: 'filter', filter: 'Add Money' },
-      { id: 'rep-comm', label: 'Commission Report', action: 'filter', filter: 'Commission' },
-      { id: 'rep-rupay', label: 'Rupay UPI Load Report', action: 'filter', filter: 'Rupay UPI' },
+      { id: 'rep-all', label: 'All Transaction Report', action: 'report', reportType: 'all', title: 'All Transaction Report' },
+      { id: 'rep-payout', label: 'Payout Report', action: 'report', reportType: 'payout', title: 'Payout Report' },
+      { id: 'rep-bbps', label: 'BBPS Report', action: 'report', reportType: 'bbps', title: 'BBPS Report' },
+      { id: 'rep-cc', label: 'Credit Card Report', action: 'report', reportType: 'cc', title: 'Credit Card Report' },
+      { id: 'rep-add', label: 'Add Money Report', action: 'report', reportType: 'add', title: 'Add Money Report' },
+      { id: 'rep-comm', label: 'Commission Report', action: 'report', reportType: 'comm', title: 'Commission Report' },
+      { id: 'rep-rupay', label: 'Rupay UPI Load Report', action: 'report', reportType: 'rupay', title: 'Rupay UPI Load Report' },
     ],
   },
   {
@@ -74,8 +81,8 @@ export const navigationConfig = [
     label: 'Account Statement',
     icon: 'statement',
     items: [
-      { id: 'stmt-main-ledger', label: 'Main Ledger', action: 'toast', message: 'Opening Main Ledger Statement...' },
-      { id: 'stmt-settle-ledger', label: 'Settlement Ledger', action: 'toast', message: 'Opening Settlement Ledger Statement...' },
+      { id: 'stmt-main-ledger', label: 'Main Ledger', action: 'statement', ledgerType: 'main', title: 'Main Ledger Statement' },
+      { id: 'stmt-settle-ledger', label: 'Settlement Ledger', action: 'statement', ledgerType: 'settlement', title: 'Settlement Ledger Statement' },
     ],
   },
 ]

@@ -7,7 +7,6 @@ import ServicesSection from './features/dashboard/ServicesSection'
 import MetricsSection from './features/dashboard/MetricsSection'
 import TransactionsTable from './features/transactions/TransactionsTable'
 import AppRoutes from './core/router/AppRoutes'
-import FeatureGuard from './core/auth/FeatureGuard'
 import RoleGuard from './core/auth/RoleGuard'
 import { ROLES } from './config/roles'
 import { useAuth } from './core/auth/AuthProvider'
@@ -17,6 +16,7 @@ import { useTenant } from './tenants/TenantProvider'
 import { defaultTransactions } from './data/dashboardData'
 import { transactionService } from './services/transactions/transactionService'
 import { sanitizeErrorMessage } from './utils/errorHandler'
+import { FullAppSkeleton } from './components/common/SkeletonLoaders'
 
 // Code-split modals
 const ServiceModal = lazy(() => import('./features/transactions/ServiceModal'))
@@ -30,7 +30,19 @@ export default function App() {
   const { toast, showToast } = useToast()
   const { tenant } = useTenant()
 
-  const [currentView, setCurrentView] = useState('dashboard') // 'dashboard' | 'rupay-upi' | 'transfer-return' | 'profile' | 'login'
+  const [currentView, setCurrentView] = useState('dashboard') // 'dashboard' | 'rupay-upi' | 'transfer-return' | 'transaction-report' | 'profile' | 'login'
+  const [currentReport, setCurrentReport] = useState({
+    id: 'rep-all',
+    label: 'All Transaction Report',
+    reportType: 'all',
+    title: 'All Transaction Report',
+  })
+  const [currentStatement, setCurrentStatement] = useState({
+    id: 'stmt-main-ledger',
+    label: 'Main Ledger',
+    ledgerType: 'main',
+    title: 'Main Ledger Statement',
+  })
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState('All')
@@ -38,9 +50,20 @@ export default function App() {
   const [modalService, setModalService] = useState(null)
   const [isProfileOpen, setIsProfileOpen] = useState(false)
   const [isRupayModalOpen, setIsRupayModalOpen] = useState(false)
+  const [isAppLoading, setIsAppLoading] = useState(true)
+  const [isTxLoading, setIsTxLoading] = useState(false)
+
+  // Initial application skeleton loading
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setIsAppLoading(false)
+    }, 450)
+    return () => clearTimeout(timer)
+  }, [])
 
   // Fetch transactions from backend
   const loadTransactions = () => {
+    setIsTxLoading(true)
     transactionService
       .list({ status: statusFilter, search: searchQuery })
       .then((res) => {
@@ -49,6 +72,7 @@ export default function App() {
         }
       })
       .catch(() => {})
+      .finally(() => setIsTxLoading(false))
   }
 
   useEffect(() => {
@@ -81,6 +105,11 @@ export default function App() {
     showToast('Logged out safely. Please sign in with OTP.')
   }
 
+  // App-wide Skeleton Loader during application load
+  if (isAppLoading) {
+    return <FullAppSkeleton />
+  }
+
   // Standalone Full-screen Login Page View
   if (currentView === 'login' || !isAuthenticated) {
     return (
@@ -104,11 +133,6 @@ export default function App() {
       {/* Dashboard Greeting Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2.5 mb-1.5 text-xs">
-            <span className="font-semibold text-brand bg-[#EEF2FB] dark:bg-brandTint border border-[#DCE4F0] dark:border-brand/20 px-2.5 py-0.5 rounded-full text-[11.5px]">
-              {activeUser.role || 'Retailer'} #{activeUser.id || '132'}
-            </span>
-          </div>
           <h1 className="text-[1.625rem] font-bold tracking-tight leading-[1.25] text-inkPrimary">
             Good morning, {activeUser.name ? activeUser.name.split(' ')[0] : 'Karan'}
           </h1>
@@ -164,6 +188,7 @@ export default function App() {
           statusFilter={statusFilter}
           onStatusFilterChange={setStatusFilter}
           onShowToast={showToast}
+          isLoading={isTxLoading}
         />
       </ErrorBoundary>
     </RoleGuard>
@@ -175,6 +200,16 @@ export default function App() {
       onToggleSidebar={() => setSidebarOpen((prev) => !prev)}
       onCloseSidebar={() => setSidebarOpen(false)}
       currentView={currentView}
+      currentReport={currentReport}
+      onSelectReport={(reportItem) => {
+        setCurrentReport(reportItem)
+        setCurrentView('transaction-report')
+      }}
+      currentStatement={currentStatement}
+      onSelectStatement={(statementItem) => {
+        setCurrentStatement(statementItem)
+        setCurrentView('account-statement')
+      }}
       onViewChange={setCurrentView}
       searchQuery={searchQuery}
       onSearchChange={setSearchQuery}
@@ -182,7 +217,6 @@ export default function App() {
       onToggleTheme={handleToggleTheme}
       onOpenProfile={() => {
         setCurrentView('profile')
-        showToast('Navigated to Merchant Center profile')
       }}
       onFilterChange={(filter) => {
         setCurrentView('dashboard')
@@ -195,6 +229,13 @@ export default function App() {
     >
       <AppRoutes
         currentView={currentView}
+        currentReport={currentReport}
+        onSelectReport={(reportItem) => {
+          setCurrentReport(reportItem)
+          setCurrentView('transaction-report')
+        }}
+        currentStatement={currentStatement}
+        transactions={txnList}
         onViewChange={setCurrentView}
         dashboardContent={dashboardContent}
         onSimulateTransaction={handleCreateTransaction}

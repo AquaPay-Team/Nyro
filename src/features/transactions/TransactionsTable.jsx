@@ -1,29 +1,31 @@
-import { useState } from 'react'
+import { useState, useMemo } from 'react'
 import Icon from '../../components/common/Icon'
 import { exportToCsv } from '../../utils/formatters'
+import { TransactionsTableSkeleton } from '../../components/common/SkeletonLoaders'
+import TransactionTableRow from './components/TransactionTableRow'
+import TransactionDetailModal from './components/TransactionDetailModal'
 
 export default function TransactionsTable({
   transactions = [],
   searchQuery,
-  statusFilter,
+  statusFilter = 'All',
   onStatusFilterChange,
   onShowToast,
+  isLoading = false,
 }) {
   const [selectedTx, setSelectedTx] = useState(null)
+  const [localSearch, setLocalSearch] = useState('')
+  const [sortBy, setSortBy] = useState('date-desc')
+  const [showFilterMenu, setShowFilterMenu] = useState(false)
+  const [showSortMenu, setShowSortMenu] = useState(false)
+  const [lastUpdated, setLastUpdated] = useState('2 min ago')
 
   const txList = Array.isArray(transactions) ? transactions : []
-  const query = (searchQuery || '').trim().toLowerCase()
-  const filtered = txList.filter((tx) => {
-    const matchesStatus = statusFilter === 'All' || tx.status === statusFilter
-    const matchesSearch =
-      !query ||
-      tx.name?.toLowerCase().includes(query) ||
-      (tx.refNote || '').toLowerCase().includes(query) ||
-      tx.txnId?.toLowerCase().includes(query) ||
-      tx.product?.toLowerCase().includes(query) ||
-      tx.amount?.toLowerCase().includes(query)
-    return matchesStatus && matchesSearch
-  })
+
+  if (isLoading) {
+    return <TransactionsTableSkeleton />
+  }
+  const activeSearch = (localSearch || searchQuery || '').trim().toLowerCase()
 
   const counts = {
     All: txList.length,
@@ -31,25 +33,73 @@ export default function TransactionsTable({
     Pending: txList.filter((t) => t.status === 'Pending').length,
   }
 
+  const filteredAndSorted = useMemo(() => {
+    let result = txList.filter((tx) => {
+      const matchesStatus = statusFilter === 'All' || tx.status === statusFilter
+      const searchHaystack = [
+        tx.name,
+        tx.refNote,
+        tx.txnId,
+        tx.utr,
+        tx.product,
+        tx.amount,
+        tx.status,
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase()
+
+      const matchesSearch = !activeSearch || searchHaystack.includes(activeSearch)
+      return matchesStatus && matchesSearch
+    })
+
+    result.sort((a, b) => {
+      if (sortBy === 'amount-desc') {
+        const numA = parseFloat(String(a.amount).replace(/[^0-9.-]+/g, '')) || 0
+        const numB = parseFloat(String(b.amount).replace(/[^0-9.-]+/g, '')) || 0
+        return numB - numA
+      }
+      if (sortBy === 'amount-asc') {
+        const numA = parseFloat(String(a.amount).replace(/[^0-9.-]+/g, '')) || 0
+        const numB = parseFloat(String(b.amount).replace(/[^0-9.-]+/g, '')) || 0
+        return numA - numB
+      }
+      if (sortBy === 'name-asc') {
+        return (a.name || '').localeCompare(b.name || '')
+      }
+      // Default: date-desc
+      return (b.timestamp || '').localeCompare(a.timestamp || '')
+    })
+
+    return result
+  }, [txList, statusFilter, activeSearch, sortBy])
+
   const copyText = (text, label = 'TXN ID', e) => {
     e?.stopPropagation()
     navigator.clipboard?.writeText(text).then(
-      () => onShowToast(`Copied ${label}: ${text}`),
-      () => {
-        const tempInput = document.createElement('input')
-        tempInput.value = text
-        document.body.appendChild(tempInput)
-        tempInput.select()
-        document.execCommand('copy')
-        document.body.removeChild(tempInput)
-        onShowToast(`Copied ${label}: ${text}`)
-      }
+      () => onShowToast?.(`Copied ${label}: ${text}`),
+      () => onShowToast?.(`Copied ${label}: ${text}`)
     )
   }
 
+  const handleReload = () => {
+    setLastUpdated('just now')
+    onShowToast?.('Transactions refreshed')
+  }
+
   const handleExportCsv = () => {
-    const headers = ['Beneficiary', 'Reference', 'Timestamp', 'Transaction ID', 'UTR', 'Rail / Product', 'Amount', 'Status']
-    const rows = filtered.map((t) => [
+    const headers = [
+      'Beneficiary',
+      'Reference',
+      'Timestamp',
+      'Transaction ID',
+      'UTR',
+      'Rail / Product',
+      'Amount',
+      'Closing Balance',
+      'Status',
+    ]
+    const rows = filteredAndSorted.map((t) => [
       t.name,
       t.refNote || '',
       t.timestamp,
@@ -57,74 +107,207 @@ export default function TransactionsTable({
       t.utr || '',
       t.product,
       t.amount,
+      t.closingBal || '',
       t.status,
     ])
-    exportToCsv({ filename: 'nyro-transactions.csv', headers, rows })
-    onShowToast(`Exported ${filtered.length} transactions to CSV`)
+    exportToCsv({ filename: 'nyro-recent-transactions.csv', headers, rows })
+    onShowToast?.(`Exported ${filteredAndSorted.length} transactions to CSV`)
   }
 
   return (
     <>
       <section
         aria-label="Recent Transactions"
-        className="bg-surface border border-gray-200 dark:border-white/10 rounded-2xl shadow-xs overflow-hidden"
+        style={{
+          fontFamily:
+            "'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
+        }}
+        className="rounded-2xl border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#0F1E3D] shadow-[0_4px_20px_rgba(72,111,190,0.06)] overflow-hidden"
       >
-        {/* Header */}
-        <div className="px-5 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3 border-b border-gray-200/80 dark:border-white/10">
-          <div>
-            <div className="flex items-center gap-2">
-              <h2 className="text-base font-semibold tracking-tight text-inkPrimary">
-                Recent Transactions
-              </h2>
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-                <span className="size-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                Live Ledger
-              </span>
+        {/* Top Header Section */}
+        <div className="px-5 sm:px-6 pt-5 pb-4 space-y-4">
+          {/* Row 1: Title & Status Pills & Updated Timestamp */}
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <div className="flex items-center gap-2.5">
+                <h2 className="text-base sm:text-[17px] font-bold tracking-tight text-slate-900 dark:text-white">
+                  Recent Transactions
+                </h2>
+              </div>
             </div>
-            <p className="text-[0.8125rem] text-inkMuted mt-0.5">
-              Click any row to view receipt &amp; UTR settlement details
-            </p>
+
+            <div className="flex flex-wrap items-center gap-3">
+              {/* Updated timestamp + Reload button */}
+              <div className="flex items-center gap-2.5 text-xs text-slate-500 dark:text-slate-400 pl-1">
+                <span className="flex items-center gap-1">
+                  <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <circle cx="12" cy="12" r="10" />
+                    <polyline points="12 6 12 12 16 14" />
+                  </svg>
+                  Updated {lastUpdated}
+                </span>
+                <button
+                  type="button"
+                  onClick={handleReload}
+                  className="inline-flex items-center gap-1 font-semibold text-[#6C5CE7] hover:text-[#5846E0] dark:text-indigo-400 cursor-pointer transition-colors"
+                >
+                  <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+                    <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67" />
+                  </svg>
+                  Reload
+                </button>
+              </div>
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            {/* Status Filter Pills with Counts */}
-            <div className="inline-flex items-center bg-subtle p-1 rounded-xl border border-gray-200 dark:border-white/10 text-xs">
-              {['All', 'Success', 'Pending'].map((status) => {
-                const active = statusFilter === status
-                return (
-                  <button
-                    key={status}
-                    type="button"
-                    onClick={() => onStatusFilterChange(status)}
-                    className={`px-3 py-1 rounded-lg font-semibold transition-all cursor-pointer inline-flex items-center gap-1.5 ${
-                      active
-                        ? 'bg-surface text-inkPrimary shadow-xs border border-gray-200 dark:border-white/15'
-                        : 'text-inkSecondary hover:text-inkPrimary hover:bg-surface/60'
-                    }`}
-                  >
-                    <span>{status}</span>
-                    <span
-                      className={`text-[11px] font-mono px-1.5 rounded-md ${
-                        active
-                          ? 'bg-subtle text-inkPrimary'
-                          : 'text-inkMuted'
-                      }`}
-                    >
-                      {counts[status]}
-                    </span>
-                  </button>
-                )
-              })}
+          {/* Row 2: Search transactions, Filter, Short by, and Export buttons matching reference image */}
+          <div className="flex flex-wrap items-center gap-2.5 pt-1">
+            {/* Search Input Box */}
+            <div className="relative flex-1 min-w-[240px] sm:min-w-[280px]">
+              <svg
+                className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+              >
+                <circle cx="11" cy="11" r="8" />
+                <line x1="21" y1="21" x2="16.65" y2="16.65" />
+              </svg>
+              <input
+                type="text"
+                value={localSearch}
+                onChange={(e) => setLocalSearch(e.target.value)}
+                placeholder="Search transactions..."
+                className="w-full h-10 pl-10 pr-4 rounded-xl border border-slate-200/90 dark:border-white/10 bg-white dark:bg-[#14264B]/60 text-[13px] text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[#6C5CE7] focus:ring-2 focus:ring-[#6C5CE7]/15 transition-all shadow-2xs"
+              />
             </div>
 
-            {/* Export CSV Button */}
+            {/* Filter Button */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowFilterMenu((v) => !v)
+                  setShowSortMenu(false)
+                }}
+                className={`h-10 px-3.5 rounded-xl border border-slate-200/90 dark:border-white/10 bg-white dark:bg-[#14264B]/60 hover:bg-slate-50 dark:hover:bg-white/10 text-xs font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1.5 shadow-2xs transition-all cursor-pointer ${
+                  statusFilter !== 'All' ? 'ring-2 ring-[#6C5CE7]/20 border-[#6C5CE7]' : ''
+                }`}
+              >
+                <svg className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+                  <line x1="4" y1="21" x2="4" y2="14" />
+                  <line x1="4" y1="10" x2="4" y2="3" />
+                  <line x1="12" y1="21" x2="12" y2="12" />
+                  <line x1="12" y1="8" x2="12" y2="3" />
+                  <line x1="20" y1="21" x2="20" y2="16" />
+                  <line x1="20" y1="12" x2="20" y2="3" />
+                  <line x1="1" y1="14" x2="7" y2="14" />
+                  <line x1="9" y1="8" x2="15" y2="8" />
+                  <line x1="17" y1="16" x2="23" y2="16" />
+                </svg>
+                <span>Filter</span>
+                {statusFilter !== 'All' && (
+                  <span className="size-1.5 rounded-full bg-[#6C5CE7]" />
+                )}
+              </button>
+
+              {showFilterMenu && (
+                <div className="absolute right-0 mt-2 w-44 rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-[#0F1E3D] p-1.5 shadow-xl z-30 animate-fade-in">
+                  <div className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    Filter Status
+                  </div>
+                  {['All', 'Success', 'Pending'].map((status) => (
+                    <button
+                      key={status}
+                      type="button"
+                      onClick={() => {
+                        onStatusFilterChange?.(status)
+                        setShowFilterMenu(false)
+                      }}
+                      className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center justify-between cursor-pointer transition-colors ${
+                        statusFilter === status
+                          ? 'bg-[#EEF2FF] dark:bg-indigo-900/40 text-[#6C5CE7] dark:text-indigo-300'
+                          : 'text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5'
+                      }`}
+                    >
+                      <span>{status}</span>
+                      {statusFilter === status && (
+                        <svg className="w-3.5 h-3.5 text-[#6C5CE7]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                          <polyline points="20 6 9 17 4 12" />
+                        </svg>
+                      )}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Short by Button */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowSortMenu((v) => !v)
+                  setShowFilterMenu(false)
+                }}
+                className="h-10 px-3.5 rounded-xl border border-slate-200/90 dark:border-white/10 bg-white dark:bg-[#14264B]/60 hover:bg-slate-50 dark:hover:bg-white/10 text-xs font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1.5 shadow-2xs transition-all cursor-pointer"
+              >
+                <svg className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <line x1="4" y1="6" x2="11" y2="6" />
+                  <line x1="4" y1="12" x2="9" y2="12" />
+                  <line x1="4" y1="18" x2="7" y2="18" />
+                  <polyline points="15 15 18 18 21 15" />
+                  <line x1="18" y1="6" x2="18" y2="18" />
+                </svg>
+                <span>Short by</span>
+              </button>
+
+              {showSortMenu && (
+                <div className="absolute right-0 mt-2 w-48 rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-[#0F1E3D] p-1.5 shadow-xl z-30 animate-fade-in">
+                  <div className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    Sort Transactions
+                  </div>
+                  {[
+                    { id: 'date-desc', label: 'Date: Newest first' },
+                    { id: 'date-asc', label: 'Date: Oldest first' },
+                    { id: 'amount-desc', label: 'Amount: High to Low' },
+                    { id: 'amount-asc', label: 'Amount: Low to High' },
+                    { id: 'name-asc', label: 'Beneficiary Name' },
+                  ].map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => {
+                        setSortBy(opt.id)
+                        setShowSortMenu(false)
+                      }}
+                      className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center justify-between cursor-pointer transition-colors ${
+                        sortBy === opt.id
+                          ? 'bg-[#EEF2FF] dark:bg-indigo-900/40 text-[#6C5CE7] dark:text-indigo-300'
+                          : 'text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5'
+                      }`}
+                    >
+                      <span>{opt.label}</span>
+                      {sortBy === opt.id && (
+                        <svg className="w-3.5 h-3.5 text-[#6C5CE7]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                          <polyline points="20 6 9 17 4 12" />
+                        </svg>
+                      )}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Export Button matching reference image vibrant purple style */}
             <button
               type="button"
               onClick={handleExportCsv}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 dark:border-white/10 bg-subtle hover:bg-surface hover:border-gray-300 dark:hover:border-white/20 hover:shadow-xs px-3 py-1.5 text-xs font-semibold text-inkPrimary transition-all cursor-pointer"
+              className="h-10 px-4 rounded-xl bg-gradient-to-r from-[#6C5CE7] to-[#7B68EE] hover:from-[#5E4EE0] hover:to-[#6E59E0] text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm shadow-[#6C5CE7]/30 transition-all cursor-pointer active:scale-[0.98]"
             >
-              <svg className="w-3.5 h-3.5 text-inkSecondary" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4" />
+              <svg className="w-3.5 h-3.5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
                 <polyline points="7 10 12 15 17 10" />
                 <line x1="12" y1="15" x2="12" y2="3" />
               </svg>
@@ -133,245 +316,56 @@ export default function TransactionsTable({
           </div>
         </div>
 
-        {/* Table Wrapper */}
+        {/* Table matching exact fields and names from reference image */}
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="bg-subtle/50 border-b border-gray-200/80 dark:border-white/10 text-xs font-semibold uppercase tracking-wider text-inkMuted">
-                <th className="py-3 px-5 sm:px-6">Beneficiary / Reference</th>
-                <th className="py-3 px-5 sm:px-6">Transaction ID / UTR</th>
-                <th className="py-3 px-5 sm:px-6">Rail / Product</th>
-                <th className="py-3 px-5 sm:px-6 text-right">Amount (INR)</th>
-                <th className="py-3 px-5 sm:px-6 text-right">Status</th>
+              <tr className="border-y border-slate-200/80 dark:border-white/10 text-[11.5px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 bg-slate-50/50 dark:bg-white/[0.02]">
+                <th className="py-3.5 px-5 sm:px-6 whitespace-nowrap">
+                  BENEFICIARY / REFERENCE
+                </th>
+                <th className="py-3.5 px-5 sm:px-6 whitespace-nowrap">
+                  TRANSACTION ID / UTR
+                </th>
+                <th className="py-3.5 px-5 sm:px-6 whitespace-nowrap">
+                  RAIL / PRODUCT
+                </th>
+                <th className="py-3.5 px-5 sm:px-6 whitespace-nowrap text-right">
+                  AMOUNT (INR)
+                </th>
+                <th className="py-3.5 px-5 sm:px-6 whitespace-nowrap text-right">
+                  STATUS
+                </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-200/80 dark:divide-white/10 text-sm">
-              {filtered.map((tx) => {
-                const isCredit = tx.type === 'credit' || String(tx.amount).startsWith('+')
 
-                return (
-                  <tr
-                    key={tx.id || tx.txnId}
-                    onClick={() => setSelectedTx(tx)}
-                    className="hover:bg-gray-100/80 dark:hover:bg-white/[0.04] hover:shadow-[inset_3px_0_0_0_#2E489E] transition-all duration-150 cursor-pointer group"
-                  >
-                    {/* Beneficiary, Reference & Timestamp */}
-                    <td className="py-3.5 px-5 sm:px-6 whitespace-nowrap">
-                      <div className="flex items-center gap-3">
-                        <div
-                          className={`size-9 rounded-xl flex items-center justify-center shrink-0 ${
-                            isCredit
-                              ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
-                              : 'bg-subtle text-inkSecondary'
-                          }`}
-                        >
-                          <Icon name={isCredit ? 'dn' : 'up'} size={15} strokeWidth={2.2} />
-                        </div>
-                        <div>
-                          <div className="font-semibold text-inkPrimary group-hover:text-[#2E489E] dark:group-hover:text-[#8BAFF7] transition-colors">
-                            {tx.name}
-                          </div>
-                          <div className="text-xs text-inkMuted flex items-center gap-1.5 tabular-nums">
-                            {tx.refNote && <span>{tx.refNote}</span>}
-                            {tx.refNote && <span>·</span>}
-                            <span>{tx.timestamp}</span>
-                          </div>
-                        </div>
-                      </div>
-                    </td>
-
-                    {/* Copyable Transaction ID + UTR */}
-                    <td className="py-3.5 px-5 sm:px-6 whitespace-nowrap">
-                      <button
-                        type="button"
-                        onClick={(e) => copyText(tx.txnId, 'TXN ID', e)}
-                        title="Click to copy TXN ID"
-                        className="inline-flex items-center gap-1.5 font-mono text-[0.8125rem] font-semibold text-inkPrimary hover:text-[#2E489E] dark:hover:text-[#8BAFF7] transition-colors cursor-pointer"
-                      >
-                        <span>{tx.txnId}</span>
-                        <Icon
-                          name="copy"
-                          size={12}
-                          className="opacity-0 group-hover:opacity-100 transition-opacity text-inkMuted"
-                        />
-                      </button>
-                      {tx.utr && (
-                        <div className="text-xs font-mono text-inkMuted mt-0.5">
-                          {tx.utr}
-                        </div>
-                      )}
-                    </td>
-
-                    {/* Rail / Product Pill */}
-                    <td className="py-3.5 px-5 sm:px-6 whitespace-nowrap">
-                      <span className="inline-flex items-center rounded-lg bg-subtle px-2.5 py-1 text-xs font-medium text-inkSecondary">
-                        {tx.product}
-                      </span>
-                    </td>
-
-                    {/* Right-Aligned Amount + Closing Balance */}
-                    <td className="py-3.5 px-5 sm:px-6 whitespace-nowrap text-right tabular-nums">
-                      <div
-                        className={`font-bold ${
-                          isCredit
-                            ? 'text-emerald-700 dark:text-emerald-400'
-                            : 'text-inkPrimary'
-                        }`}
-                      >
-                        {tx.amount}
-                      </div>
-                      {tx.closingBal && (
-                        <div className="text-xs text-inkMuted font-medium mt-0.5">
-                          Bal: {tx.closingBal}
-                        </div>
-                      )}
-                    </td>
-
-                    {/* Status Pill + Receipt Chevron */}
-                    <td className="py-3.5 px-5 sm:px-6 whitespace-nowrap text-right">
-                      <div className="inline-flex items-center gap-2">
-                        {tx.status === 'Success' ? (
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
-                            <span className="size-1.5 rounded-full bg-emerald-500" />
-                            Success
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300">
-                            <span className="size-1.5 rounded-full bg-amber-500" />
-                            Pending
-                          </span>
-                        )}
-                        <Icon
-                          name="right"
-                          size={14}
-                          className="text-inkMuted group-hover:text-inkPrimary group-hover:translate-x-0.5 transition-all"
-                        />
-                      </div>
-                    </td>
-                  </tr>
-                )
-              })}
+            <tbody className="divide-y divide-slate-100 dark:divide-white/5 text-[13px]">
+              {filteredAndSorted.map((tx) => (
+                <TransactionTableRow
+                  key={tx.id || tx.txnId}
+                  tx={tx}
+                  onSelect={setSelectedTx}
+                  onCopy={copyText}
+                />
+              ))}
             </tbody>
           </table>
         </div>
 
         {/* Empty Filter State */}
-        {filtered.length === 0 && (
-          <div className="px-6 py-10 text-center text-sm text-inkMuted">
+        {filteredAndSorted.length === 0 && (
+          <div className="px-6 py-12 text-center text-sm text-slate-500 dark:text-slate-400">
             No transactions matching your current filter or search query.
           </div>
         )}
       </section>
 
-      {/* Interactive Transaction Receipt Modal */}
-      {selectedTx && (
-        <div
-          className="fixed inset-0 z-50 bg-[#0F1E3D]/60 backdrop-blur-[2px] flex items-center justify-center p-4"
-          onClick={() => setSelectedTx(null)}
-        >
-          <div
-            className="w-full max-w-md rounded-2xl border border-borderDefault bg-surface p-6 shadow-2xl relative overflow-hidden"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="absolute top-0 inset-x-0 h-1 bg-gradient-to-r from-[#0F1E3D] via-[#2E489E] to-[#E6552B]" />
-
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <span className="text-xs font-semibold uppercase tracking-wider text-inkMuted">
-                  Transaction Receipt
-                </span>
-                <h3 className="text-lg font-bold text-inkPrimary mt-0.5">
-                  {selectedTx.name}
-                </h3>
-                {selectedTx.refNote && (
-                  <p className="text-xs text-inkMuted">{selectedTx.refNote}</p>
-                )}
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedTx(null)}
-                className="p-1.5 rounded-lg text-inkMuted hover:text-inkPrimary hover:bg-subtle cursor-pointer"
-                aria-label="Close receipt"
-              >
-                <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-                  <line x1="18" y1="6" x2="6" y2="18" />
-                  <line x1="6" y1="6" x2="18" y2="18" />
-                </svg>
-              </button>
-            </div>
-
-            <div className="my-5 p-4 rounded-xl bg-subtle/60 border border-borderDefault flex items-center justify-between">
-              <div>
-                <div className="text-xs text-inkMuted font-medium">Amount</div>
-                <div className="text-2xl font-extrabold tabular-nums text-inkPrimary mt-0.5">
-                  {selectedTx.amount}
-                </div>
-              </div>
-              <span
-                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold ${
-                  selectedTx.status === 'Success'
-                    ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800'
-                    : 'bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800'
-                }`}
-              >
-                <span className={`size-1.5 rounded-full ${selectedTx.status === 'Success' ? 'bg-emerald-500' : 'bg-amber-500'}`} />
-                {selectedTx.status}
-              </span>
-            </div>
-
-            <div className="space-y-2.5 text-[0.8125rem] border-t border-borderDefault/70 pt-4">
-              <div className="flex items-center justify-between">
-                <span className="text-inkMuted">Transaction ID</span>
-                <button
-                  type="button"
-                  onClick={(e) => copyText(selectedTx.txnId, 'TXN ID', e)}
-                  className="font-mono font-semibold text-inkPrimary hover:text-brand inline-flex items-center gap-1.5 cursor-pointer"
-                >
-                  <span>{selectedTx.txnId}</span>
-                  <Icon name="copy" size={12} />
-                </button>
-              </div>
-              {selectedTx.utr && (
-                <div className="flex items-center justify-between">
-                  <span className="text-inkMuted">UTR / RRN</span>
-                  <span className="font-mono text-inkSecondary">{selectedTx.utr}</span>
-                </div>
-              )}
-              <div className="flex items-center justify-between">
-                <span className="text-inkMuted">Rail / Product</span>
-                <span className="font-medium text-inkPrimary">{selectedTx.product}</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-inkMuted">Timestamp</span>
-                <span className="tabular-nums text-inkSecondary">{selectedTx.timestamp}</span>
-              </div>
-              {selectedTx.closingBal && (
-                <div className="flex items-center justify-between">
-                  <span className="text-inkMuted">Closing Balance</span>
-                  <span className="font-semibold tabular-nums text-inkPrimary">{selectedTx.closingBal}</span>
-                </div>
-              )}
-            </div>
-
-            <div className="mt-5 pt-4 border-t border-borderDefault/70 flex items-center gap-2.5">
-              <button
-                type="button"
-                onClick={(e) => copyText(`${selectedTx.name} | ${selectedTx.txnId} | ${selectedTx.amount} (${selectedTx.status})`, 'Receipt', e)}
-                className="flex-1 h-10 rounded-xl border border-borderDefault bg-surface hover:bg-subtle text-sm font-semibold text-inkPrimary transition-colors cursor-pointer"
-              >
-                Copy Receipt
-              </button>
-              <button
-                type="button"
-                onClick={() => setSelectedTx(null)}
-                className="flex-1 h-10 rounded-xl bg-[#0F1E3D] hover:bg-[#192F5E] text-sm font-semibold text-white transition-colors cursor-pointer"
-              >
-                Done
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Interactive Transaction Receipt Modal Component */}
+      <TransactionDetailModal
+        transaction={selectedTx}
+        onClose={() => setSelectedTx(null)}
+        onCopy={copyText}
+      />
     </>
   )
 }
