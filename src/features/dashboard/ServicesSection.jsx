@@ -3,9 +3,14 @@ import Icon from '../../components/common/Icon'
 import { services } from '../../data/dashboardData'
 import ErrorBoundary from '../../components/common/ErrorBoundary'
 
-const SCROLL_SPEED_PX_PER_SEC = 35 // Configurable speed (30-40 px/sec)
 
-export default function ServicesSection({ onOpenModal, onShowToast }) {
+const SCROLL_SPEED_PX_PER_SEC = 35
+
+export default function ServicesSection({
+  onOpenModal,
+  onShowToast,
+  onOpenPage,
+}) {
   const scrollRef = useRef(null)
   const animFrameRef = useRef(null)
   const lastTimeRef = useRef(null)
@@ -255,16 +260,22 @@ export default function ServicesSection({ onOpenModal, onShowToast }) {
             }
           >
             <button
-              type="button"
-              draggable="false"
-              onClick={() => {
-                // Ignore click if user was dragging/swiping
-                if (!dragMovedRef.current) {
-                  onOpenModal(s.name)
-                }
-              }}
-              className="w-[270px] sm:w-[285px] shrink-0 relative overflow-hidden rounded-2xl border border-blue-100/80 dark:border-blue-900/40 bg-gradient-to-br from-[#F5F8FF] via-[#F0F4FF] to-[#EEF3FF] dark:from-[#131F3B] dark:via-[#162548] dark:to-[#192A52] p-5 flex flex-col justify-between text-left shadow-[0_4px_18px_rgba(72,111,190,0.06)] hover:shadow-[0_8px_24px_rgba(72,111,190,0.12)] hover:border-blue-300/80 dark:hover:border-blue-500/60 hover:-translate-y-1 transition-all duration-300 cursor-pointer group"
-            >
+  type="button"
+  draggable="false"
+  onClick={() => {
+    // Ignore click if user was dragging or swiping
+    if (dragMovedRef.current) return
+
+    if (s.name === 'Add Money') {
+      onOpenPage?.('add-money')
+    } else if (s.name === 'Payout') {
+      onOpenPage?.('payout')
+    } else {
+      onOpenModal(s.name)
+    }
+  }}
+  className="w-[270px] sm:w-[285px] shrink-0 relative overflow-hidden rounded-2xl border border-blue-100/80 dark:border-blue-900/40 bg-gradient-to-br from-[#F5F8FF] via-[#F0F4FF] to-[#EEF3FF] dark:from-[#131F3B] dark:via-[#162548] dark:to-[#192A52] p-5 flex flex-col justify-between text-left shadow-[0_4px_18px_rgba(72,111,190,0.06)] hover:shadow-[0_8px_24px_rgba(72,111,190,0.12)] hover:border-blue-300/80 dark:hover:border-blue-500/60 hover:-translate-y-1 transition-all duration-300 cursor-pointer group"
+>s
               {/* Top Row: Elevated Icon */}
               <div className="flex items-center justify-between w-full pointer-events-none">
                 <div className="size-10 rounded-xl bg-[#DDE9FF] dark:bg-blue-500/20 border border-blue-200/60 dark:border-blue-400/20 flex items-center justify-center text-[#1769E8] dark:text-blue-400 group-hover:bg-[#1769E8] group-hover:text-white transition-all duration-300 shadow-2xs">

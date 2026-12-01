@@ -17,6 +17,15 @@ const TransferReturnView = lazy(() => import('../../features/wallet/TransferRetu
 const TransactionReportView = lazy(() => import('../../features/transactions/TransactionReportView'))
 const AccountStatementView = lazy(() => import('../../features/statement/AccountStatementView'))
 
+const AddMoneyPage = lazy(() => import('../../features/add-money/AddMoneyPage'))
+const PayoutPage = lazy(() => import('../../features/payout/PayoutPage'))
+
+const LoadingFallback = () => (
+  <div className="bg-surface border border-borderDefault rounded-2xl p-8 text-center text-xs text-inkMuted">
+    Loading...
+  </div>
+)
+
 /**
  * Declarative Router & View Switcher
  * Role-based and Feature-flag protected views
@@ -33,6 +42,41 @@ export default function AppRoutes({
   onShowToast,
   onLoginSuccess,
 }) {
+   
+   if (currentView === 'add-money') {
+  return (
+    <ErrorBoundary name="AddMoneyBoundary">
+      <RoleGuard allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.MANAGER, ROLES.USER]}>
+        <Suspense fallback={<LoadingFallback />}>
+          <AddMoneyPage />
+        </Suspense>
+      </RoleGuard>
+    </ErrorBoundary>
+  )
+}
+
+   if (currentView === 'payout') {
+  return (
+    <ErrorBoundary name="PayoutBoundary">
+      <RoleGuard
+        allowedRoles={[
+          ROLES.SUPER_ADMIN,
+          ROLES.ADMIN,
+          ROLES.MANAGER,
+          ROLES.USER,
+        ]}
+      >
+        <Suspense fallback={<LoadingFallback />}>
+          <PayoutPage
+            onBackToDashboard={() => onViewChange('dashboard')}
+            onShowToast={onShowToast}
+          />
+        </Suspense>
+      </RoleGuard>
+    </ErrorBoundary>
+  )
+}
+
   if (currentView === 'login') {
     return (
       <ErrorBoundary name="LoginBoundary">

@@ -17,18 +17,25 @@ export default function Sidebar({
   onShowToast,
   onLogout,
 }) {
-  const [openSubmenu, setOpenSubmenu] = useState(() => {
-    if (currentView === 'rupay-upi' || currentView === 'transfer-return') {
-      return 'sub-fund'
-    }
-    if (currentView === 'transaction-report') {
-      return 'sub-reports'
-    }
-    if (currentView === 'account-statement') {
-      return 'sub-statement'
-    }
+const [openSubmenu, setOpenSubmenu] = useState(() => {
+  if (currentView === 'add-money' || currentView === 'payout') {
+    return 'sub-services'
+  }
+
+  if (currentView === 'rupay-upi' || currentView === 'transfer-return') {
     return 'sub-fund'
-  })
+  }
+
+  if (currentView === 'transaction-report') {
+    return 'sub-reports'
+  }
+
+  if (currentView === 'account-statement') {
+    return 'sub-statement'
+  }
+
+  return 'sub-fund'
+})
   const [notifExpanded, setNotifExpanded] = useState(false)
 
   const toggleSubmenu = (id) => {

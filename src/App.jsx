@@ -149,13 +149,16 @@ export default function App() {
       {/* Row 1: Top 3 Balance Cards */}
       <ErrorBoundary name="BalanceCardsBoundary">
         <BalanceCards
-          onAction={(card) => {
-            if (card.serviceModal === 'Rupay UPI Load') {
-              setIsRupayModalOpen(true)
-            } else {
-              setModalService(card.serviceModal)
-            }
-          }}
+        onAction={(card) => {
+         if (card.serviceModal === 'Add Money') {
+          setModalService(null)
+          setCurrentView('add-money')
+         } else if (card.serviceModal === 'Rupay UPI Load') {
+          setIsRupayModalOpen(true)
+         } else {
+        setModalService(card.serviceModal)
+        }
+     }}
           onTransfer={() => setModalService('Payout')}
           onShowToast={showToast}
         />
@@ -164,15 +167,19 @@ export default function App() {
       {/* Row 2: Services Section */}
       <ErrorBoundary name="ServicesBoundary">
         <ServicesSection
-          onOpenModal={(serviceName) => {
-            if (serviceName === 'Rupay UPI Load') {
-              setIsRupayModalOpen(true)
-            } else {
-              setModalService(serviceName)
-            }
-          }}
-          onShowToast={showToast}
-        />
+  onOpenModal={(serviceName) => {
+    if (serviceName === 'Rupay UPI Load') {
+      setIsRupayModalOpen(true)
+    } else {
+      setModalService(serviceName)
+    }
+  }}
+  onOpenPage={(view) => {
+    setModalService(null)
+    setCurrentView(view)
+  }}
+  onShowToast={showToast}
+/>
       </ErrorBoundary>
 
       {/* Row 3: Metric Strip (Summary) */}
