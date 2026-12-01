@@ -41,9 +41,7 @@ export default function LedgerPagination({
                 onClick={() => onPageChange?.(pageNum)}
                 className={`w-7 h-7 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
                   isActive
-                    ? isSettlement
-                      ? 'bg-[#00B074] text-white shadow-2xs'
-                      : 'bg-brand text-white shadow-2xs'
+                    ? 'bg-brand text-white shadow-2xs'
                     : 'border border-borderDefault bg-surface text-inkSecondary hover:text-inkPrimary hover:bg-subtle'
                 }`}
               >
@@ -60,9 +58,7 @@ export default function LedgerPagination({
               onClick={() => onPageChange?.(totalPages)}
               className={`w-7 h-7 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
                 currentPage === totalPages
-                  ? isSettlement
-                    ? 'bg-[#00B074] text-white shadow-2xs'
-                    : 'bg-brand text-white shadow-2xs'
+                  ? 'bg-brand text-white shadow-2xs'
                   : 'border border-borderDefault bg-surface text-inkSecondary hover:text-inkPrimary hover:bg-subtle'
               }`}
             >

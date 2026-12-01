@@ -18,7 +18,7 @@ export default function FloatingFilterActions({
       <button
         type="button"
         onClick={onApply}
-        className="h-9 rounded-xl bg-[#00B074] hover:bg-[#009e68] text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
+        className="h-9 rounded-xl bg-[#243C88] hover:bg-[#1E3A8A] text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
       >
         {applyLabel}
       </button>

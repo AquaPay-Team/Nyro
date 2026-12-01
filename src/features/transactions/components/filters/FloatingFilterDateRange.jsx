@@ -21,7 +21,7 @@ export default function FloatingFilterDateRange({
             type="date"
             value={fromDate || ''}
             onChange={(e) => onFromDateChange?.(e.target.value)}
-            className="w-full h-10 px-3 rounded-lg bg-surface border border-borderDefault text-xs text-inkPrimary focus:outline-none focus:border-[#00B074] focus:ring-1 focus:ring-[#00B074]/30 shadow-2xs transition-colors"
+            className="w-full h-10 px-3 rounded-lg bg-surface border border-borderDefault text-xs text-inkPrimary focus:outline-none focus:border-[#2E489E] focus:ring-1 focus:ring-[#2E489E]/30 shadow-2xs transition-colors"
           />
         </div>
         <div>
@@ -32,7 +32,7 @@ export default function FloatingFilterDateRange({
             type="date"
             value={toDate || ''}
             onChange={(e) => onToDateChange?.(e.target.value)}
-            className="w-full h-10 px-3 rounded-lg bg-surface border border-borderDefault text-xs text-inkPrimary focus:outline-none focus:border-[#00B074] focus:ring-1 focus:ring-[#00B074]/30 shadow-2xs transition-colors"
+            className="w-full h-10 px-3 rounded-lg bg-surface border border-borderDefault text-xs text-inkPrimary focus:outline-none focus:border-[#2E489E] focus:ring-1 focus:ring-[#2E489E]/30 shadow-2xs transition-colors"
           />
         </div>
       </div>
@@ -54,7 +54,7 @@ export default function FloatingFilterDateRange({
               type="date"
               value={fromDate || ''}
               onChange={(e) => onFromDateChange?.(e.target.value)}
-              className="w-full h-10 px-3 rounded-lg bg-surface border border-borderDefault text-xs text-inkPrimary focus:outline-none focus:border-[#00B074] focus:ring-1 focus:ring-[#00B074]/30 shadow-2xs transition-colors"
+              className="w-full h-10 px-3 rounded-lg bg-surface border border-borderDefault text-xs text-inkPrimary focus:outline-none focus:border-[#2E489E] focus:ring-1 focus:ring-[#2E489E]/30 shadow-2xs transition-colors"
             />
           </div>
         </div>
@@ -65,7 +65,7 @@ export default function FloatingFilterDateRange({
               type="date"
               value={toDate || ''}
               onChange={(e) => onToDateChange?.(e.target.value)}
-              className="w-full h-10 px-3 rounded-lg bg-surface border border-borderDefault text-xs text-inkPrimary focus:outline-none focus:border-[#00B074] focus:ring-1 focus:ring-[#00B074]/30 shadow-2xs transition-colors"
+              className="w-full h-10 px-3 rounded-lg bg-surface border border-borderDefault text-xs text-inkPrimary focus:outline-none focus:border-[#2E489E] focus:ring-1 focus:ring-[#2E489E]/30 shadow-2xs transition-colors"
             />
           </div>
         </div>

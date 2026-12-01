@@ -8,7 +8,7 @@ export default function FloatingFilterSelect({
   isOpen = false,
   onToggle,
   maxHeight = 'max-h-60',
-  activeBorderColor = 'border-[#00B074]',
+  activeBorderColor = 'border-[#2E489E]',
 }) {
   const isSelectedActive = value && value !== 'All' && value !== 'All Statuses'
 
@@ -26,7 +26,7 @@ export default function FloatingFilterSelect({
         onClick={onToggle}
         className={`w-full h-10 px-3 rounded-lg border text-xs text-left font-medium flex items-center justify-between transition-all cursor-pointer shadow-2xs ${
           isOpen || isSelectedActive
-            ? `${activeBorderColor} ring-1 ring-[#00B074]/30 bg-surface text-inkPrimary`
+            ? `${activeBorderColor} ring-1 ring-[#2E489E]/30 bg-surface text-inkPrimary`
             : 'border-borderDefault bg-surface text-inkPrimary hover:border-borderDefault/80'
         }`}
       >
@@ -35,7 +35,7 @@ export default function FloatingFilterSelect({
         </span>
         <svg
           className={`w-4 h-4 text-inkMuted transition-transform duration-150 shrink-0 ${
-            isOpen ? 'rotate-180 text-[#00B074]' : ''
+            isOpen ? 'rotate-180 text-[#2E489E]' : ''
           }`}
           viewBox="0 0 24 24"
           fill="none"

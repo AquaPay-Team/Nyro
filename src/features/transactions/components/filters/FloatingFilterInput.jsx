@@ -18,7 +18,7 @@ export default function FloatingFilterInput({
         value={value || ''}
         onChange={(e) => onChange?.(e.target.value)}
         placeholder={placeholder}
-        className="w-full h-10 px-3 rounded-lg bg-surface border border-borderDefault text-xs text-inkPrimary placeholder:text-inkMuted focus:outline-none focus:border-[#00B074] focus:ring-1 focus:ring-[#00B074]/30 shadow-2xs transition-all"
+        className="w-full h-10 px-3 rounded-lg bg-surface border border-borderDefault text-xs text-inkPrimary placeholder:text-inkMuted focus:outline-none focus:border-[#2E489E] focus:ring-1 focus:ring-[#2E489E]/30 shadow-2xs transition-all"
       />
     </div>
   )

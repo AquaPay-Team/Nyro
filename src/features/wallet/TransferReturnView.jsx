@@ -97,7 +97,7 @@ export default function TransferReturnView({ onBackToDashboard, onShowToast }) {
             <button
               type="button"
               onClick={() => onShowToast?.('Exporting Transfer Return Report to CSV...')}
-              className="h-8 px-3.5 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer"
+              className="h-8 px-3.5 rounded-lg bg-[#243C88] hover:bg-[#1E3A8A] text-white text-xs font-bold flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer"
             >
               <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
@@ -109,7 +109,7 @@ export default function TransferReturnView({ onBackToDashboard, onShowToast }) {
             <button
               type="button"
               onClick={() => onShowToast?.('Filter dialog opened')}
-              className="h-8 px-3 rounded-lg border border-borderDefault bg-surface text-inkSecondary hover:text-inkPrimary text-xs font-medium hover:bg-subtle transition-colors flex items-center gap-1 cursor-pointer"
+              className="h-8 px-3 rounded-lg bg-[#0F1E3D] hover:bg-[#1A2E5A] text-white text-xs font-semibold transition-colors flex items-center gap-1.5 shadow-2xs cursor-pointer"
             >
               <span>Filter</span>
               <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">

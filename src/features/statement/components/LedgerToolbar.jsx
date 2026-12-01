@@ -60,11 +60,7 @@ export default function LedgerToolbar({
         <button
           type="button"
           onClick={onExportCsv}
-          className={`h-8 px-3.5 rounded-lg text-white text-xs font-bold flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer ${
-            isSettlement
-              ? 'bg-[#00B074] hover:bg-[#009e68]'
-              : 'bg-[#1E3A8A] hover:bg-[#1E40AF]'
-          }`}
+          className="h-8 px-3.5 rounded-lg bg-[#243C88] hover:bg-[#1E3A8A] text-white text-xs font-bold flex items-center gap-1.5 shadow-2xs transition-colors cursor-pointer"
         >
           <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
@@ -81,9 +77,7 @@ export default function LedgerToolbar({
             onClick={onToggleFilter}
             className={`h-8 px-3 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer shadow-2xs ${
               isFilterOpen || activeFiltersCount > 0
-                ? isSettlement
-                  ? 'bg-[#00B074] text-white ring-2 ring-emerald-300 dark:ring-emerald-800'
-                  : 'bg-[#243C88] text-white ring-2 ring-blue-300 dark:ring-blue-800'
+                ? 'bg-[#243C88] text-white ring-2 ring-blue-300 dark:ring-blue-800'
                 : 'bg-[#0F1E3D] hover:bg-[#1A2E5A] text-white'
             }`}
             aria-expanded={isFilterOpen}

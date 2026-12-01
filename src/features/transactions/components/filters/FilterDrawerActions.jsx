@@ -18,7 +18,7 @@ export default function FilterDrawerActions({
       <button
         type="button"
         onClick={onApply}
-        className="h-10 px-6 rounded-xl bg-[#00B074] hover:bg-[#009e68] text-white text-xs font-bold transition-colors cursor-pointer shadow-xs"
+        className="h-10 px-6 rounded-xl bg-[#243C88] hover:bg-[#1E3A8A] text-white text-xs font-bold transition-colors cursor-pointer shadow-xs"
       >
         {applyLabel}
       </button>

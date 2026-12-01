@@ -5,6 +5,7 @@ export default function LedgerTable({
   entries = [],
   onCopy,
   isLoading = false,
+  isSettlement = false,
   emptyMessage = 'No active statement entries found matching criteria',
 }) {
   if (isLoading) {
@@ -44,32 +45,32 @@ export default function LedgerTable({
       <table className="w-full text-left text-xs">
         <thead className="bg-[#FAFBFD] dark:bg-slate-800/40 text-inkSecondary font-semibold border-b border-borderSubtle">
           <tr>
-            <th className="py-3 px-4 w-[110px] text-[11px] uppercase tracking-wider text-inkMuted font-bold">
-              DATE
+            <th className="py-3 px-4 w-[110px] text-xs font-semibold text-inkPrimary">
+              Date
             </th>
-            <th className="py-3 px-4 min-w-[380px] text-[11px] uppercase tracking-wider text-inkMuted font-bold">
-              DESCRIPTION
+            <th className="py-3 px-4 min-w-[380px] text-xs font-semibold text-inkPrimary">
+              Description
             </th>
-            <th className="py-3 px-4 w-[110px] text-center text-[11px] uppercase tracking-wider text-inkMuted font-bold">
-              STATUS
+            <th className="py-3 px-4 w-[110px] text-center text-xs font-semibold text-inkPrimary">
+              Status
             </th>
-            <th className="py-3 px-4 w-[100px] text-center text-[11px] uppercase tracking-wider text-inkMuted font-bold">
-              OPENING
+            <th className="py-3 px-4 w-[100px] text-center text-xs font-semibold text-inkPrimary">
+              Opening
             </th>
-            <th className="py-3 px-4 w-[110px] text-center text-[11px] uppercase tracking-wider text-inkMuted font-bold">
-              CREDIT
+            <th className="py-3 px-4 w-[110px] text-center text-xs font-semibold text-inkPrimary">
+              Credit
             </th>
-            <th className="py-3 px-4 w-[100px] text-center text-[11px] uppercase tracking-wider text-inkMuted font-bold">
-              DEBIT
+            <th className="py-3 px-4 w-[100px] text-center text-xs font-semibold text-inkPrimary">
+              Debit
             </th>
-            <th className="py-3 px-4 w-[100px] text-center text-[11px] uppercase tracking-wider text-inkMuted font-bold">
-              CLOSING
+            <th className="py-3 px-4 w-[100px] text-center text-xs font-semibold text-inkPrimary">
+              Closing
             </th>
           </tr>
         </thead>
         <tbody className="divide-y divide-borderSubtle">
           {entries.map((row) => (
-            <LedgerTableRow key={row.id} row={row} onCopy={onCopy} />
+            <LedgerTableRow key={row.id} row={row} onCopy={onCopy} isSettlement={isSettlement} />
           ))}
         </tbody>
       </table>

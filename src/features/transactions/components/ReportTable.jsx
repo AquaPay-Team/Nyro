@@ -5,9 +5,14 @@ import { Skeleton } from '../../../components/common/SkeletonLoaders'
 export default function ReportTable({
   transactions = [],
   isLoading = false,
+  isBbpsReport = false,
+  isCcReport = false,
+  isAddReport = false,
+  isRupayReport = false,
   onCopy,
   onCheckStatus,
   onOpenInvoice,
+  onPreviewSlip,
   emptyMessage = 'No active transactions found in current settlement cycle',
 }) {
   if (isLoading) {
@@ -58,12 +63,25 @@ export default function ReportTable({
       <table className="w-full text-left text-xs min-w-[850px]">
         <thead className="bg-[#F8FAFC] dark:bg-slate-900/60 text-inkSecondary font-semibold border-b border-borderSubtle">
           <tr>
-            <th className="py-3.5 px-4 font-semibold text-xs text-slate-700 dark:text-slate-300">Date</th>
-            <th className="py-3.5 px-4 font-semibold text-xs text-slate-700 dark:text-slate-300">User Details</th>
-            <th className="py-3.5 px-4 font-semibold text-xs text-slate-700 dark:text-slate-300">Transaction Details</th>
-            <th className="py-3.5 px-4 font-semibold text-xs text-slate-700 dark:text-slate-300">Reference Details</th>
-            <th className="py-3.5 px-4 font-semibold text-xs text-slate-700 dark:text-slate-300">Amount</th>
-            <th className="py-3.5 px-4 font-semibold text-xs text-slate-700 dark:text-slate-300">Action</th>
+            {isRupayReport ? (
+              <>
+                <th className="py-3.5 px-4 font-semibold text-xs text-slate-700 dark:text-slate-300">ID</th>
+                <th className="py-3.5 px-4 font-semibold text-xs text-slate-700 dark:text-slate-300">Request By</th>
+                <th className="py-3.5 px-4 font-semibold text-xs text-slate-700 dark:text-slate-300">UPI Details</th>
+                <th className="py-3.5 px-4 font-semibold text-xs text-slate-700 dark:text-slate-300">API Ref</th>
+                <th className="py-3.5 px-4 font-semibold text-xs text-slate-700 dark:text-slate-300">Slip</th>
+                <th className="py-3.5 px-4 font-semibold text-xs text-slate-700 dark:text-slate-300">Status</th>
+              </>
+            ) : (
+              <>
+                <th className="py-3.5 px-4 font-semibold text-xs text-slate-700 dark:text-slate-300">Date</th>
+                <th className="py-3.5 px-4 font-semibold text-xs text-slate-700 dark:text-slate-300">User Details</th>
+                <th className="py-3.5 px-4 font-semibold text-xs text-slate-700 dark:text-slate-300">Transaction Details</th>
+                <th className="py-3.5 px-4 font-semibold text-xs text-slate-700 dark:text-slate-300">Reference Details</th>
+                <th className="py-3.5 px-4 font-semibold text-xs text-slate-700 dark:text-slate-300">Amount</th>
+                <th className="py-3.5 px-4 font-semibold text-xs text-slate-700 dark:text-slate-300">Action</th>
+              </>
+            )}
           </tr>
         </thead>
         <tbody className="divide-y divide-borderSubtle bg-surface">
@@ -71,9 +89,14 @@ export default function ReportTable({
             <ReportTableRow
               key={tx.id || tx.txnId || idx}
               tx={tx}
+              isBbpsReport={isBbpsReport}
+              isCcReport={isCcReport}
+              isAddReport={isAddReport}
+              isRupayReport={isRupayReport}
               onCopy={onCopy}
               onCheckStatus={onCheckStatus}
               onOpenInvoice={onOpenInvoice}
+              onPreviewSlip={onPreviewSlip}
             />
           ))}
         </tbody>

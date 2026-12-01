@@ -6,6 +6,7 @@ import ReportFilterDrawer from './components/ReportFilterDrawer'
 import ReportTable from './components/ReportTable'
 import ReportPagination from './components/ReportPagination'
 import InvoiceModal from './components/InvoiceModal'
+import SlipThumbnail from './components/SlipThumbnail'
 import { DEFAULT_REPORT, DEFAULT_TRANSACTION_REPORTS } from './constants'
 
 export default function TransactionReportView({
@@ -51,12 +52,13 @@ export default function TransactionReportView({
   const [userIdFilter, setUserIdFilter] = useState('')
   const [userDetailsFilter, setUserDetailsFilter] = useState('All')
   const [referenceDetailsFilter, setReferenceDetailsFilter] = useState('All')
-  const [fromDate, setFromDate] = useState('2026-11-25')
-  const [toDate, setToDate] = useState('2026-11-30')
+  const [fromDate, setFromDate] = useState('')
+  const [toDate, setToDate] = useState('')
   const [isFilterDrawerOpen, setIsFilterDrawerOpen] = useState(false)
   const [currentPage, setCurrentPage] = useState(1)
   const [isLoading, setIsLoading] = useState(true)
   const [selectedInvoiceTx, setSelectedInvoiceTx] = useState(null)
+  const [selectedSlipTx, setSelectedSlipTx] = useState(null)
   const [statusCheckingTx, setStatusCheckingTx] = useState(null)
 
   // Sync status filter default and clean inputs on report change
@@ -67,6 +69,8 @@ export default function TransactionReportView({
     setUserIdFilter('')
     setUserDetailsFilter('All')
     setReferenceDetailsFilter('All')
+    setFromDate('')
+    setToDate('')
     setSearch('')
     setCurrentPage(1)
   }, [activeReport.id, activeReport.reportType, isRupayReport, isPayoutReport])
@@ -130,13 +134,32 @@ export default function TransactionReportView({
       if (type === 'payout') {
         matchesReport = product.includes('payout') || product.includes('settlement') || product.includes('imps') || operator.includes('payout')
       } else if (type === 'rupay' || isRupayReport) {
-        matchesReport = product.includes('rupay') || product.includes('upi') || txnDetailsStr.includes('rupay') || operator.includes('rupay')
+        matchesReport =
+          tx.reportCategory === 'rupay' ||
+          tx.txnDetails?.type === 'rupay' ||
+          (String(tx.id || '').startsWith('custom-') && product.includes('rupay'))
       } else if (type === 'bbps' || isBbpsReport) {
-        matchesReport = product.includes('bbps') || product.includes('electricity') || product.includes('fastag') || product.includes('bill') || operator.includes('bbps')
+        matchesReport =
+          tx.reportCategory === 'bbps' ||
+          tx.txnDetails?.type === 'bbps' ||
+          product.includes('bbps') ||
+          product.includes('electricity') ||
+          product.includes('fastag') ||
+          product.includes('bill') ||
+          operator.includes('bbps')
       } else if (type === 'cc' || isCcReport) {
-        matchesReport = product.includes('credit') || product.includes('card') || txnDetailsStr.includes('card') || operator.includes('card')
+        matchesReport =
+          tx.reportCategory !== 'bbps' &&
+          tx.txnDetails?.type !== 'bbps' &&
+          (tx.reportCategory === 'cc' ||
+            tx.txnDetails?.type === 'cc-biller' ||
+            product.includes('credit'))
       } else if (type === 'add' || isAddReport) {
-        matchesReport = product.includes('add money') || product.includes('load') || txnDetailsStr.includes('add money') || operator.includes('load')
+        matchesReport =
+          tx.reportCategory === 'add' ||
+          tx.txnDetails?.type === 'add-money' ||
+          product.includes('add money') ||
+          txnDetailsStr.includes('add money')
       } else if (type === 'comm' || isCommReport) {
         matchesReport = product.includes('commission') || product.includes('accrual')
       }
@@ -144,7 +167,7 @@ export default function TransactionReportView({
       if (!matchesReport) return false
 
       // Date Range Filter (applies to Commission Report and other reports)
-      if (fromDate && toDate && tx.date) {
+      if ((fromDate || toDate) && tx.date) {
         const parts = tx.date.split('/')
         if (parts.length === 3) {
           const day = parseInt(parts[0], 10)
@@ -153,14 +176,16 @@ export default function TransactionReportView({
           if (year < 100) year += 2000
           const txDateObj = new Date(year, month - 1, day)
 
-          const fromObj = new Date(fromDate)
-          fromObj.setHours(0, 0, 0, 0)
-          const toObj = new Date(toDate)
-          toObj.setHours(23, 59, 59, 999)
-
-          if (!isNaN(txDateObj.getTime()) && !isNaN(fromObj.getTime()) && !isNaN(toObj.getTime())) {
-            if (txDateObj < fromObj || txDateObj > toObj) {
-              return false
+          if (!isNaN(txDateObj.getTime())) {
+            if (fromDate) {
+              const fromObj = new Date(fromDate)
+              fromObj.setHours(0, 0, 0, 0)
+              if (!isNaN(fromObj.getTime()) && txDateObj < fromObj) return false
+            }
+            if (toDate) {
+              const toObj = new Date(toDate)
+              toObj.setHours(23, 59, 59, 999)
+              if (!isNaN(toObj.getTime()) && txDateObj > toObj) return false
             }
           }
         }
@@ -263,6 +288,7 @@ export default function TransactionReportView({
         const haystack = [
           tx.idNumber,
           tx.txnId,
+          tx.refId,
           tx.utr,
           tx.userName,
           tx.phone,
@@ -310,7 +336,9 @@ export default function TransactionReportView({
     !txnIdFilter.trim() &&
     !userIdFilter.trim() &&
     (!userDetailsFilter || userDetailsFilter === 'All') &&
-    (!referenceDetailsFilter || referenceDetailsFilter === 'All')
+    (!referenceDetailsFilter || referenceDetailsFilter === 'All') &&
+    !fromDate &&
+    !toDate
 
   const displayTotalResults = isDefaultView && isAllReport ? 1811 : filteredTransactions.length
 
@@ -346,8 +374,8 @@ export default function TransactionReportView({
     setUserIdFilter('')
     setUserDetailsFilter('All')
     setReferenceDetailsFilter('All')
-    setFromDate('2026-11-25')
-    setToDate('2026-11-30')
+    setFromDate('')
+    setToDate('')
     setCurrentPage(1)
     onShowToast?.('Filters reset')
   }
@@ -425,13 +453,14 @@ export default function TransactionReportView({
   }
 
   const hasActiveFilters = isCommReport
-    ? Boolean(fromDate !== '2026-11-25' || toDate !== '2026-11-30' || search.trim())
+    ? Boolean(fromDate || toDate || search.trim())
     : (statusFilter !== 'All Statuses' && statusFilter !== 'All') ||
       (!isRupayReport && !isBbpsReport && !isCcReport && !isPayoutReport && productFilter !== 'All' && productFilter !== 'All Products' && Boolean(productFilter)) ||
       (!isRupayReport && !isPayoutReport && Boolean(txnIdFilter.trim())) ||
       Boolean(userIdFilter.trim()) ||
       (isPayoutReport && userDetailsFilter !== 'All' && Boolean(userDetailsFilter)) ||
       (isPayoutReport && referenceDetailsFilter !== 'All' && Boolean(referenceDetailsFilter)) ||
+      Boolean(fromDate || toDate) ||
       Boolean(search.trim())
 
   return (
@@ -464,6 +493,7 @@ export default function TransactionReportView({
           onToggleFilter={() => setIsFilterDrawerOpen((prev) => !prev)}
           statusFilter={statusFilter}
           hasActiveFilters={hasActiveFilters}
+          searchPlaceholder={isRupayReport ? 'Search (Name / Mobile / Txn ID)...' : 'Search by Txn ID'}
         >
           {/* Floating Filter Popover specifically adapted for Commission, Add Money, Credit Card, BBPS, Rupay UPI Load, Payout, and All reports */}
           <ReportFilterDrawer
@@ -504,9 +534,14 @@ export default function TransactionReportView({
         <ReportTable
           transactions={paginatedTransactions}
           isLoading={isLoading}
+          isBbpsReport={isBbpsReport}
+          isCcReport={isCcReport}
+          isAddReport={isAddReport}
+          isRupayReport={isRupayReport}
           onCopy={copyToClipboard}
           onCheckStatus={handleCheckStatus}
           onOpenInvoice={handleOpenInvoice}
+          onPreviewSlip={setSelectedSlipTx}
           emptyMessage="No transactions found for selected filters"
         />
 
@@ -528,6 +563,61 @@ export default function TransactionReportView({
           transaction={selectedInvoiceTx}
           onClose={() => setSelectedInvoiceTx(null)}
         />
+      )}
+
+      {/* Uploaded Slip Preview Modal for Rupay UPI Load */}
+      {selectedSlipTx && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4"
+          onClick={() => setSelectedSlipTx(null)}
+        >
+          <div
+            className="bg-surface border border-borderDefault rounded-2xl p-5 max-w-sm w-full shadow-xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-borderSubtle pb-3">
+              <div>
+                <h3 className="text-sm font-bold text-inkPrimary">Uploaded Payment Slip</h3>
+                <p className="text-[11px] text-inkMuted font-mono mt-0.5">{selectedSlipTx.txnId}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedSlipTx(null)}
+                className="p-1.5 rounded-lg text-inkMuted hover:text-inkPrimary hover:bg-subtle cursor-pointer"
+                aria-label="Close slip preview"
+              >
+                <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <line x1="18" y1="6" x2="6" y2="18" />
+                  <line x1="6" y1="6" x2="18" y2="18" />
+                </svg>
+              </button>
+            </div>
+
+            <div className="flex justify-center py-2">
+              <div className="scale-150 my-4 pointer-events-none">
+                <SlipThumbnail
+                  slipType={selectedSlipTx.slipType}
+                  slipLabel={selectedSlipTx.slipLabel}
+                />
+              </div>
+            </div>
+
+            <div className="bg-subtle/60 rounded-xl p-3 text-xs space-y-1">
+              <div className="flex justify-between">
+                <span className="text-inkMuted">Amount:</span>
+                <span className="font-semibold text-inkPrimary">₹ {selectedSlipTx.amount}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-inkMuted">UTR:</span>
+                <span className="font-mono text-inkPrimary">{selectedSlipTx.utr}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-inkMuted">Ref ID:</span>
+                <span className="font-mono text-[11px] text-inkPrimary">{selectedSlipTx.refId || selectedSlipTx.txnId}</span>
+              </div>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Quick Status Checking Dialog */}

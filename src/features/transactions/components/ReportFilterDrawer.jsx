@@ -112,7 +112,7 @@ export default function ReportFilterDrawer({
             isOpen={openDropdown === 'userDetails'}
             onToggle={() => handleToggle('userDetails')}
             maxHeight="max-h-60"
-            activeBorderColor="border-[#00B074]"
+            activeBorderColor="border-[#2E489E]"
           />
 
           <FloatingFilterSelect
@@ -126,7 +126,7 @@ export default function ReportFilterDrawer({
             isOpen={openDropdown === 'referenceDetails'}
             onToggle={() => handleToggle('referenceDetails')}
             maxHeight="max-h-60"
-            activeBorderColor="border-[#00B074]"
+            activeBorderColor="border-[#2E489E]"
           />
 
           <FloatingFilterSelect
@@ -139,7 +139,7 @@ export default function ReportFilterDrawer({
             }}
             isOpen={openDropdown === 'status'}
             onToggle={() => handleToggle('status')}
-            activeBorderColor="border-[#00B074]"
+            activeBorderColor="border-[#2E489E]"
           />
         </>
       ) : (
@@ -156,7 +156,7 @@ export default function ReportFilterDrawer({
             }}
             isOpen={openDropdown === 'status'}
             onToggle={() => handleToggle('status')}
-            activeBorderColor="border-[#00B074]"
+            activeBorderColor="border-[#2E489E]"
           />
 
           {/* User ID field - Rendered for BBPS Report & Add Money Report */}
@@ -182,7 +182,7 @@ export default function ReportFilterDrawer({
               isOpen={openDropdown === 'product'}
               onToggle={() => handleToggle('product')}
               maxHeight="max-h-64"
-              activeBorderColor="border-[#00B074]"
+              activeBorderColor="border-[#2E489E]"
             />
           )}
 
@@ -209,7 +209,7 @@ export default function ReportFilterDrawer({
               isOpen={openDropdown === 'product'}
               onToggle={() => handleToggle('product')}
               maxHeight="max-h-60"
-              activeBorderColor="border-[#00B074]"
+              activeBorderColor="border-[#2E489E]"
             />
           )}
 

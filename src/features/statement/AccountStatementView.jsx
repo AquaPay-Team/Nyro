@@ -309,6 +309,7 @@ export default function AccountStatementView({
           entries={paginatedEntries}
           onCopy={copyToClipboard}
           isLoading={isLoading}
+          isSettlement={isSettlement}
           emptyMessage={`No active ${activeStatement.label.toLowerCase()} entries found matching criteria`}
         />
 

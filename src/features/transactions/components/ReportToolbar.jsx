@@ -13,6 +13,7 @@ export default function ReportToolbar({
   statusFilter,
   dateRange,
   hasActiveFilters,
+  searchPlaceholder = 'Search by Txn ID',
   children,
 }) {
   return (
@@ -48,7 +49,7 @@ export default function ReportToolbar({
             type="text"
             value={search}
             onChange={(e) => onSearchChange?.(e.target.value)}
-            placeholder="Search by Txn ID"
+            placeholder={searchPlaceholder}
             className="h-9 pl-9 pr-3 w-52 sm:w-64 rounded-lg bg-surface border border-borderDefault text-xs text-inkPrimary placeholder:text-inkMuted focus:outline-none focus:border-brand shadow-2xs transition-all"
           />
         </div>
@@ -72,7 +73,7 @@ export default function ReportToolbar({
         <button
           type="button"
           onClick={onExportCsv}
-          className="h-9 px-4 rounded-lg bg-[#00B074] hover:bg-[#009e68] text-white text-xs font-bold flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer"
+          className="h-9 px-4 rounded-lg bg-[#243C88] hover:bg-[#1E3A8A] text-white text-xs font-bold flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer"
         >
           <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
@@ -85,10 +86,10 @@ export default function ReportToolbar({
         <button
           type="button"
           onClick={onToggleFilter}
-          className={`h-9 px-3.5 rounded-lg border text-xs font-medium transition-colors flex items-center gap-1.5 cursor-pointer shadow-2xs ${
+          className={`h-9 px-3.5 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer shadow-2xs ${
             showFilterDropdown || hasActiveFilters
-              ? 'border-brand bg-brandTint text-brand'
-              : 'border-borderDefault bg-surface text-inkSecondary hover:text-inkPrimary hover:bg-subtle'
+              ? 'bg-[#243C88] text-white ring-2 ring-blue-300 dark:ring-blue-800'
+              : 'bg-[#0F1E3D] hover:bg-[#1A2E5A] text-white'
           }`}
         >
           <span>Filter</span>
