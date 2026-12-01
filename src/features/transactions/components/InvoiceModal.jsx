@@ -84,7 +84,7 @@ Support: 7777978257
           <button
             type="button"
             onClick={handleDownload}
-            className="h-9 px-4 rounded-lg bg-[#FF9F43] hover:bg-[#f39334] text-white text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer shadow-xs"
+            className="h-9 px-4 rounded-lg bg-[#243C88] hover:bg-[#1E3A8A] text-white text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer shadow-xs"
           >
             <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
@@ -97,7 +97,7 @@ Support: 7777978257
           <button
             type="button"
             onClick={handlePrint}
-            className="h-9 px-4 rounded-lg bg-[#FF9F43] hover:bg-[#f39334] text-white text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer shadow-xs"
+            className="h-9 px-4 rounded-lg bg-[#0F1E3D] hover:bg-[#1A2E5A] text-white text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer shadow-xs"
           >
             <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <polyline points="6 9 6 2 18 2 18 9" />

@@ -63,7 +63,7 @@ export default function FloatingFilterSelect({
                 onClick={() => onChange?.(optVal)}
                 className={`w-full text-left px-3.5 py-2 text-xs font-medium transition-colors cursor-pointer flex items-center justify-between ${
                   isSelected
-                    ? 'bg-[#1E6DEB] text-white font-semibold'
+                    ? 'bg-[#243C88] text-white font-semibold'
                     : 'text-inkSecondary hover:text-inkPrimary hover:bg-subtle'
                 }`}
               >

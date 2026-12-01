@@ -1,9 +1,24 @@
-import { useState, useMemo } from 'react'
-import Icon from '../../components/common/Icon'
+import { useState, useMemo, useRef, useEffect } from 'react'
 import { exportToCsv } from '../../utils/formatters'
 import { TransactionsTableSkeleton } from '../../components/common/SkeletonLoaders'
 import TransactionTableRow from './components/TransactionTableRow'
 import TransactionDetailModal from './components/TransactionDetailModal'
+
+function parseTxTimestamp(ts) {
+  if (!ts) return 0
+  const [datePart, timePart = '00:00'] = String(ts).trim().split(' ')
+  const parts = datePart.split('/')
+  if (parts.length === 3) {
+    const day = parseInt(parts[0], 10)
+    const month = parseInt(parts[1], 10) - 1
+    let year = parseInt(parts[2], 10)
+    if (year < 100) year += 2000
+    const [hh = 0, mm = 0] = timePart.split(':').map((n) => parseInt(n, 10) || 0)
+    return new Date(year, month, day, hh, mm).getTime()
+  }
+  const parsed = Date.parse(ts)
+  return isNaN(parsed) ? 0 : parsed
+}
 
 export default function TransactionsTable({
   transactions = [],
@@ -15,27 +30,48 @@ export default function TransactionsTable({
 }) {
   const [selectedTx, setSelectedTx] = useState(null)
   const [localSearch, setLocalSearch] = useState('')
+  const [localStatus, setLocalStatus] = useState(statusFilter)
   const [sortBy, setSortBy] = useState('date-desc')
   const [showFilterMenu, setShowFilterMenu] = useState(false)
   const [showSortMenu, setShowSortMenu] = useState(false)
   const [lastUpdated, setLastUpdated] = useState('2 min ago')
+  const menusRef = useRef(null)
+
+  useEffect(() => {
+    setLocalStatus(statusFilter)
+  }, [statusFilter])
+
+  useEffect(() => {
+    function handleClickOutside(event) {
+      if (menusRef.current && !menusRef.current.contains(event.target)) {
+        setShowFilterMenu(false)
+        setShowSortMenu(false)
+      }
+    }
+    if (showFilterMenu || showSortMenu) {
+      document.addEventListener('mousedown', handleClickOutside)
+    }
+    return () => document.removeEventListener('mousedown', handleClickOutside)
+  }, [showFilterMenu, showSortMenu])
 
   const txList = Array.isArray(transactions) ? transactions : []
-
-  if (isLoading) {
-    return <TransactionsTableSkeleton />
-  }
+  const effectiveStatus = onStatusFilterChange ? statusFilter : localStatus
   const activeSearch = (localSearch || searchQuery || '').trim().toLowerCase()
 
-  const counts = {
-    All: txList.length,
-    Success: txList.filter((t) => t.status === 'Success').length,
-    Pending: txList.filter((t) => t.status === 'Pending').length,
-  }
+  const counts = useMemo(
+    () => ({
+      All: txList.length,
+      Success: txList.filter((t) => (t.status || '').toLowerCase() === 'success').length,
+      Pending: txList.filter((t) => (t.status || '').toLowerCase() === 'pending').length,
+    }),
+    [txList]
+  )
 
   const filteredAndSorted = useMemo(() => {
-    let result = txList.filter((tx) => {
-      const matchesStatus = statusFilter === 'All' || tx.status === statusFilter
+    const result = txList.filter((tx) => {
+      const matchesStatus =
+        effectiveStatus === 'All' ||
+        (tx.status || '').toLowerCase() === effectiveStatus.toLowerCase()
       const searchHaystack = [
         tx.name,
         tx.refNote,
@@ -67,12 +103,25 @@ export default function TransactionsTable({
       if (sortBy === 'name-asc') {
         return (a.name || '').localeCompare(b.name || '')
       }
+      if (sortBy === 'date-asc') {
+        return parseTxTimestamp(a.timestamp) - parseTxTimestamp(b.timestamp)
+      }
       // Default: date-desc
-      return (b.timestamp || '').localeCompare(a.timestamp || '')
+      return parseTxTimestamp(b.timestamp) - parseTxTimestamp(a.timestamp)
     })
 
     return result
-  }, [txList, statusFilter, activeSearch, sortBy])
+  }, [txList, effectiveStatus, activeSearch, sortBy])
+
+  if (isLoading) {
+    return <TransactionsTableSkeleton />
+  }
+
+  const handleSelectStatus = (nextStatus) => {
+    setLocalStatus(nextStatus)
+    onStatusFilterChange?.(nextStatus)
+    setShowFilterMenu(false)
+  }
 
   const copyText = (text, label = 'TXN ID', e) => {
     e?.stopPropagation()
@@ -122,7 +171,7 @@ export default function TransactionsTable({
           fontFamily:
             "'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
         }}
-        className="rounded-2xl border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#0F1E3D] shadow-[0_4px_20px_rgba(72,111,190,0.06)] overflow-hidden"
+        className="rounded-2xl border border-slate-200/80 dark:border-white/10 bg-white dark:bg-[#0F1E3D] shadow-[0_4px_20px_rgba(72,111,190,0.06)]"
       >
         {/* Top Header Section */}
         <div className="px-5 sm:px-6 pt-5 pb-4 space-y-4">
@@ -149,7 +198,7 @@ export default function TransactionsTable({
                 <button
                   type="button"
                   onClick={handleReload}
-                  className="inline-flex items-center gap-1 font-semibold text-[#6C5CE7] hover:text-[#5846E0] dark:text-indigo-400 cursor-pointer transition-colors"
+                  className="inline-flex items-center gap-1 font-semibold text-[#243C88] hover:text-[#1E3A8A] dark:text-indigo-400 cursor-pointer transition-colors"
                 >
                   <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
                     <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67" />
@@ -160,8 +209,8 @@ export default function TransactionsTable({
             </div>
           </div>
 
-          {/* Row 2: Search transactions, Filter, Short by, and Export buttons matching reference image */}
-          <div className="flex flex-wrap items-center gap-2.5 pt-1">
+          {/* Row 2: Search transactions, Filter, Short by, and Export buttons */}
+          <div ref={menusRef} className="flex flex-wrap items-center gap-2.5 pt-1">
             {/* Search Input Box */}
             <div className="relative flex-1 min-w-[240px] sm:min-w-[280px]">
               <svg
@@ -179,7 +228,7 @@ export default function TransactionsTable({
                 value={localSearch}
                 onChange={(e) => setLocalSearch(e.target.value)}
                 placeholder="Search transactions..."
-                className="w-full h-10 pl-10 pr-4 rounded-xl border border-slate-200/90 dark:border-white/10 bg-white dark:bg-[#14264B]/60 text-[13px] text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[#6C5CE7] focus:ring-2 focus:ring-[#6C5CE7]/15 transition-all shadow-2xs"
+                className="w-full h-10 pl-10 pr-4 rounded-xl border border-slate-200/90 dark:border-white/10 bg-white dark:bg-[#14264B]/60 text-[13px] text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[#243C88] focus:ring-2 focus:ring-[#243C88]/15 transition-all shadow-2xs"
               />
             </div>
 
@@ -191,11 +240,13 @@ export default function TransactionsTable({
                   setShowFilterMenu((v) => !v)
                   setShowSortMenu(false)
                 }}
-                className={`h-10 px-3.5 rounded-xl border border-slate-200/90 dark:border-white/10 bg-white dark:bg-[#14264B]/60 hover:bg-slate-50 dark:hover:bg-white/10 text-xs font-semibold text-slate-700 dark:text-slate-200 flex items-center gap-1.5 shadow-2xs transition-all cursor-pointer ${
-                  statusFilter !== 'All' ? 'ring-2 ring-[#6C5CE7]/20 border-[#6C5CE7]' : ''
+                className={`h-10 px-3.5 rounded-xl text-xs font-semibold text-white flex items-center gap-1.5 shadow-2xs transition-all cursor-pointer ${
+                  effectiveStatus !== 'All' || showFilterMenu
+                    ? 'bg-[#243C88] ring-2 ring-blue-300 dark:ring-blue-800'
+                    : 'bg-[#0F1E3D] hover:bg-[#1A2E5A]'
                 }`}
               >
-                <svg className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+                <svg className="w-3.5 h-3.5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
                   <line x1="4" y1="21" x2="4" y2="14" />
                   <line x1="4" y1="10" x2="4" y2="3" />
                   <line x1="12" y1="21" x2="12" y2="12" />
@@ -206,14 +257,14 @@ export default function TransactionsTable({
                   <line x1="9" y1="8" x2="15" y2="8" />
                   <line x1="17" y1="16" x2="23" y2="16" />
                 </svg>
-                <span>Filter</span>
-                {statusFilter !== 'All' && (
-                  <span className="size-1.5 rounded-full bg-[#6C5CE7]" />
+                <span>{effectiveStatus === 'All' ? 'Filter' : `Filter: ${effectiveStatus}`}</span>
+                {effectiveStatus !== 'All' && (
+                  <span className="size-1.5 rounded-full bg-white" />
                 )}
               </button>
 
               {showFilterMenu && (
-                <div className="absolute right-0 mt-2 w-44 rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-[#0F1E3D] p-1.5 shadow-xl z-30 animate-fade-in">
+                <div className="absolute right-0 mt-2 w-48 rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-[#0F1E3D] p-1.5 shadow-xl z-40 animate-fade-in">
                   <div className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
                     Filter Status
                   </div>
@@ -221,19 +272,21 @@ export default function TransactionsTable({
                     <button
                       key={status}
                       type="button"
-                      onClick={() => {
-                        onStatusFilterChange?.(status)
-                        setShowFilterMenu(false)
-                      }}
+                      onClick={() => handleSelectStatus(status)}
                       className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center justify-between cursor-pointer transition-colors ${
-                        statusFilter === status
-                          ? 'bg-[#EEF2FF] dark:bg-indigo-900/40 text-[#6C5CE7] dark:text-indigo-300'
+                        effectiveStatus === status
+                          ? 'bg-[#EEF2FF] dark:bg-indigo-900/40 text-[#243C88] dark:text-indigo-300'
                           : 'text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5'
                       }`}
                     >
-                      <span>{status}</span>
-                      {statusFilter === status && (
-                        <svg className="w-3.5 h-3.5 text-[#6C5CE7]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                      <span>
+                        {status}{' '}
+                        <span className="text-[10px] font-medium text-slate-400 ml-1">
+                          ({counts[status] ?? 0})
+                        </span>
+                      </span>
+                      {effectiveStatus === status && (
+                        <svg className="w-3.5 h-3.5 text-[#243C88]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
                           <polyline points="20 6 9 17 4 12" />
                         </svg>
                       )}
@@ -264,7 +317,7 @@ export default function TransactionsTable({
               </button>
 
               {showSortMenu && (
-                <div className="absolute right-0 mt-2 w-48 rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-[#0F1E3D] p-1.5 shadow-xl z-30 animate-fade-in">
+                <div className="absolute right-0 mt-2 w-48 rounded-xl border border-slate-200 dark:border-white/15 bg-white dark:bg-[#0F1E3D] p-1.5 shadow-xl z-40 animate-fade-in">
                   <div className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
                     Sort Transactions
                   </div>
@@ -284,13 +337,13 @@ export default function TransactionsTable({
                       }}
                       className={`w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-semibold flex items-center justify-between cursor-pointer transition-colors ${
                         sortBy === opt.id
-                          ? 'bg-[#EEF2FF] dark:bg-indigo-900/40 text-[#6C5CE7] dark:text-indigo-300'
+                          ? 'bg-[#EEF2FF] dark:bg-indigo-900/40 text-[#243C88] dark:text-indigo-300'
                           : 'text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/5'
                       }`}
                     >
                       <span>{opt.label}</span>
                       {sortBy === opt.id && (
-                        <svg className="w-3.5 h-3.5 text-[#6C5CE7]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                        <svg className="w-3.5 h-3.5 text-[#243C88]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
                           <polyline points="20 6 9 17 4 12" />
                         </svg>
                       )}
@@ -300,11 +353,11 @@ export default function TransactionsTable({
               )}
             </div>
 
-            {/* Export Button matching reference image vibrant purple style */}
+            {/* Export Button */}
             <button
               type="button"
               onClick={handleExportCsv}
-              className="h-10 px-4 rounded-xl bg-gradient-to-r from-[#6C5CE7] to-[#7B68EE] hover:from-[#5E4EE0] hover:to-[#6E59E0] text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm shadow-[#6C5CE7]/30 transition-all cursor-pointer active:scale-[0.98]"
+              className="h-10 px-4 rounded-xl bg-[#243C88] hover:bg-[#1E3A8A] text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm shadow-[#243C88]/25 transition-all cursor-pointer active:scale-[0.98]"
             >
               <svg className="w-3.5 h-3.5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4">
                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />

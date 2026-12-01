@@ -472,7 +472,7 @@ export default function LoginPage({ onLoginSuccess }) {
                 <button
                   type="button"
                   onClick={handleQuickFillDemoOtp}
-                  className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-full hover:bg-emerald-500/20 transition-colors cursor-pointer"
+                  className="text-[11px] font-semibold text-[#2E489E] dark:text-[#8BAFF7] bg-[#2E489E]/10 px-2.5 py-1 rounded-full hover:bg-[#2E489E]/20 transition-colors cursor-pointer"
                 >
                   Auto-fill Demo (482910)
                 </button>

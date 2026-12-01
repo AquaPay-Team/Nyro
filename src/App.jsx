@@ -61,11 +61,11 @@ export default function App() {
     return () => clearTimeout(timer)
   }, [])
 
-  // Fetch transactions from backend
+  // Fetch initial transactions from backend on mount
   const loadTransactions = () => {
     setIsTxLoading(true)
     transactionService
-      .list({ status: statusFilter, search: searchQuery })
+      .list({ status: 'All', search: '' })
       .then((res) => {
         if (res && res.items && res.items.length > 0) {
           setTxnList(res.items)
@@ -77,7 +77,7 @@ export default function App() {
 
   useEffect(() => {
     loadTransactions()
-  }, [statusFilter, searchQuery])
+  }, [])
 
   const handleToggleTheme = () => {
     toggleTheme((next) => {
