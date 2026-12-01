@@ -258,9 +258,6 @@ export default function TransactionsTable({
                   <line x1="17" y1="16" x2="23" y2="16" />
                 </svg>
                 <span>{effectiveStatus === 'All' ? 'Filter' : `Filter: ${effectiveStatus}`}</span>
-                {effectiveStatus !== 'All' && (
-                  <span className="size-1.5 rounded-full bg-white" />
-                )}
               </button>
 
               {showFilterMenu && (

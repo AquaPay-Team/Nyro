@@ -139,10 +139,9 @@ export default function App() {
         </div>
 
         <div className="flex items-center">
-          <div className="inline-flex items-center gap-2 rounded-full border border-borderDefault bg-surface px-4 py-1.5 text-[13px] font-semibold text-inkPrimary shadow-xs">
-            <span className="size-2 rounded-full bg-emerald-500 shrink-0" />
-            <span>Fri, 27 Nov, 2026</span>
-          </div>
+          <span className="text-[13px] font-medium text-inkMuted tabular-nums">
+            Fri, 27 Nov, 2026
+          </span>
         </div>
       </div>
 
@@ -239,6 +238,7 @@ export default function App() {
         onViewChange={setCurrentView}
         dashboardContent={dashboardContent}
         onSimulateTransaction={handleCreateTransaction}
+        onOpenModal={(svc) => setModalService(svc)}
         onShowToast={showToast}
         onLoginSuccess={(loggedUser) => {
           setCurrentView('dashboard')

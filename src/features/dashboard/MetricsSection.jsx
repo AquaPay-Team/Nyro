@@ -232,12 +232,9 @@ function SummaryContent() {
           </div>
         </div>
 
-        <div className="inline-flex items-center gap-2 rounded-full border border-blue-200/70 bg-white/90 px-3.5 py-1.5 text-[11px] font-semibold text-slate-600 shadow-2xs dark:border-borderDefault dark:bg-surface dark:text-inkSecondary">
-          <span className="size-2 rounded-full bg-[#2878EA] shrink-0" />
-          <span>NYRO Settlement Telemetry</span>
-          <span className="text-slate-400">•</span>
-          <span className="text-[#1769E8] dark:text-brand font-bold">Live Sync</span>
-        </div>
+        <span className="text-[11.5px] font-medium text-slate-500 dark:text-inkMuted">
+          NYRO Settlement Telemetry · Live Sync
+        </span>
       </div>
 
       {/* Main 2-Column Layout */}

@@ -50,8 +50,8 @@ export const navigationConfig = [
     icon: 'services',
     items: [
       { id: 'svc-t360', label: 'T360', action: 'modal', service: 'T360' },
-      { id: 'svc-payout', label: 'Payout', action: 'modal', service: 'Payout' },
-      { id: 'svc-add', label: 'Add Money', action: 'modal', service: 'Add Money' },
+      { id: 'svc-payout', label: 'Payout', action: 'view', view: 'payout' },
+      { id: 'svc-add', label: 'Add Money', action: 'view', view: 'add-money' },
       { id: 'svc-bbps', label: 'BBPS', action: 'modal', service: 'BBPS' },
       { id: 'svc-cc', label: 'Offline Credit Card', action: 'modal', service: 'Offline Credit Card' },
       { id: 'svc-upi-req', label: 'UPI Request', action: 'modal', service: 'UPI Request' },

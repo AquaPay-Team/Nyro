@@ -57,7 +57,7 @@ export default function TransactionTableRow({ tx, onSelect, onCopy }) {
 
       {/* RAIL / PRODUCT */}
       <td className="py-4 px-5 sm:px-6 whitespace-nowrap">
-        <span className="inline-flex items-center px-3 py-1 rounded-lg bg-slate-100/90 dark:bg-white/10 text-xs font-semibold text-slate-700 dark:text-slate-300">
+        <span className="text-[13px] font-medium text-slate-700 dark:text-slate-300">
           {tx.product}
         </span>
       </td>
@@ -84,13 +84,11 @@ export default function TransactionTableRow({ tx, onSelect, onCopy }) {
       <td className="py-4 px-5 sm:px-6 whitespace-nowrap text-right">
         <div className="inline-flex items-center gap-2.5">
           {tx.status === 'Success' ? (
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-[#EAF8F1] text-[#10B981] dark:bg-emerald-950/40 dark:text-emerald-400 border border-emerald-200/50 dark:border-emerald-800/40">
-              <span className="size-1.5 rounded-full bg-emerald-500" />
+            <span className="text-xs font-semibold text-[#10B981] dark:text-emerald-400">
               Success
             </span>
           ) : (
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-[#FFF7E8] text-[#D97706] dark:bg-amber-950/40 dark:text-amber-400 border border-amber-200/50 dark:border-amber-800/40">
-              <span className="size-1.5 rounded-full bg-amber-500" />
+            <span className="text-xs font-semibold text-[#D97706] dark:text-amber-400">
               Pending
             </span>
           )}

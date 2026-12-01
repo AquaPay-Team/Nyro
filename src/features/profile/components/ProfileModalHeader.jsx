@@ -27,8 +27,7 @@ export default function ProfileModalHeader({ onClose }) {
 
       <div className="flex items-center gap-3">
         <div className="hidden sm:flex items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+          <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/40">
             KYC Verified
           </span>
           <span className="text-xs font-mono px-2 py-1 rounded-md bg-subtle text-inkSecondary border border-borderDefault">

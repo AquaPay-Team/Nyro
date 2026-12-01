@@ -14,6 +14,8 @@ const LoginPage = lazy(() => import('../../features/auth/LoginPage'))
 const ProfilePage = lazy(() => import('../../features/profile/ProfilePage'))
 const RupayUpiView = lazy(() => import('../../features/wallet/RupayUpiView'))
 const TransferReturnView = lazy(() => import('../../features/wallet/TransferReturnView'))
+const AddMoneyView = lazy(() => import('../../features/services/AddMoneyView'))
+const PayoutManagementView = lazy(() => import('../../features/payout/PayoutManagementView'))
 const TransactionReportView = lazy(() => import('../../features/transactions/TransactionReportView'))
 const AccountStatementView = lazy(() => import('../../features/statement/AccountStatementView'))
 
@@ -30,6 +32,7 @@ export default function AppRoutes({
   onViewChange,
   dashboardContent,
   onSimulateTransaction,
+  onOpenModal,
   onShowToast,
   onLoginSuccess,
 }) {
@@ -147,6 +150,38 @@ export default function AppRoutes({
               statementConfig={currentStatement}
               transactions={transactions}
               onBackToDashboard={() => onViewChange('dashboard')}
+              onShowToast={onShowToast}
+            />
+          </Suspense>
+        </RoleGuard>
+      </ErrorBoundary>
+    )
+  }
+
+  if (currentView === 'add-money') {
+    return (
+      <ErrorBoundary name="AddMoneyBoundary">
+        <RoleGuard allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.MANAGER, ROLES.USER]}>
+          <Suspense fallback={<ReportPageSkeleton />}>
+            <AddMoneyView
+              onBackToDashboard={() => onViewChange('dashboard')}
+              onSelectPlanModal={(serviceLabel) => onOpenModal?.(serviceLabel)}
+              onShowToast={onShowToast}
+            />
+          </Suspense>
+        </RoleGuard>
+      </ErrorBoundary>
+    )
+  }
+
+  if (currentView === 'payout') {
+    return (
+      <ErrorBoundary name="PayoutBoundary">
+        <RoleGuard allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.MANAGER, ROLES.USER]}>
+          <Suspense fallback={<FormPageSkeleton />}>
+            <PayoutManagementView
+              onBackToDashboard={() => onViewChange('dashboard')}
+              onInitiatePayoutModal={(serviceLabel) => onOpenModal?.(serviceLabel)}
               onShowToast={onShowToast}
             />
           </Suspense>

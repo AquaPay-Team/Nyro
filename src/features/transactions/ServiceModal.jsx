@@ -5,12 +5,16 @@ export default function ServiceModal({ isOpen, serviceName, onClose, onSubmitEnt
   const [product, setProduct] = useState('Add Money (Silver 2)')
 
   useEffect(() => {
-    if (serviceName === 'Payout') {
+    if (serviceName?.startsWith('Payout (')) {
+      setProduct(serviceName)
+    } else if (serviceName === 'Payout') {
       setProduct('Payout (Instant IMPS)')
     } else if (serviceName === 'BBPS') {
       setProduct('BBPS Electricity / Utility')
     } else if (serviceName === 'Offline Credit Card' || serviceName === 'Credit Card') {
       setProduct('Offline Credit Card Bill Pay')
+    } else if (serviceName?.startsWith('Add Money (')) {
+      setProduct(serviceName)
     } else if (serviceName === 'Add Money') {
       setProduct('Add Money (Silver 2)')
     } else if (serviceName === 'T360') {
