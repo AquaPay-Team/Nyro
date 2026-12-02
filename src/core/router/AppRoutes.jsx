@@ -181,7 +181,7 @@ export default function AppRoutes({
           <Suspense fallback={<FormPageSkeleton />}>
             <PayoutManagementView
               onBackToDashboard={() => onViewChange('dashboard')}
-              onInitiatePayoutModal={(serviceLabel) => onOpenModal?.(serviceLabel)}
+              onSubmitEntry={onSimulateTransaction}
               onShowToast={onShowToast}
             />
           </Suspense>

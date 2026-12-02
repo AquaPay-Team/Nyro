@@ -3,6 +3,8 @@ import FindCustomerCard from './components/FindCustomerCard'
 import CustomerVerificationCard from './components/CustomerVerificationCard'
 import BeneficiaryListCard from './components/BeneficiaryListCard'
 import AddBankAccountModal from './components/AddBankAccountModal'
+import ConfirmVerifyModal from './components/ConfirmVerifyModal'
+import TransferPayoutModal from './components/TransferPayoutModal'
 
 const MAX_BANK_ACCOUNTS = 10
 
@@ -13,6 +15,7 @@ const DEFAULT_BENEFICIARIES = [
     bank: 'HDFC Bank',
     accountNumber: 'XXXX XXXX 1234',
     ifsc: 'HDFC0001234',
+    transferType: 'IMPS',
     verified: false,
   },
   {
@@ -21,6 +24,7 @@ const DEFAULT_BENEFICIARIES = [
     bank: 'ICICI Bank',
     accountNumber: 'XXXX XXXX 5678',
     ifsc: 'ICIC0005678',
+    transferType: 'IMPS',
     verified: true,
   },
   {
@@ -29,6 +33,7 @@ const DEFAULT_BENEFICIARIES = [
     bank: 'State Bank of India',
     accountNumber: 'XXXX XXXX 9012',
     ifsc: 'SBIN0009012',
+    transferType: 'NEFT',
     verified: false,
   },
 ]
@@ -39,7 +44,7 @@ const DEFAULT_BENEFICIARIES = [
  */
 export default function PayoutManagementView({
   onBackToDashboard,
-  onInitiatePayoutModal,
+  onSubmitEntry,
   onShowToast,
 }) {
   const [mobile, setMobile] = useState('')
@@ -47,6 +52,9 @@ export default function PayoutManagementView({
   const [customerStore, setCustomerStore] = useState({})
   const [beneficiaryStore, setBeneficiaryStore] = useState({})
   const [isAddBankOpen, setIsAddBankOpen] = useState(false)
+  const [pendingCustomerKyc, setPendingCustomerKyc] = useState(null)
+  const [verifyTarget, setVerifyTarget] = useState(null)
+  const [payoutTarget, setPayoutTarget] = useState(null)
 
   const verifiedCustomer = isFetched ? customerStore[mobile] || null : null
   const beneficiaries = isFetched
@@ -67,9 +75,18 @@ export default function PayoutManagementView({
     setMobile('')
     setIsFetched(false)
     setIsAddBankOpen(false)
+    setPendingCustomerKyc(null)
+    setVerifyTarget(null)
+    setPayoutTarget(null)
   }
 
-  const handleVerifyCustomer = (details) => {
+  const handleRequestVerifyCustomer = (details) => {
+    setPendingCustomerKyc(details)
+  }
+
+  const handleConfirmVerifyCustomer = () => {
+    if (!pendingCustomerKyc) return
+    const details = pendingCustomerKyc
     setCustomerStore((prev) => ({
       ...prev,
       [mobile]: details,
@@ -78,48 +95,65 @@ export default function PayoutManagementView({
       ...prev,
       [mobile]: prev[mobile] || DEFAULT_BENEFICIARIES.map((item) => ({ ...item })),
     }))
+    setPendingCustomerKyc(null)
     onShowToast?.(`Customer ${details.fullName} verified successfully`)
   }
 
-  const handleVerifyBank = (bankId) => {
+  const handleRequestVerifyBank = (bankId) => {
+    const target = beneficiaries.find((item) => item.id === bankId)
+    if (target) {
+      setVerifyTarget(target)
+    }
+  }
+
+  const handleConfirmVerifyBank = () => {
+    if (!verifyTarget) return
+    const targetId = verifyTarget.id
     setBeneficiaryStore((prev) => {
       const list = prev[mobile] || DEFAULT_BENEFICIARIES
       return {
         ...prev,
         [mobile]: list.map((item) =>
-          item.id === bankId ? { ...item, verified: true } : item
+          item.id === targetId ? { ...item, verified: true } : item
         ),
       }
     })
+    setVerifyTarget(null)
     onShowToast?.('Bank account verified. Ready for payout.')
   }
 
   const handleAddAccount = (newAccount) => {
-    setBeneficiaryStore((prev) => {
-      const currentList = prev[mobile] || DEFAULT_BENEFICIARIES
-      if (currentList.length >= MAX_BANK_ACCOUNTS) return prev
-      const nextId =
-        currentList.length > 0
-          ? Math.max(...currentList.map((item) => item.id)) + 1
-          : 1
-      return {
-        ...prev,
-        [mobile]: [
-          ...currentList,
-          {
-            id: nextId,
-            ...newAccount,
-            verified: false,
-          },
-        ],
-      }
-    })
-    onShowToast?.(`${newAccount.bank} account added. Click Verify to enable payouts.`)
+    const currentList = beneficiaryStore[mobile] || DEFAULT_BENEFICIARIES
+    if (currentList.length >= MAX_BANK_ACCOUNTS) return
+    const nextId =
+      currentList.length > 0
+        ? Math.max(...currentList.map((item) => item.id)) + 1
+        : 1
+
+    const createdAccount = {
+      id: nextId,
+      ...newAccount,
+      verified: false,
+    }
+
+    setBeneficiaryStore((prev) => ({
+      ...prev,
+      [mobile]: [...(prev[mobile] || DEFAULT_BENEFICIARIES), createdAccount],
+    }))
+    setVerifyTarget(createdAccount)
   }
 
   const handlePayBank = (beneficiary) => {
-    onShowToast?.(`Initiating payout to ${beneficiary.name} (${beneficiary.bank})`)
-    onInitiatePayoutModal?.(`Payout (${beneficiary.bank})`)
+    setPayoutTarget(beneficiary)
+  }
+
+  const handleSubmitPayout = ({ beneficiary, transferType, amount }) => {
+    onSubmitEntry?.({
+      amount,
+      product: `Payout (${transferType} · ${beneficiary.bank})`,
+    })
+    setPayoutTarget(null)
+    onShowToast?.(`₹${amount} ${transferType} payout submitted for ${beneficiary.name}`)
   }
 
   return (
@@ -181,7 +215,7 @@ export default function PayoutManagementView({
           <CustomerVerificationCard
             mobile={mobile}
             verifiedCustomer={verifiedCustomer}
-            onVerifyCustomer={handleVerifyCustomer}
+            onVerifyCustomer={handleRequestVerifyCustomer}
           />
         )}
       </div>
@@ -192,7 +226,7 @@ export default function PayoutManagementView({
           beneficiaries={beneficiaries}
           maxAccounts={MAX_BANK_ACCOUNTS}
           onOpenAddBank={() => setIsAddBankOpen(true)}
-          onVerifyBank={handleVerifyBank}
+          onVerifyBank={handleRequestVerifyBank}
           onPayBank={handlePayBank}
         />
       )}
@@ -202,6 +236,43 @@ export default function PayoutManagementView({
         isOpen={isAddBankOpen}
         onClose={() => setIsAddBankOpen(false)}
         onAddAccount={handleAddAccount}
+      />
+
+      {/* Customer KYC Verification Confirmation Modal */}
+      <ConfirmVerifyModal
+        isOpen={Boolean(pendingCustomerKyc)}
+        title="Verify Customer KYC"
+        message="Are you sure you want to verify this customer's KYC details?"
+        summaryTitle={pendingCustomerKyc?.fullName}
+        summarySubtitle={
+          pendingCustomerKyc
+            ? `+91 ${pendingCustomerKyc.mobile} · ${pendingCustomerKyc.city} · Aadhaar ${pendingCustomerKyc.aadhaar}`
+            : ''
+        }
+        onClose={() => setPendingCustomerKyc(null)}
+        onConfirm={handleConfirmVerifyCustomer}
+      />
+
+      {/* Bank Account Verification Confirmation Modal */}
+      <ConfirmVerifyModal
+        isOpen={Boolean(verifyTarget)}
+        title="Verify Bank Account"
+        message="Are you sure you want to verify this account?"
+        summaryTitle={verifyTarget?.name}
+        summarySubtitle={
+          verifyTarget
+            ? `${verifyTarget.bank} · ${verifyTarget.accountNumber} · ${verifyTarget.ifsc}`
+            : ''
+        }
+        onClose={() => setVerifyTarget(null)}
+        onConfirm={handleConfirmVerifyBank}
+      />
+
+      {/* Transfer Payout Modal */}
+      <TransferPayoutModal
+        beneficiary={payoutTarget}
+        onClose={() => setPayoutTarget(null)}
+        onSubmitPayout={handleSubmitPayout}
       />
     </section>
   )
