@@ -28,6 +28,8 @@ export const PATHS = Object.freeze({
   ADMIN_FUND_RETURN_REPORT: '/admin/fund/return-report',
   ADMIN_FUND_TRANSFER_RETURN_REPORT: '/admin/fund/transfer-return-report',
   ADMIN_FUND_RUPAY_PENDING: '/admin/fund/rupay-upi-pending',
+  ADMIN_REPORTS: '/admin/reports',
+  ADMIN_STATEMENT: '/admin/statement',
 
   // User Portal (SA .. RT)
   KYC: '/kyc',

@@ -1,5 +1,15 @@
 import { useMemo, useState } from 'react'
-import { Check, Download, Search, X } from 'lucide-react'
+import {
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  FileImage,
+  Filter,
+  RefreshCw,
+  Search,
+  X,
+} from 'lucide-react'
 import { useToast } from '../../../hooks/useToast'
 
 const INITIAL_LEDGER = [
@@ -40,21 +50,20 @@ const INITIAL_LEDGER = [
 
 const INITIAL_RUPAY_PENDING = [
   {
-    id: 'RUP-7801',
-    member: 'payCyst (1386)',
-    mobile: '9001291012',
-    utr: 'UTR604391827411',
-    amount: 15000,
-    requestedAt: '2026-02-12 12:14',
-    status: 'Pending',
-  },
-  {
-    id: 'RUP-7802',
-    member: 'ANURAG RADADIYA (1452)',
-    mobile: '9879644845',
-    utr: 'UTR604391829944',
-    amount: 24500,
-    requestedAt: '2026-02-12 12:30',
+    id: '89280',
+    date: '02/12/26',
+    time: '16:04',
+    isoDate: '2026-02-12',
+    userName: 'NAKARANI VIRALBHAI (1440)',
+    userMobile: '9624405060',
+    userRole: 'Retailer',
+    payeeName: 'RATHOD',
+    payeeMobile: '9624405060',
+    product: 'RupayUpi',
+    txnId: 'RUPAYUPISLUVX9LZXA',
+    utr: '670262472930',
+    amount: 70914,
+    charge: 460.94,
     status: 'Pending',
   },
 ]
@@ -78,7 +87,8 @@ const MODE_META = {
   },
   'rupay-upi-pending': {
     title: 'Rupay UPI Pending',
-    subtitle: 'Verify UTR references and approve or reject pending RuPay UPI load requests.',
+    heading: 'Rupay Upi Pending Request',
+    subtitle: 'Verify UTR references, payment slips, and approve or reject RuPay UPI requests.',
   },
 }
 
@@ -95,6 +105,14 @@ export default function AdminFundConsolePage({ mode = 'transfer-return' }) {
   const [ledger, setLedger] = useState(INITIAL_LEDGER)
   const [rupayQueue, setRupayQueue] = useState(INITIAL_RUPAY_PENDING)
   const [search, setSearch] = useState('')
+  const [fromDate, setFromDate] = useState('2026-02-12')
+  const [toDate, setToDate] = useState('2026-02-12')
+  const [rupayStatusFilter, setRupayStatusFilter] = useState('')
+  const [showFilters, setShowFilters] = useState(false)
+  const [rupayRowsPerPage, setRupayRowsPerPage] = useState(50)
+  const [rupayPage, setRupayPage] = useState(1)
+  const [slipModalRow, setSlipModalRow] = useState(null)
+
   const [formState, setFormState] = useState({
     member: '',
     type: 'transfer',
@@ -116,6 +134,36 @@ export default function AdminFundConsolePage({ mode = 'transfer-return' }) {
       )
     })
   }, [ledger, mode, search])
+
+  const filteredRupay = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    return rupayQueue.filter((row) => {
+      if (rupayStatusFilter && row.status.toLowerCase() !== rupayStatusFilter.toLowerCase()) {
+        return false
+      }
+      if (!q) return true
+      return [
+        row.id,
+        row.userName,
+        row.userMobile,
+        row.payeeName,
+        row.txnId,
+        row.utr,
+      ].some((val) => String(val || '').toLowerCase().includes(q))
+    })
+  }, [rupayQueue, rupayStatusFilter, search])
+
+  const rupayTotalPages = Math.max(1, Math.ceil(filteredRupay.length / rupayRowsPerPage))
+  const safeRupayPage = Math.min(rupayPage, rupayTotalPages)
+  const rupayStartIdx = (safeRupayPage - 1) * rupayRowsPerPage
+  const visibleRupay = filteredRupay.slice(rupayStartIdx, rupayStartIdx + rupayRowsPerPage)
+  const totalRupayApproved = useMemo(
+    () =>
+      rupayQueue
+        .filter((r) => r.status === 'Approved')
+        .reduce((acc, r) => acc + Number(r.amount || 0), 0),
+    [rupayQueue],
+  )
 
   const handleTransferSubmit = (e) => {
     e.preventDefault()
@@ -151,15 +199,43 @@ export default function AdminFundConsolePage({ mode = 'transfer-return' }) {
     setRupayQueue((prev) =>
       prev.map((item) => (item.id === row.id ? { ...item, status: decision } : item)),
     )
-    showToast(`RuPay UPI request ${row.id} ${decision.toLowerCase()}.`)
+    showToast(`RuPay UPI request #${row.id} ${decision.toLowerCase()}.`)
   }
 
   const handleExportCsv = () => {
-    const header = ['Reference', 'Type', 'Member', 'Wallet', 'Amount', 'Remark', 'Date', 'Status']
-    const rows = filteredLedger.map((r) =>
-      [r.id, r.type, r.member, r.walletType, r.amount, r.remark, r.date, r.status]
-        .map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`)
-        .join(','),
+    const isRupay = mode === 'rupay-upi-pending'
+    const header = isRupay
+      ? ['ID', 'Date', 'Time', 'User', 'Mobile', 'Role', 'Payee', 'Product', 'TXN ID', 'UTR', 'Amount', 'Charge', 'Status']
+      : ['Reference', 'Type', 'Member', 'Wallet', 'Amount', 'Remark', 'Date', 'Status']
+    const sourceRows = isRupay
+      ? filteredRupay.map((r) => [
+          r.id,
+          r.date,
+          r.time,
+          r.userName,
+          r.userMobile,
+          r.userRole,
+          r.payeeName,
+          r.product,
+          r.txnId,
+          r.utr,
+          r.amount,
+          r.charge,
+          r.status,
+        ])
+      : filteredLedger.map((r) => [
+          r.id,
+          r.type,
+          r.member,
+          r.walletType,
+          r.amount,
+          r.remark,
+          r.date,
+          r.status,
+        ])
+
+    const rows = sourceRows.map((arr) =>
+      arr.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','),
     )
     const blob = new Blob([[header.join(','), ...rows].join('\n')], {
       type: 'text/csv;charset=utf-8;',
@@ -172,31 +248,72 @@ export default function AdminFundConsolePage({ mode = 'transfer-return' }) {
     link.click()
     document.body.removeChild(link)
     URL.revokeObjectURL(url)
-    showToast(`Exported ${filteredLedger.length} records.`)
+    showToast(`Exported ${sourceRows.length} records.`)
   }
 
   return (
     <section className="space-y-5">
-      <div className="flex flex-wrap items-start justify-between gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-wider text-inkMuted">
             Home / Fund / {meta.title}
           </p>
           <h1 className="text-[22px] font-bold text-inkPrimary tracking-tight mt-0.5">
-            {meta.title}
+            {meta.heading || meta.title}
           </h1>
-          <p className="text-[13px] text-inkMuted mt-0.5">{meta.subtitle}</p>
+          <p className="text-[13px] text-inkMuted mt-0.5">
+            {mode === 'rupay-upi-pending'
+              ? `${filteredRupay.length} total records`
+              : meta.subtitle}
+          </p>
         </div>
 
-        {mode !== 'rupay-upi-pending' && mode !== 'transfer-return' && (
-          <button
-            type="button"
-            onClick={handleExportCsv}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-borderDefault bg-surface hover:bg-subtle text-[12.5px] font-semibold text-inkPrimary cursor-pointer"
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span>Export CSV</span>
-          </button>
+        {mode === 'rupay-upi-pending' ? (
+          <div className="flex flex-wrap items-end gap-2.5">
+            <div>
+              <label className="block text-[11px] font-medium text-inkMuted mb-1" htmlFor="rupay-from">
+                From
+              </label>
+              <input
+                id="rupay-from"
+                type="date"
+                value={fromDate}
+                onChange={(e) => setFromDate(e.target.value)}
+                className="h-9 px-3 rounded-lg border border-borderDefault bg-surface text-xs text-inkPrimary tabular-nums"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-medium text-inkMuted mb-1" htmlFor="rupay-to">
+                To
+              </label>
+              <input
+                id="rupay-to"
+                type="date"
+                value={toDate}
+                onChange={(e) => setToDate(e.target.value)}
+                className="h-9 px-3 rounded-lg border border-borderDefault bg-surface text-xs text-inkPrimary tabular-nums"
+              />
+            </div>
+            <button
+              type="button"
+              onClick={() => showToast(`Fetched ${filteredRupay.length} records (${fromDate} to ${toDate}).`)}
+              className="h-9 px-4 rounded-lg text-xs font-semibold btn-brand cursor-pointer inline-flex items-center gap-1.5"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              <span>Fetch</span>
+            </button>
+          </div>
+        ) : (
+          mode !== 'transfer-return' && (
+            <button
+              type="button"
+              onClick={handleExportCsv}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-borderDefault bg-surface hover:bg-subtle text-[12.5px] font-semibold text-inkPrimary cursor-pointer"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>Export CSV</span>
+            </button>
+          )
         )}
       </div>
 
@@ -289,46 +406,174 @@ export default function AdminFundConsolePage({ mode = 'transfer-return' }) {
 
       {mode === 'rupay-upi-pending' ? (
         <div className="bg-surface border border-borderDefault rounded-2xl shadow-xs overflow-hidden">
+          {/* Toolbar matching reference */}
+          <div className="p-4 border-b border-borderSubtle flex flex-wrap items-center justify-between gap-3">
+            <div className="relative min-w-[240px] flex-1 max-w-xs">
+              <Search className="w-3.5 h-3.5 text-inkMuted absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value)
+                  setRupayPage(1)
+                }}
+                placeholder="Search (press Enter)..."
+                className="w-full h-9 pl-8 pr-3 rounded-lg border border-borderDefault bg-surface text-xs text-inkPrimary"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center px-3 h-9 rounded-lg border border-emerald-500/35 bg-emerald-500/8 text-emerald-700 dark:text-emerald-300 text-xs font-bold tabular-nums">
+                ₹ {totalRupayApproved.toLocaleString('en-IN')}
+              </span>
+              <button
+                type="button"
+                onClick={handleExportCsv}
+                className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-borderDefault bg-surface hover:bg-subtle text-xs font-semibold text-inkPrimary cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Export</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => showToast('Refreshed RuPay UPI queue.')}
+                className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-borderDefault bg-surface hover:bg-subtle text-xs font-semibold text-inkPrimary cursor-pointer"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span>Refresh</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowFilters((v) => !v)}
+                className={`inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border text-xs font-semibold cursor-pointer ${
+                  showFilters
+                    ? 'border-brand bg-brand/10 text-brand'
+                    : 'border-borderDefault bg-surface hover:bg-subtle text-inkPrimary'
+                }`}
+              >
+                <Filter className="w-3.5 h-3.5" />
+                <span>Filters</span>
+              </button>
+            </div>
+          </div>
+
+          {showFilters && (
+            <div className="px-4 py-3 border-b border-borderSubtle bg-subtle/40 flex flex-wrap items-center gap-3 text-xs">
+              <span className="font-semibold text-inkSecondary">Status:</span>
+              {['', 'Pending', 'Approved', 'Rejected'].map((st) => (
+                <button
+                  key={st || 'all'}
+                  type="button"
+                  onClick={() => {
+                    setRupayStatusFilter(st)
+                    setRupayPage(1)
+                  }}
+                  className={`px-3 py-1 rounded-full text-xs font-semibold cursor-pointer ${
+                    rupayStatusFilter === st
+                      ? 'btn-brand'
+                      : 'bg-surface border border-borderDefault text-inkSecondary'
+                  }`}
+                >
+                  {st || 'All'}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {/* Table */}
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="bg-subtle/70 border-b border-borderSubtle text-[11px] font-semibold uppercase tracking-wider text-inkMuted">
-                  <th className="py-3 px-6">Request ID</th>
-                  <th className="py-3 px-4">Member</th>
-                  <th className="py-3 px-4">UTR Reference</th>
-                  <th className="py-3 px-4 text-right">Amount</th>
+                  <th className="py-3 px-4">Date</th>
+                  <th className="py-3 px-4">User Details</th>
+                  <th className="py-3 px-4">Transaction Details</th>
+                  <th className="py-3 px-4">Reference Details</th>
+                  <th className="py-3 px-4">Amount</th>
+                  <th className="py-3 px-4 text-center">Slip</th>
                   <th className="py-3 px-4">Status</th>
-                  <th className="py-3 px-6 text-right">Action</th>
+                  <th className="py-3 px-5 text-right">Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-borderSubtle text-[13px]">
-                {rupayQueue.map((row) => (
+              <tbody className="divide-y divide-borderSubtle text-[12.5px]">
+                {visibleRupay.map((row) => (
                   <tr key={row.id} className="hover:bg-subtle/40 transition-colors">
-                    <td className="py-3.5 px-6 font-semibold text-inkPrimary tabular-nums">
-                      {row.id}
+                    <td className="py-3.5 px-4 tabular-nums">
+                      <div className="font-semibold text-inkPrimary">{row.id}</div>
+                      <div className="text-[11px] text-inkSecondary">{row.date}</div>
+                      <div className="text-[11px] text-inkMuted">{row.time}</div>
                     </td>
+
                     <td className="py-3.5 px-4">
-                      <div className="font-semibold text-inkPrimary">{row.member}</div>
-                      <div className="text-[11px] text-inkMuted tabular-nums">{row.mobile}</div>
+                      <div className="font-semibold text-inkPrimary">{row.userName}</div>
+                      <div className="text-[11px] text-inkMuted tabular-nums mt-0.5">
+                        {row.userMobile}
+                      </div>
+                      <div className="text-[11px] font-semibold text-brand mt-0.5">
+                        {row.userRole}
+                      </div>
                     </td>
-                    <td className="py-3.5 px-4 font-mono text-xs text-inkSecondary">{row.utr}</td>
-                    <td className="py-3.5 px-4 text-right font-semibold tabular-nums text-inkPrimary">
-                      {formatInr(row.amount)}
+
+                    <td className="py-3.5 px-4 space-y-0.5 text-xs">
+                      <div className="text-inkPrimary">
+                        <span className="text-inkMuted">Name:</span>{' '}
+                        <span className="font-medium">{row.payeeName}</span>
+                      </div>
+                      <div className="text-inkPrimary tabular-nums">
+                        <span className="text-inkMuted">Mobile:</span> {row.payeeMobile}
+                      </div>
+                      <div className="text-inkPrimary">
+                        <span className="text-inkMuted">Product:</span>{' '}
+                        <span className="font-semibold">{row.product}</span>
+                      </div>
                     </td>
+
+                    <td className="py-3.5 px-4 space-y-0.5 font-mono text-[11.5px]">
+                      <div className="text-inkPrimary">
+                        <span className="text-inkMuted font-sans">TXN ID:</span> {row.txnId}
+                      </div>
+                      <div className="text-inkPrimary">
+                        <span className="text-inkMuted font-sans">UTR:</span> {row.utr}
+                      </div>
+                    </td>
+
+                    <td className="py-3.5 px-4 tabular-nums space-y-0.5">
+                      <div className="font-bold text-inkPrimary">
+                        Amount: {Number(row.amount || 0).toLocaleString('en-IN')}
+                      </div>
+                      <div className="text-[11.5px] text-inkMuted">
+                        Charge: {Number(row.charge || 0).toFixed(2)}
+                      </div>
+                    </td>
+
+                    <td className="py-3.5 px-4 text-center">
+                      <button
+                        type="button"
+                        onClick={() => setSlipModalRow(row)}
+                        aria-label={`View slip for ${row.id}`}
+                        className="inline-flex flex-col items-center justify-center w-11 h-11 rounded-lg border border-borderDefault bg-subtle/60 hover:bg-subtle text-brand cursor-pointer transition-colors"
+                        title="Preview Payment Slip"
+                      >
+                        <FileImage className="w-4 h-4" />
+                        <span className="text-[9px] font-semibold mt-0.5">Slip</span>
+                      </button>
+                    </td>
+
                     <td className="py-3.5 px-4">
                       <span
                         className={`inline-flex px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
                           row.status === 'Approved'
-                            ? 'bg-emerald-500/15 text-emerald-700'
+                            ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
                             : row.status === 'Rejected'
-                              ? 'bg-rose-500/15 text-rose-700'
-                              : 'bg-amber-500/15 text-amber-700'
+                              ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
+                              : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
                         }`}
                       >
                         {row.status}
                       </span>
                     </td>
-                    <td className="py-3.5 px-6 text-right">
+
+                    <td className="py-3.5 px-5 text-right">
                       {row.status === 'Pending' ? (
                         <div className="inline-flex items-center gap-2">
                           <button
@@ -354,8 +599,67 @@ export default function AdminFundConsolePage({ mode = 'transfer-return' }) {
                     </td>
                   </tr>
                 ))}
+
+                {visibleRupay.length === 0 && (
+                  <tr>
+                    <td colSpan={8} className="py-10 text-center text-xs text-inkMuted">
+                      No RuPay UPI pending requests match your search criteria.
+                    </td>
+                  </tr>
+                )}
               </tbody>
             </table>
+          </div>
+
+          {/* Pagination Footer matching reference */}
+          <div className="px-6 py-3.5 border-t border-borderSubtle flex flex-wrap items-center justify-between gap-4 text-xs text-inkSecondary">
+            <span className="tabular-nums">
+              Page {safeRupayPage} of {rupayTotalPages} · {filteredRupay.length} records
+            </span>
+
+            <div className="flex items-center gap-4">
+              <div className="flex items-center gap-2">
+                <span>Rows per page:</span>
+                <select
+                  aria-label="Rows per page"
+                  value={rupayRowsPerPage}
+                  onChange={(e) => {
+                    setRupayRowsPerPage(Number(e.target.value))
+                    setRupayPage(1)
+                  }}
+                  className="h-8 px-2 rounded-md border border-borderDefault bg-surface text-xs text-inkPrimary"
+                >
+                  <option value={10}>10</option>
+                  <option value={25}>25</option>
+                  <option value={50}>50</option>
+                </select>
+              </div>
+
+              <span className="tabular-nums font-medium">
+                {filteredRupay.length === 0 ? 0 : rupayStartIdx + 1}-
+                {Math.min(rupayStartIdx + rupayRowsPerPage, filteredRupay.length)} of{' '}
+                {filteredRupay.length}
+              </span>
+
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  disabled={safeRupayPage <= 1}
+                  onClick={() => setRupayPage((p) => Math.max(1, p - 1))}
+                  className="p-1.5 rounded-md border border-borderDefault bg-surface hover:bg-subtle disabled:opacity-40 cursor-pointer"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  disabled={safeRupayPage >= rupayTotalPages}
+                  onClick={() => setRupayPage((p) => Math.min(rupayTotalPages, p + 1))}
+                  className="p-1.5 rounded-md border border-borderDefault bg-surface hover:bg-subtle disabled:opacity-40 cursor-pointer"
+                >
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       ) : (
@@ -419,6 +723,59 @@ export default function AdminFundConsolePage({ mode = 'transfer-return' }) {
                 ))}
               </tbody>
             </table>
+          </div>
+        </div>
+      )}
+
+      {slipModalRow && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F1E3D]/60 backdrop-blur-[2px] p-4"
+          onClick={() => setSlipModalRow(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            onClick={(e) => e.stopPropagation()}
+            className="bg-surface border border-borderDefault rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4"
+          >
+            <div className="flex items-center justify-between pb-3 border-b border-borderSubtle">
+              <h3 className="text-[15px] font-bold text-inkPrimary">
+                Payment Slip — #{slipModalRow.id}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setSlipModalRow(null)}
+                className="p-1 rounded-lg text-inkMuted hover:bg-subtle cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="rounded-xl border border-borderDefault bg-subtle/40 p-5 space-y-2 text-xs">
+              <div className="flex justify-between">
+                <span className="text-inkMuted">User</span>
+                <span className="font-semibold text-inkPrimary">{slipModalRow.userName}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-inkMuted">TXN ID</span>
+                <span className="font-mono text-inkPrimary">{slipModalRow.txnId}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-inkMuted">UTR</span>
+                <span className="font-mono font-semibold text-inkPrimary">{slipModalRow.utr}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-inkMuted">Amount</span>
+                <span className="font-bold text-inkPrimary tabular-nums">
+                  {formatInr(slipModalRow.amount)}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-inkMuted">Charge</span>
+                <span className="font-semibold text-inkSecondary tabular-nums">
+                  {formatInr(slipModalRow.charge)}
+                </span>
+              </div>
+            </div>
           </div>
         </div>
       )}

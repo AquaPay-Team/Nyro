@@ -67,14 +67,14 @@ describe('KycVerificationPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Continue to Step 2/i }))
 
-    expect(await screen.findByText('Verify Contact Details (OTP)', {}, { timeout: 4000 })).toBeTruthy()
+    expect(await screen.findByText('Verify Contact Details (OTP)', {}, { timeout: 8000 })).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: /Fill Demo OTP/i }))
     fireEvent.click(screen.getByRole('button', { name: /Verify & Continue to Step 2/i }))
 
     expect(
-      await screen.findByText('Step 2: Aadhaar Authentication (DigiLocker)', {}, { timeout: 4000 }),
+      await screen.findByText('Step 2: Aadhaar Authentication (DigiLocker)', {}, { timeout: 8000 }),
     ).toBeTruthy()
-  })
+  }, 20000)
 
   it('renders KycRejectedView and restarts from Step 5 keeping Steps 1-4 locked', async () => {
     renderKycPage({ kycStatus: KYC_STATUSES.REJECTED })

@@ -1,5 +1,20 @@
 import { PATHS } from '../routes/paths'
 
+const buildReportSubmenuItems = (basePath, prefix = 'rep') => [
+  { id: `${prefix}-all`, label: 'All Transaction Report', action: 'report', reportType: 'all', title: 'All Transaction Report', path: `${basePath}?type=all` },
+  { id: `${prefix}-payout`, label: 'Payout Report', action: 'report', reportType: 'payout', title: 'Payout Report', path: `${basePath}?type=payout` },
+  { id: `${prefix}-bbps`, label: 'BBPS Report', action: 'report', reportType: 'bbps', title: 'BBPS Report', path: `${basePath}?type=bbps`, featureKey: 'enableBilling' },
+  { id: `${prefix}-cc`, label: 'Credit Card Report', action: 'report', reportType: 'cc', title: 'Credit Card Report', path: `${basePath}?type=cc`, featureKey: 'enableBilling' },
+  { id: `${prefix}-add`, label: 'Add Money Report', action: 'report', reportType: 'add', title: 'Add Money Report', path: `${basePath}?type=add` },
+  { id: `${prefix}-comm`, label: 'Commission Report', action: 'report', reportType: 'comm', title: 'Commission Report', path: `${basePath}?type=comm` },
+  { id: `${prefix}-rupay`, label: 'Rupay UPI Load Report', action: 'report', reportType: 'rupay', title: 'Rupay UPI Load Report', path: `${basePath}?type=rupay`, featureKey: 'enableRupayUpi' },
+]
+
+const buildStatementSubmenuItems = (basePath, prefix = 'stmt') => [
+  { id: `${prefix}-main-ledger`, label: 'Main Ledger', action: 'statement', ledgerType: 'main', title: 'Main Ledger Statement', path: `${basePath}?ledger=main` },
+  { id: `${prefix}-settle-ledger`, label: 'Settlement Ledger', action: 'statement', ledgerType: 'settlement', title: 'Settlement Ledger Statement', path: `${basePath}?ledger=settlement` },
+]
+
 /**
  * Role-Mapped & Feature-Flagged Sidebar Navigation Trees
  * - Admin (AD): AdminLayout routes under /admin/*
@@ -20,14 +35,6 @@ export const adminNavigationConfig = [
     label: 'My Profile',
     icon: 'user',
     path: PATHS.ADMIN_PROFILE,
-  },
-  {
-    type: 'link',
-    id: 'admin-kyc',
-    label: 'KYC Verification Queue',
-    icon: 'shield',
-    path: PATHS.ADMIN_KYC,
-    featureKey: 'enableKyc',
   },
   {
     type: 'submenu',
@@ -64,6 +71,22 @@ export const adminNavigationConfig = [
       { id: 'admin-fund-tr-rep', label: 'Transfer Return Report', action: 'route', path: PATHS.ADMIN_FUND_TRANSFER_RETURN_REPORT },
       { id: 'admin-fund-rupay', label: 'Rupay UPI Pending', action: 'route', path: PATHS.ADMIN_FUND_RUPAY_PENDING },
     ],
+  },
+  {
+    type: 'submenu',
+    id: 'sub-admin-reports',
+    label: 'Transaction Report',
+    icon: 'report',
+    featureKey: 'enableReports',
+    items: buildReportSubmenuItems(PATHS.ADMIN_REPORTS, 'admin-rep'),
+  },
+  {
+    type: 'submenu',
+    id: 'sub-admin-statement',
+    label: 'Account Statement',
+    icon: 'statement',
+    featureKey: 'enableSettlementLedger',
+    items: buildStatementSubmenuItems(PATHS.ADMIN_STATEMENT, 'admin-stmt'),
   },
 ]
 
@@ -120,15 +143,12 @@ export const userNavigationConfig = [
     label: 'Services',
     icon: 'services',
     items: [
-      { id: 'svc-t360', label: 'T360', action: 'route', path: '/user/services/t360' },
       { id: 'svc-payout', label: 'Payout', action: 'route', path: PATHS.USER_SERVICES_PAYOUT },
       { id: 'svc-add', label: 'Add Money', action: 'route', path: PATHS.USER_SERVICES_ADD_MONEY },
       { id: 'svc-bbps', label: 'BBPS', action: 'route', path: '/user/services/bbps', featureKey: 'enableBilling' },
       { id: 'svc-cc', label: 'Offline Credit Card', action: 'route', path: '/user/services/offline-cc', featureKey: 'enableBilling' },
-      { id: 'svc-upi-req', label: 'UPI Request', action: 'route', path: '/user/services/upi-request', featureKey: 'enableRupayUpi' },
       { id: 'svc-cms', label: 'CMS', action: 'route', path: '/user/services/cms' },
       { id: 'svc-abps', label: 'ABPS', action: 'route', path: '/user/services/abps' },
-      { id: 'svc-dmt', label: 'DMT', action: 'route', path: '/user/services/dmt' },
     ],
   },
   {
@@ -137,15 +157,7 @@ export const userNavigationConfig = [
     label: 'Transaction Report',
     icon: 'report',
     featureKey: 'enableReports',
-    items: [
-      { id: 'rep-all', label: 'All Transaction Report', action: 'report', reportType: 'all', title: 'All Transaction Report', path: `${PATHS.USER_REPORTS}?type=all` },
-      { id: 'rep-payout', label: 'Payout Report', action: 'report', reportType: 'payout', title: 'Payout Report', path: `${PATHS.USER_REPORTS}?type=payout` },
-      { id: 'rep-bbps', label: 'BBPS Report', action: 'report', reportType: 'bbps', title: 'BBPS Report', path: `${PATHS.USER_REPORTS}?type=bbps`, featureKey: 'enableBilling' },
-      { id: 'rep-cc', label: 'Credit Card Report', action: 'report', reportType: 'cc', title: 'Credit Card Report', path: `${PATHS.USER_REPORTS}?type=cc`, featureKey: 'enableBilling' },
-      { id: 'rep-add', label: 'Add Money Report', action: 'report', reportType: 'add', title: 'Add Money Report', path: `${PATHS.USER_REPORTS}?type=add` },
-      { id: 'rep-comm', label: 'Commission Report', action: 'report', reportType: 'comm', title: 'Commission Report', path: `${PATHS.USER_REPORTS}?type=comm` },
-      { id: 'rep-rupay', label: 'Rupay UPI Load Report', action: 'report', reportType: 'rupay', title: 'Rupay UPI Load Report', path: `${PATHS.USER_REPORTS}?type=rupay`, featureKey: 'enableRupayUpi' },
-    ],
+    items: buildReportSubmenuItems(PATHS.USER_REPORTS, 'rep'),
   },
   {
     type: 'submenu',
@@ -153,9 +165,13 @@ export const userNavigationConfig = [
     label: 'Account Statement',
     icon: 'statement',
     featureKey: 'enableSettlementLedger',
-    items: [
-      { id: 'stmt-main-ledger', label: 'Main Ledger', action: 'statement', ledgerType: 'main', title: 'Main Ledger Statement', path: `${PATHS.USER_STATEMENT}?ledger=main` },
-      { id: 'stmt-settle-ledger', label: 'Settlement Ledger', action: 'statement', ledgerType: 'settlement', title: 'Settlement Ledger Statement', path: `${PATHS.USER_STATEMENT}?ledger=settlement` },
-    ],
+    items: buildStatementSubmenuItems(PATHS.USER_STATEMENT, 'stmt'),
+  },
+  {
+    type: 'link',
+    id: 'settings',
+    label: 'Settings',
+    icon: 'settings',
+    path: PATHS.USER_SETTINGS,
   },
 ]

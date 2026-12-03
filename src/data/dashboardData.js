@@ -49,15 +49,12 @@ export const navigationConfig = [
     label: 'Services',
     icon: 'services',
     items: [
-      { id: 'svc-t360', label: 'T360', action: 'modal', service: 'T360' },
       { id: 'svc-payout', label: 'Payout', action: 'view', view: 'payout' },
       { id: 'svc-add', label: 'Add Money', action: 'view', view: 'add-money' },
       { id: 'svc-bbps', label: 'BBPS', action: 'modal', service: 'BBPS' },
       { id: 'svc-cc', label: 'Offline Credit Card', action: 'modal', service: 'Offline Credit Card' },
-      { id: 'svc-upi-req', label: 'UPI Request', action: 'modal', service: 'UPI Request' },
       { id: 'svc-cms', label: 'CMS', action: 'modal', service: 'CMS' },
       { id: 'svc-abps', label: 'ABPS', action: 'modal', service: 'ABPS' },
-      { id: 'svc-dmt', label: 'DMT', action: 'modal', service: 'DMT' },
     ],
   },
   {
@@ -332,15 +329,6 @@ export const defaultTransactions = [
 ]
 export const services = [
   {
-    id: 't360',
-    name: 'T360',
-    description: 'Instant multi-rail payment & real-time settlement',
-    actionName: 'Instant Settlement',
-    category: 'Fast Rail',
-    icon: 't360',
-    color: '#0F1E3D',
-  },
-  {
     id: 'payout',
     name: 'Payout',
     description: 'Direct bank & IMPS disbursements to any beneficiary',
@@ -361,7 +349,7 @@ export const services = [
   {
     id: 'bbps',
     name: 'BBPS',
-    description: 'Pay electricity, water, gas, broadband & FASTag bills',
+    description: 'Credit card bill fetch and instant BBPS bill payments',
     actionName: 'Pay Bills',
     category: 'Bharat Connect',
     icon: 'bolt',
@@ -375,15 +363,6 @@ export const services = [
     category: 'Card Dues',
     icon: 'card',
     color: '#6f86c9',
-  },
-  {
-    id: 'upi-request',
-    name: 'UPI Request',
-    description: 'Generate instant collect requests or dynamic QR links',
-    actionName: 'Request Payment',
-    category: 'UPI 2.0',
-    icon: 'upiRequest',
-    color: '#2E489E',
   },
   {
     id: 'cms',
@@ -402,14 +381,5 @@ export const services = [
     category: 'Govt & DBT',
     icon: 'abps',
     color: '#3b56a9',
-  },
-  {
-    id: 'dmt',
-    name: 'DMT',
-    description: 'Domestic money transfer to all National banks 24x7',
-    actionName: 'Bank Transfer',
-    category: 'Domestic IMPS',
-    icon: 'dmt',
-    color: '#e5562f',
   },
 ]

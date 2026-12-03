@@ -34,6 +34,9 @@ const AdminKycReviewPage = lazy(() => import('../../features/admin/AdminKycRevie
 const AdminServiceManagerPage = lazy(() =>
   import('../../features/admin/master/AdminServiceManagerPage'),
 )
+const AdminSchemeManagerPage = lazy(() =>
+  import('../../features/admin/master/AdminSchemeManagerPage'),
+)
 const AdminSliderMasterPage = lazy(() =>
   import('../../features/admin/master/AdminSliderMasterPage'),
 )
@@ -69,7 +72,13 @@ function PublicAuthRoute({ initialMode = 'credentials', onLoginSuccess }) {
   )
 }
 
-function ReportRouteAdapter({ currentReport, onSelectReport, transactions, onShowToast }) {
+function ReportRouteAdapter({
+  currentReport,
+  onSelectReport,
+  transactions,
+  onShowToast,
+  dashboardPath = PATHS.USER_DASHBOARD,
+}) {
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
   const urlType = searchParams.get('type')
@@ -88,13 +97,18 @@ function ReportRouteAdapter({ currentReport, onSelectReport, transactions, onSho
       reportConfig={resolvedConfig}
       onSelectReport={onSelectReport}
       transactions={transactions}
-      onBackToDashboard={() => navigate(PATHS.USER_DASHBOARD)}
+      onBackToDashboard={() => navigate(dashboardPath)}
       onShowToast={onShowToast}
     />
   )
 }
 
-function StatementRouteAdapter({ currentStatement, transactions, onShowToast }) {
+function StatementRouteAdapter({
+  currentStatement,
+  transactions,
+  onShowToast,
+  dashboardPath = PATHS.USER_DASHBOARD,
+}) {
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
   const urlLedger = searchParams.get('ledger')
@@ -114,7 +128,7 @@ function StatementRouteAdapter({ currentStatement, transactions, onShowToast }) 
     <AccountStatementView
       statementConfig={resolvedStatement}
       transactions={transactions}
-      onBackToDashboard={() => navigate(PATHS.USER_DASHBOARD)}
+      onBackToDashboard={() => navigate(dashboardPath)}
       onShowToast={onShowToast}
     />
   )
@@ -227,7 +241,7 @@ export default function AppRoutes({
             element={
               <ErrorBoundary name="AdminMasterSchemeBoundary">
                 <Suspense fallback={<ReportPageSkeleton />}>
-                  <AdminMasterRegistryPage kind="scheme-manager" />
+                  <AdminSchemeManagerPage />
                 </Suspense>
               </ErrorBoundary>
             }
@@ -359,6 +373,59 @@ export default function AppRoutes({
                 <Suspense fallback={<ReportPageSkeleton />}>
                   <AdminFundConsolePage mode="rupay-upi-pending" />
                 </Suspense>
+              </ErrorBoundary>
+            }
+          />
+          <Route
+            path="reports"
+            element={
+              <ErrorBoundary name="AdminTransactionReportBoundary">
+                <FeatureGuard
+                  featureKey="enableReports"
+                  fallback={
+                    <div className="bg-surface border border-borderDefault rounded-2xl p-8 text-center space-y-2">
+                      <h3 className="text-base font-bold text-inkPrimary">Feature Unavailable</h3>
+                      <p className="text-xs text-inkMuted">Reports are disabled for this tenant.</p>
+                    </div>
+                  }
+                >
+                  <Suspense fallback={<ReportPageSkeleton />}>
+                    <ReportRouteAdapter
+                      currentReport={currentReport}
+                      onSelectReport={onSelectReport}
+                      transactions={transactions}
+                      onShowToast={onShowToast}
+                      dashboardPath={PATHS.ADMIN_DASHBOARD}
+                    />
+                  </Suspense>
+                </FeatureGuard>
+              </ErrorBoundary>
+            }
+          />
+          <Route
+            path="statement"
+            element={
+              <ErrorBoundary name="AdminAccountStatementBoundary">
+                <FeatureGuard
+                  featureKey="enableSettlementLedger"
+                  fallback={
+                    <div className="bg-surface border border-borderDefault rounded-2xl p-8 text-center space-y-2">
+                      <h3 className="text-base font-bold text-inkPrimary">Feature Unavailable</h3>
+                      <p className="text-xs text-inkMuted">
+                        Account statement ledger is disabled for this tenant.
+                      </p>
+                    </div>
+                  }
+                >
+                  <Suspense fallback={<ReportPageSkeleton />}>
+                    <StatementRouteAdapter
+                      currentStatement={currentStatement}
+                      transactions={transactions}
+                      onShowToast={onShowToast}
+                      dashboardPath={PATHS.ADMIN_DASHBOARD}
+                    />
+                  </Suspense>
+                </FeatureGuard>
               </ErrorBoundary>
             }
           />

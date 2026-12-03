@@ -17,16 +17,10 @@ export default function ServiceModal({ isOpen, serviceName, onClose, onSubmitEnt
       setProduct(serviceName)
     } else if (serviceName === 'Add Money') {
       setProduct('Add Money (Silver 2)')
-    } else if (serviceName === 'T360') {
-      setProduct('T360 Instant Settlement')
-    } else if (serviceName === 'UPI Request') {
-      setProduct('UPI 2.0 Payment Request')
     } else if (serviceName === 'CMS') {
       setProduct('Bank CMS Cash Collection')
     } else if (serviceName === 'ABPS') {
       setProduct('Aadhaar Payment Bridge (ABPS)')
-    } else if (serviceName === 'DMT') {
-      setProduct('Domestic Money Transfer (DMT)')
     } else {
       setProduct('NYRO Instant Settlement')
     }
@@ -87,17 +81,14 @@ export default function ServiceModal({ isOpen, serviceName, onClose, onSubmitEnt
               onChange={(e) => setProduct(e.target.value)}
               className="w-full h-10 px-3 rounded-lg bg-subtle border border-borderDefault text-sm text-inkPrimary focus:outline-none focus:bg-surface focus:border-brand"
             >
-              <option value="T360 Instant Settlement">T360 Instant Settlement</option>
               <option value="Payout (Instant IMPS)">Payout (Instant IMPS)</option>
               <option value="Payout (NEFT Batch)">Payout (NEFT Batch)</option>
               <option value="Add Money (Silver 2)">Add Money (Silver 2)</option>
               <option value="Add Money (Silver 4)">Add Money (Silver 4)</option>
-              <option value="BBPS Electricity / Utility">BBPS Electricity / Utility</option>
+              <option value="BBPS Credit Card Bill Payment">BBPS Credit Card Bill Payment</option>
               <option value="Offline Credit Card Bill Pay">Offline Credit Card Bill Pay</option>
-              <option value="UPI 2.0 Payment Request">UPI 2.0 Payment Request</option>
               <option value="Bank CMS Cash Collection">Bank CMS Cash Collection</option>
               <option value="Aadhaar Payment Bridge (ABPS)">Aadhaar Payment Bridge (ABPS)</option>
-              <option value="Domestic Money Transfer (DMT)">Domestic Money Transfer (DMT)</option>
               <option value="NYRO Instant Settlement">NYRO Instant Settlement</option>
             </select>
           </div>

@@ -7,15 +7,17 @@ import AdminServiceManagerPage from '../features/admin/master/AdminServiceManage
 import AdminSliderMasterPage from '../features/admin/master/AdminSliderMasterPage'
 import AdminSettlementT1Page from '../features/admin/master/AdminSettlementT1Page'
 import AdminMasterRegistryPage from '../features/admin/master/AdminMasterRegistryPage'
+import AdminSchemeManagerPage from '../features/admin/master/AdminSchemeManagerPage'
 import AdminFundConsolePage from '../features/admin/fund/AdminFundConsolePage'
 import KycUploadTab from '../features/users/components/profile-tabs/KycUploadTab'
+import { adminNavigationConfig } from '../config/roleNavigation'
 
 afterEach(() => {
   cleanup()
 })
 
 describe('Admin Master & Fund Modules', () => {
-  it('renders AdminDashboardPage with 4 wallet cards, collapsible Business Stats, and hierarchy matrix', () => {
+  it('renders AdminDashboardPage with 4 wallet cards and collapsible Business Stats', () => {
     const qc = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     })
@@ -33,6 +35,9 @@ describe('Admin Master & Fund Modules', () => {
     expect(screen.getByText('AEPS Wallet')).toBeTruthy()
     expect(screen.getByText('RUPAYUPI')).toBeTruthy()
     expect(screen.getByText('SETTLEMENTTRANSFER')).toBeTruthy()
+    expect(screen.queryByText(/Review Pending KYC/i)).toBeNull()
+    expect(screen.queryByText(/Manage Users/i)).toBeNull()
+    expect(screen.queryByText('8-Tier Role Hierarchy Matrix')).toBeNull()
 
     const toggleStatsBtn = screen.getByRole('button', { name: 'Toggle Business Stats' })
     expect(toggleStatsBtn.getAttribute('aria-expanded')).toBe('true')
@@ -93,12 +98,41 @@ describe('Admin Master & Fund Modules', () => {
     expect(schemeSwitch.getAttribute('aria-checked')).toBe('false')
   })
 
+  it('supports adding schemes and configuring products in AdminSchemeManagerPage', () => {
+    render(<AdminSchemeManagerPage />)
+
+    expect(screen.getByText('Default Scheme (1)')).toBeTruthy()
+    expect(screen.getByText('1-8 of 8')).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: /Add Scheme/i }))
+    fireEvent.change(screen.getByPlaceholderText('Scheme Name'), {
+      target: { value: 'Festival Offer' },
+    })
+    const dialogButtons = screen.getAllByRole('button', { name: 'Add Scheme' })
+    fireEvent.click(dialogButtons[dialogButtons.length - 1])
+
+    expect(screen.getByText('Festival Offer (27)')).toBeTruthy()
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Configure products for Default Scheme' }),
+    )
+    expect(screen.getByText('Products')).toBeTruthy()
+    expect(screen.getByText('Silver 1 (Nixa Silver 1)')).toBeTruthy()
+    expect(screen.getByText('RUPAYUPI')).toBeTruthy()
+  })
+
   it('supports Rupay UPI approval/rejection and wallet transfer submission in AdminFundConsolePage', () => {
     const { unmount } = render(<AdminFundConsolePage mode="rupay-upi-pending" />)
+
+    expect(screen.getByText('Rupay Upi Pending Request')).toBeTruthy()
+    expect(screen.getByText(/RUPAYUPISLUVX9LZXA/i)).toBeTruthy()
+    expect(screen.getByText(/670262472930/i)).toBeTruthy()
+    expect(screen.getByText(/Charge: 460\.94/i)).toBeTruthy()
 
     const approveButtons = screen.getAllByRole('button', { name: /Approve/i })
     fireEvent.click(approveButtons[0])
     expect(screen.getByText('Approved')).toBeTruthy()
+    expect(screen.getByText(/₹ 70,914/i)).toBeTruthy()
 
     unmount()
     render(<AdminFundConsolePage mode="transfer-return" />)
@@ -155,5 +189,19 @@ describe('Admin Master & Fund Modules', () => {
     expect(
       screen.getByText(/This application is currently Approved\./i),
     ).toBeTruthy()
+  })
+
+  it('exposes Transaction Report and Account Statement menus in adminNavigationConfig', () => {
+    const reportsMenu = adminNavigationConfig.find((item) => item.id === 'sub-admin-reports')
+    const statementMenu = adminNavigationConfig.find((item) => item.id === 'sub-admin-statement')
+
+    expect(reportsMenu?.label).toBe('Transaction Report')
+    expect(reportsMenu?.items?.length).toBe(7)
+    expect(reportsMenu?.items?.[0]?.path).toBe('/admin/reports?type=all')
+
+    expect(statementMenu?.label).toBe('Account Statement')
+    expect(statementMenu?.items?.length).toBe(2)
+    expect(statementMenu?.items?.[0]?.path).toBe('/admin/statement?ledger=main')
+    expect(statementMenu?.items?.[1]?.path).toBe('/admin/statement?ledger=settlement')
   })
 })

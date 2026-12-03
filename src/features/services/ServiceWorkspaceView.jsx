@@ -3,10 +3,11 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { SERVICE_CATALOG } from './serviceCatalog'
 import { PATHS } from '../../routes/paths'
 import { useTenant } from '../../tenants/TenantProvider'
+import BbpsCreditCardPanel from './components/BbpsCreditCardPanel'
 
 /**
- * Dedicated routed Service Workspace covering T360, BBPS, Offline Credit Card,
- * UPI Request, CMS, ABPS, and DMT using a unified data-driven schema.
+ * Dedicated routed Service Workspace covering BBPS, Offline Credit Card,
+ * CMS, and ABPS using a unified data-driven schema.
  */
 export default function ServiceWorkspaceView({ onSubmitEntry, onShowToast }) {
   const { serviceSlug } = useParams()
@@ -131,140 +132,144 @@ export default function ServiceWorkspaceView({ onSubmitEntry, onShowToast }) {
         </button>
       </div>
 
-      {/* Main 2-Column Workspace */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* Form Card */}
-        <form
-          onSubmit={handleSubmit}
-          className="lg:col-span-7 bg-surface border border-borderDefault rounded-2xl p-6 shadow-xs space-y-4"
-        >
-          <div className="pb-3 border-b border-borderSubtle">
-            <h2 className="text-[16px] font-bold text-inkPrimary">Transaction Details</h2>
-            <p className="text-[12px] text-inkMuted mt-0.5">Settlement SLA: {service.settlementEta}</p>
-          </div>
+      {/* BBPS renders the dedicated Credit Cards & Fetch Bill console */}
+      {serviceSlug === 'bbps' ? (
+        <BbpsCreditCardPanel onSubmitEntry={onSubmitEntry} onShowToast={onShowToast} />
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          {/* Form Card */}
+          <form
+            onSubmit={handleSubmit}
+            className="lg:col-span-7 bg-surface border border-borderDefault rounded-2xl p-6 shadow-xs space-y-4"
+          >
+            <div className="pb-3 border-b border-borderSubtle">
+              <h2 className="text-[16px] font-bold text-inkPrimary">Transaction Details</h2>
+              <p className="text-[12px] text-inkMuted mt-0.5">Settlement SLA: {service.settlementEta}</p>
+            </div>
 
-          {service.fields.map((field) => (
-            <div key={field.name}>
+            {service.fields.map((field) => (
+              <div key={field.name}>
+                <label className="block text-[12.5px] font-semibold text-inkPrimary mb-1.5">
+                  {field.label}
+                </label>
+                {field.type === 'select' ? (
+                  <select
+                    value={fields[field.name] || ''}
+                    onChange={(e) => setFields((prev) => ({ ...prev, [field.name]: e.target.value }))}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-borderDefault bg-surface text-[13px] text-inkPrimary"
+                  >
+                    {field.options.map((opt) => (
+                      <option key={opt} value={opt}>
+                        {opt}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    type={field.type || 'text'}
+                    maxLength={field.maxLength}
+                    value={fields[field.name] || ''}
+                    onChange={(e) => setFields((prev) => ({ ...prev, [field.name]: e.target.value }))}
+                    placeholder={field.placeholder}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-borderDefault bg-surface text-[13px] text-inkPrimary placeholder:text-inkMuted"
+                  />
+                )}
+              </div>
+            ))}
+
+            <div>
               <label className="block text-[12.5px] font-semibold text-inkPrimary mb-1.5">
-                {field.label}
+                Amount (INR)
               </label>
-              {field.type === 'select' ? (
-                <select
-                  value={fields[field.name] || ''}
-                  onChange={(e) => setFields((prev) => ({ ...prev, [field.name]: e.target.value }))}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-borderDefault bg-surface text-[13px] text-inkPrimary"
-                >
-                  {field.options.map((opt) => (
-                    <option key={opt} value={opt}>
-                      {opt}
-                    </option>
-                  ))}
-                </select>
+              <input
+                type="number"
+                min="1"
+                step="0.01"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-borderDefault bg-surface text-[14px] font-bold text-inkPrimary tabular-nums"
+              />
+              <div className="flex flex-wrap gap-2 mt-2.5">
+                {service.presets.map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => setAmount(preset)}
+                    className={`px-3 py-1 rounded-lg text-xs font-semibold border cursor-pointer transition-colors ${
+                      String(amount) === preset
+                        ? 'bg-brandTint text-brand border-brand'
+                        : 'bg-subtle text-inkSecondary border-borderDefault hover:text-inkPrimary'
+                    }`}
+                  >
+                    ₹{Number(preset).toLocaleString('en-IN')}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {error && <p className="text-xs font-medium text-rose-600 dark:text-rose-400">{error}</p>}
+
+            <button
+              type="submit"
+              className="w-full py-2.5 px-4 rounded-xl text-white text-[13px] font-semibold shadow-xs cursor-pointer btn-brand"
+            >
+              Process {service.name}
+            </button>
+          </form>
+
+          {/* Summary & Recent Submissions */}
+          <div className="lg:col-span-5 space-y-5">
+            <div className="bg-surface border border-borderDefault rounded-2xl p-6 shadow-xs space-y-3.5">
+              <h2 className="text-[15.5px] font-bold text-inkPrimary">Charges Breakdown</h2>
+              <div className="space-y-2 text-[13px] border-t border-borderSubtle pt-3">
+                <div className="flex justify-between">
+                  <span className="text-inkMuted">Principal Amount</span>
+                  <span className="font-semibold text-inkPrimary tabular-nums">
+                    ₹{numericAmount.toFixed(2)}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-inkMuted">
+                    Platform Fee ({(service.feeRate * 100).toFixed(2)}%)
+                  </span>
+                  <span className="font-semibold text-inkPrimary tabular-nums">
+                    ₹{feeAmount.toFixed(2)}
+                  </span>
+                </div>
+                <div className="flex justify-between pt-2.5 border-t border-borderSubtle font-bold text-[14px]">
+                  <span className="text-inkPrimary">Total Debit</span>
+                  <span className="text-brand tabular-nums">₹{netTotal.toFixed(2)}</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="bg-surface border border-borderDefault rounded-2xl p-6 shadow-xs space-y-3">
+              <h2 className="text-[15.5px] font-bold text-inkPrimary">Session Activity</h2>
+              {recentSubmissions.length === 0 ? (
+                <p className="text-xs text-inkMuted">
+                  No {service.name} transactions posted in this session yet.
+                </p>
               ) : (
-                <input
-                  type={field.type || 'text'}
-                  maxLength={field.maxLength}
-                  value={fields[field.name] || ''}
-                  onChange={(e) => setFields((prev) => ({ ...prev, [field.name]: e.target.value }))}
-                  placeholder={field.placeholder}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-borderDefault bg-surface text-[13px] text-inkPrimary placeholder:text-inkMuted"
-                />
+                <ul className="divide-y divide-borderSubtle text-[12.5px]">
+                  {recentSubmissions.map((entry) => (
+                    <li key={entry.id} className="py-2.5 flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="font-semibold text-inkPrimary truncate">{entry.detail}</div>
+                        <div className="text-[11px] text-inkMuted tabular-nums">
+                          {entry.id} · {entry.time}
+                        </div>
+                      </div>
+                      <span className="font-bold text-emerald-600 dark:text-emerald-400 tabular-nums shrink-0">
+                        {entry.amount}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
               )}
             </div>
-          ))}
-
-          <div>
-            <label className="block text-[12.5px] font-semibold text-inkPrimary mb-1.5">
-              Amount (INR)
-            </label>
-            <input
-              type="number"
-              min="1"
-              step="0.01"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-borderDefault bg-surface text-[14px] font-bold text-inkPrimary tabular-nums"
-            />
-            <div className="flex flex-wrap gap-2 mt-2.5">
-              {service.presets.map((preset) => (
-                <button
-                  key={preset}
-                  type="button"
-                  onClick={() => setAmount(preset)}
-                  className={`px-3 py-1 rounded-lg text-xs font-semibold border cursor-pointer transition-colors ${
-                    String(amount) === preset
-                      ? 'bg-brandTint text-brand border-brand'
-                      : 'bg-subtle text-inkSecondary border-borderDefault hover:text-inkPrimary'
-                  }`}
-                >
-                  ₹{Number(preset).toLocaleString('en-IN')}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {error && <p className="text-xs font-medium text-rose-600 dark:text-rose-400">{error}</p>}
-
-          <button
-            type="submit"
-            className="w-full py-2.5 px-4 rounded-xl text-white text-[13px] font-semibold shadow-xs cursor-pointer btn-brand"
-          >
-            Process {service.name}
-          </button>
-        </form>
-
-        {/* Summary & Recent Submissions */}
-        <div className="lg:col-span-5 space-y-5">
-          <div className="bg-surface border border-borderDefault rounded-2xl p-6 shadow-xs space-y-3.5">
-            <h2 className="text-[15.5px] font-bold text-inkPrimary">Charges Breakdown</h2>
-            <div className="space-y-2 text-[13px] border-t border-borderSubtle pt-3">
-              <div className="flex justify-between">
-                <span className="text-inkMuted">Principal Amount</span>
-                <span className="font-semibold text-inkPrimary tabular-nums">
-                  ₹{numericAmount.toFixed(2)}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-inkMuted">
-                  Platform Fee ({(service.feeRate * 100).toFixed(2)}%)
-                </span>
-                <span className="font-semibold text-inkPrimary tabular-nums">
-                  ₹{feeAmount.toFixed(2)}
-                </span>
-              </div>
-              <div className="flex justify-between pt-2.5 border-t border-borderSubtle font-bold text-[14px]">
-                <span className="text-inkPrimary">Total Debit</span>
-                <span className="text-brand tabular-nums">₹{netTotal.toFixed(2)}</span>
-              </div>
-            </div>
-          </div>
-
-          <div className="bg-surface border border-borderDefault rounded-2xl p-6 shadow-xs space-y-3">
-            <h2 className="text-[15.5px] font-bold text-inkPrimary">Session Activity</h2>
-            {recentSubmissions.length === 0 ? (
-              <p className="text-xs text-inkMuted">
-                No {service.name} transactions posted in this session yet.
-              </p>
-            ) : (
-              <ul className="divide-y divide-borderSubtle text-[12.5px]">
-                {recentSubmissions.map((entry) => (
-                  <li key={entry.id} className="py-2.5 flex items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="font-semibold text-inkPrimary truncate">{entry.detail}</div>
-                      <div className="text-[11px] text-inkMuted tabular-nums">
-                        {entry.id} · {entry.time}
-                      </div>
-                    </div>
-                    <span className="font-bold text-emerald-600 dark:text-emerald-400 tabular-nums shrink-0">
-                      {entry.amount}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
           </div>
         </div>
-      </div>
+      )}
     </section>
   )
 }

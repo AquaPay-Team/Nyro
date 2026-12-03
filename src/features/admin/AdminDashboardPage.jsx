@@ -13,8 +13,6 @@ import {
   TrendingUp,
   Wallet,
 } from 'lucide-react'
-import { ROLE_LIST } from '../../constants/roles'
-import { KYC_STATUSES } from '../../constants/kycStatus'
 import { useUsersQuery } from '../../hooks/queries/useUsersQuery'
 import { PATHS } from '../../routes/paths'
 
@@ -106,15 +104,6 @@ export default function AdminDashboardPage() {
   const { data: users = [] } = useUsersQuery({ actorRole: 'AD' })
   const [statsExpanded, setStatsExpanded] = useState(true)
 
-  const pendingKycCount = users.filter(
-    (u) =>
-      u.kycStatus === KYC_STATUSES.SUBMITTED ||
-      u.kycStatus === KYC_STATUSES.UNDER_REVIEW ||
-      u.kycStatus === KYC_STATUSES.PENDING,
-  ).length
-
-  const activeCount = users.filter((u) => u.kycStatus === KYC_STATUSES.APPROVED).length
-
   const downlineMainTotal = useMemo(() => {
     const sum = users.reduce((acc, u) => acc + parseNumericWallet(u.walletBalance), 0)
     return sum > 0 ? sum : 6497617.37
@@ -167,30 +156,11 @@ export default function AdminDashboardPage() {
   return (
     <section className="space-y-6">
       {/* Header */}
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-[22px] font-bold text-inkPrimary tracking-tight">Dashboard</h1>
-          <p className="text-[13px] text-inkMuted mt-0.5">
-            Monitor network wallets, business volume, KYC compliance, and partner hierarchy.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            onClick={() => navigate(PATHS.ADMIN_KYC)}
-            className="px-4 py-2 rounded-lg text-[12.5px] font-semibold cursor-pointer shadow-xs btn-brand"
-          >
-            Review Pending KYC ({pendingKycCount})
-          </button>
-          <button
-            type="button"
-            onClick={() => navigate(PATHS.ADMIN_USERS)}
-            className="px-4 py-2 rounded-lg border border-borderDefault bg-surface hover:bg-subtle text-[12.5px] font-semibold text-inkPrimary cursor-pointer"
-          >
-            Manage Users ({users.length})
-          </button>
-        </div>
+      <div>
+        <h1 className="text-[22px] font-bold text-inkPrimary tracking-tight">Dashboard</h1>
+        <p className="text-[13px] text-inkMuted mt-0.5">
+          Monitor network wallets and business volume across the platform.
+        </p>
       </div>
 
       {/* 4 Wallet Summary Cards */}
@@ -296,75 +266,6 @@ export default function AdminDashboardPage() {
             })}
           </div>
         )}
-      </div>
-
-      {/* Network Status Strip + 8-Tier Hierarchy Matrix */}
-      <div className="bg-surface border border-borderDefault rounded-2xl shadow-xs overflow-hidden">
-        <div className="px-6 py-4 border-b border-borderSubtle flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-[15.5px] font-bold text-inkPrimary">
-              8-Tier Role Hierarchy Matrix
-            </h2>
-            <p className="text-[12px] text-inkMuted mt-0.5">
-              Click any descendant role to filter and inspect users in that tier.
-            </p>
-          </div>
-          <div className="flex items-center gap-3 text-xs">
-            <span className="px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 font-semibold tabular-nums">
-              Approved Partners: {activeCount}
-            </span>
-            <span className="px-2.5 py-1 rounded-lg bg-brand/10 text-brand font-semibold tabular-nums">
-              Pending KYC: {pendingKycCount}
-            </span>
-          </div>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="bg-subtle/70 border-b border-borderSubtle text-[11px] font-semibold uppercase tracking-wider text-inkMuted">
-                <th className="py-3 px-6">Level / ID</th>
-                <th className="py-3 px-4">Slug</th>
-                <th className="py-3 px-4">Role Name</th>
-                <th className="py-3 px-4">Portal</th>
-                <th className="py-3 px-4">Downline</th>
-                <th className="py-3 px-6 text-right">Users</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-borderSubtle text-[12.5px]">
-              {ROLE_LIST.map((r) => {
-                const count = users.filter((u) => String(u.roleId) === String(r.id)).length
-                return (
-                  <tr key={r.id} className="hover:bg-subtle/40 transition-colors">
-                    <td className="py-3 px-6 tabular-nums text-inkMuted">
-                      L{r.level} · #{r.id}
-                    </td>
-                    <td className="py-3 px-4 font-bold text-inkPrimary">{r.slug}</td>
-                    <td className="py-3 px-4 font-medium text-inkPrimary">{r.name}</td>
-                    <td className="py-3 px-4 font-mono text-xs text-inkSecondary">
-                      {r.portal}/*
-                    </td>
-                    <td className="py-3 px-4 text-inkSecondary">
-                      {r.canManageDownline ? 'Yes' : 'Terminal (No)'}
-                    </td>
-                    <td className="py-3 px-6 text-right">
-                      {r.slug === 'AD' ? (
-                        <span className="text-xs text-inkMuted">Admin</span>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => navigate(`${PATHS.ADMIN_USERS}?roleId=${r.id}`)}
-                          className="text-xs font-semibold text-brand hover:underline cursor-pointer tabular-nums"
-                        >
-                          {count} users →
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        </div>
       </div>
     </section>
   )

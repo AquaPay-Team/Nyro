@@ -45,6 +45,10 @@ export default function Sidebar({
       setOpenSubmenu('sub-admin-master')
     } else if (location.pathname.startsWith('/admin/fund')) {
       setOpenSubmenu('sub-admin-fund')
+    } else if (location.pathname.startsWith('/admin/reports')) {
+      setOpenSubmenu('sub-admin-reports')
+    } else if (location.pathname.startsWith('/admin/statement')) {
+      setOpenSubmenu('sub-admin-statement')
     } else if (location.pathname.startsWith('/user/fund')) {
       setOpenSubmenu('sub-fund')
     } else if (location.pathname.startsWith('/user/services')) {
