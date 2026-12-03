@@ -1,51 +1,154 @@
-import { createContext, useContext, useCallback, useEffect, useMemo, useState } from 'react'
-import { ROLES, normalizeRole, canManageRole } from '../../config/roles'
-import { tokenStorage, setUnauthorizedCallback } from '../http/apiClient'
+import { createContext, useContext, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  ROLES,
+  normalizeRole,
+  getRoleMeta,
+  isAdminRole,
+  canManageDownline,
+  canManageRole,
+  resolvePermissionsForUser,
+} from '../../constants/roles'
+import { KYC_STATUSES, isKycUnlocked, normalizeKycStatus } from '../../constants/kycStatus'
+import { tokenStorage, setUnauthorizedCallback, isBackendConfigured } from '../http/apiClient'
 import { authService } from '../../services/auth/authService'
-import { resolvePermissionsForUser } from '../../constants/roles'
 
 export const AuthContext = createContext(null)
 
+const DEFAULT_DEV_USER = {
+  id: '132',
+  name: 'Karan Gehlot',
+  role: ROLES.MD,
+  email: 'KaranGehlot2002@gmail.com',
+  phone: '9104202120',
+  dob: '2002-05-15',
+  shop: 'NYRO Pay Point #132',
+  street: 'Station Road, Opp. Axis Bank',
+  city: 'Jodhpur',
+  state: 'Rajasthan',
+  pincode: '342001',
+  pan: 'ABCDE1234F',
+  aadhaar: '987654321098',
+  kycPercent: 100,
+  dailyLimit: 500000,
+  kyc: {
+    status: KYC_STATUSES.APPROVED,
+    rejectionReason: '',
+  },
+}
+
+const FOCUS_SYNC_THROTTLE_MS = 15000
+
 export function AuthProvider({ children }) {
+  const backendEnabled = isBackendConfigured()
+
   const [user, setUser] = useState(() => {
     const stored = tokenStorage.getUser()
+    if (backendEnabled) {
+      return tokenStorage.getToken() && stored ? stored : null
+    }
     if (stored) return stored
     if (import.meta.env.DEV) {
-      return {
-        id: '132',
-        name: 'Karan Gehlot',
-        role: ROLES.ADMIN,
-        email: 'KaranGehlot2002@gmail.com',
-        phone: '9104202120',
-        dob: '2002-05-15',
-        shop: 'NYRO Pay Point #132',
-        street: 'Station Road, Opp. Axis Bank',
-        city: 'Jodhpur',
-        state: 'Rajasthan',
-        pincode: '342001',
-        pan: 'ABCDE1234F',
-        aadhaar: '987654321098',
-        kycPercent: 100,
-        dailyLimit: 500000,
-      }
+      return DEFAULT_DEV_USER
     }
     return null
   })
 
   const [isAuthenticated, setIsAuthenticated] = useState(() => {
-    return Boolean(tokenStorage.getToken()) || Boolean(import.meta.env.DEV)
+    if (backendEnabled) {
+      return Boolean(tokenStorage.getToken() && tokenStorage.getUser())
+    }
+    return Boolean(tokenStorage.getToken()) || Boolean(import.meta.env.DEV && (tokenStorage.getUser() || DEFAULT_DEV_USER))
   })
+
+  const lastVerifyRef = useRef(0)
+
+  const clearSession = useCallback(() => {
+    tokenStorage.clear()
+    setUser(null)
+    setIsAuthenticated(false)
+  }, [])
+
+  const verifySession = useCallback(async (force = false) => {
+    const token = tokenStorage.getToken()
+    if (!token || !isBackendConfigured()) return null
+
+    const now = Date.now()
+    if (!force && now - lastVerifyRef.current < FOCUS_SYNC_THROTTLE_MS) {
+      return null
+    }
+    lastVerifyRef.current = now
+
+    try {
+      const freshUser = await authService.getMe()
+      if (freshUser) {
+        setUser(freshUser)
+        setIsAuthenticated(true)
+      }
+      return freshUser
+    } catch {
+      return null
+    }
+  }, [])
 
   useEffect(() => {
     setUnauthorizedCallback(() => {
-      setUser(null)
-      setIsAuthenticated(false)
+      clearSession()
+      if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/login')) {
+        window.location.assign('/login?session=expired')
+      }
     })
     return () => setUnauthorizedCallback(null)
-  }, [])
+  }, [clearSession])
 
-  const currentRole = useMemo(() => normalizeRole(user?.role), [user?.role])
+  useEffect(() => {
+    verifySession(true)
+    const onFocus = () => {
+      verifySession(false)
+    }
+    const onVisibilityChange = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        verifySession(false)
+      }
+    }
+    window.addEventListener('focus', onFocus)
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    return () => {
+      window.removeEventListener('focus', onFocus)
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+    }
+  }, [verifySession])
+
+  const currentRole = useMemo(
+    () => normalizeRole(user?.role_slug ?? user?.role ?? user?.role_id ?? user?.roleId),
+    [user?.role_slug, user?.role, user?.role_id, user?.roleId]
+  )
+  const roleMeta = useMemo(() => getRoleMeta(currentRole), [currentRole])
+  const kycStatus = useMemo(
+    () =>
+      normalizeKycStatus(
+        user?.kyc?.status ||
+          user?.kyc_status ||
+          user?.kycStatus ||
+          (backendEnabled
+            ? KYC_STATUSES.NOT_SUBMITTED
+            : import.meta.env.DEV
+              ? KYC_STATUSES.APPROVED
+              : KYC_STATUSES.NOT_SUBMITTED)
+      ),
+    [backendEnabled, user?.kyc?.status, user?.kyc_status, user?.kycStatus]
+  )
+  const kycVerified = useMemo(
+    () => isAdminRole(currentRole) || isKycUnlocked(kycStatus),
+    [currentRole, kycStatus]
+  )
   const permissions = useMemo(() => resolvePermissionsForUser(user), [user])
+
+  const login = useCallback(({ token, user: loggedUser }) => {
+    if (token) tokenStorage.setToken(token)
+    if (loggedUser) tokenStorage.setUser(loggedUser)
+    setUser(loggedUser || null)
+    setIsAuthenticated(Boolean(token || loggedUser))
+  }, [])
 
   const loginWithPassword = useCallback(async ({ email, password }) => {
     const data = await authService.loginWithPassword({ email, password })
@@ -67,11 +170,9 @@ export function AuthProvider({ children }) {
     try {
       await authService.logout()
     } finally {
-      tokenStorage.clear()
-      setUser(null)
-      setIsAuthenticated(false)
+      clearSession()
     }
-  }, [])
+  }, [clearSession])
 
   const updateUser = useCallback((nextUser) => {
     setUser((prev) => {
@@ -80,6 +181,20 @@ export function AuthProvider({ children }) {
       return merged
     })
   }, [])
+
+  const updateKycStatus = useCallback(
+    (status, rejectionReason = '') => {
+      updateUser((prev) => ({
+        ...prev,
+        kyc: {
+          ...(prev?.kyc || {}),
+          status,
+          rejectionReason,
+        },
+      }))
+    },
+    [updateUser]
+  )
 
   const hasRole = useCallback(
     (allowedRoles) => {
@@ -102,17 +217,44 @@ export function AuthProvider({ children }) {
     () => ({
       user,
       role: currentRole,
+      roleMeta,
+      isAdmin: isAdminRole(currentRole),
+      canManageDownline: canManageDownline(currentRole),
+      kycStatus,
+      isKycUnlocked: kycVerified,
       isAuthenticated,
       permissions,
       hasPermission,
       hasRole,
       canManageRole: (targetRole) => canManageRole(currentRole, targetRole),
+      login,
       loginWithPassword,
       verifyOtp,
       logout,
+      clearSession,
+      verifySession,
       updateUser,
+      updateKycStatus,
     }),
-    [user, currentRole, isAuthenticated, permissions, hasPermission, hasRole, loginWithPassword, verifyOtp, logout, updateUser]
+    [
+      user,
+      currentRole,
+      roleMeta,
+      kycStatus,
+      kycVerified,
+      isAuthenticated,
+      permissions,
+      hasPermission,
+      hasRole,
+      login,
+      loginWithPassword,
+      verifyOtp,
+      logout,
+      clearSession,
+      verifySession,
+      updateUser,
+      updateKycStatus,
+    ]
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
@@ -120,16 +262,25 @@ export function AuthProvider({ children }) {
 
 const fallbackAuthContext = {
   user: null,
-  role: ROLES.USER,
+  role: ROLES.RT,
+  roleMeta: getRoleMeta(ROLES.RT),
+  isAdmin: false,
+  canManageDownline: false,
+  kycStatus: KYC_STATUSES.NOT_SUBMITTED,
+  isKycUnlocked: false,
   isAuthenticated: false,
   permissions: [],
   hasPermission: () => false,
   hasRole: () => false,
   canManageRole: () => false,
+  login: () => {},
   loginWithPassword: async () => null,
   verifyOtp: async () => null,
   logout: async () => {},
+  clearSession: () => {},
+  verifySession: async () => null,
   updateUser: () => {},
+  updateKycStatus: () => {},
 }
 
 export function useAuth() {

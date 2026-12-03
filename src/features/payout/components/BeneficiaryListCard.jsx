@@ -27,7 +27,7 @@ export default function BeneficiaryListCard({
           type="button"
           disabled={isLimitReached}
           onClick={onOpenAddBank}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#243C88] hover:bg-[#1E3A8A] disabled:opacity-50 text-white text-[12.5px] font-semibold transition-colors shadow-xs cursor-pointer disabled:cursor-not-allowed"
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg disabled:opacity-50 text-white text-[12.5px] font-semibold transition-colors shadow-xs cursor-pointer disabled:cursor-not-allowed btn-brand"
         >
           <span>+</span>
           <span>Add Bank</span>

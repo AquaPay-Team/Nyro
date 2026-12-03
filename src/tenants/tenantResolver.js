@@ -1,32 +1,53 @@
 import { ENV } from '../config/env'
 
+const SESSION_TENANT_KEY = 'nyro_active_tenant'
+
+const CUSTOM_DOMAIN_MAP = Object.freeze({
+  'portal.clienta.com': 'client-a',
+  'portal.acme.com': 'acme',
+  'portal.globex.com': 'globex',
+})
+
 /**
- * Resolves tenant slug at runtime:
- * 1. URL query param `?tenant=slug` (for local development & testing)
- * 2. Subdomain (`client-a.app.com` -> `client-a`)
- * 3. Fallback to `default` or ENV.DEFAULT_TENANT
+ * Resolves tenant slug at runtime in priority order:
+ * 1. URL query param `?tenant=<slug>` (persisted in sessionStorage across navigation)
+ * 2. Environment override VITE_DEFAULT_TENANT (when explicitly set to non-default)
+ * 3. Custom domain lookup or subdomain extraction (`client-a.app.com` -> `client-a`)
+ * 4. Fallback to `default`
  */
 export function resolveTenantSlug() {
-  if (typeof window === 'undefined') return ENV.DEFAULT_TENANT
+  if (typeof window === 'undefined') return ENV.DEFAULT_TENANT || 'default'
 
-  // 1. Query parameter (?tenant=slug)
+  // 1. Query parameter (?tenant=slug) + sessionStorage persistence
   try {
     const params = new URLSearchParams(window.location.search)
     const queryTenant = params.get('tenant')
     if (queryTenant && /^[a-zA-Z0-9_-]+$/.test(queryTenant)) {
-      return queryTenant.toLowerCase()
+      const normalized = queryTenant.toLowerCase()
+      window.sessionStorage?.setItem(SESSION_TENANT_KEY, normalized)
+      return normalized
+    }
+    const storedTenant = window.sessionStorage?.getItem(SESSION_TENANT_KEY)
+    if (storedTenant && /^[a-zA-Z0-9_-]+$/.test(storedTenant)) {
+      return storedTenant.toLowerCase()
     }
   } catch {
-    // ignore query parsing errors
+    // ignore storage/query errors
   }
 
-  // 2. Subdomain resolution
+  // 2. Explicit environment override
+  if (ENV.DEFAULT_TENANT && ENV.DEFAULT_TENANT !== 'default') {
+    return ENV.DEFAULT_TENANT.toLowerCase()
+  }
+
+  // 3. Custom domain & Subdomain resolution
   try {
-    const hostname = window.location.hostname
-    // Avoid IP addresses or simple 'localhost'
+    const hostname = (window.location.hostname || '').toLowerCase()
+    if (CUSTOM_DOMAIN_MAP[hostname]) {
+      return CUSTOM_DOMAIN_MAP[hostname]
+    }
     if (hostname && !hostname.startsWith('localhost') && !/^\d+\.\d+\.\d+\.\d+$/.test(hostname)) {
       const parts = hostname.split('.')
-      // e.g. client-a.app.com -> parts length >= 3
       if (parts.length >= 3) {
         const subdomain = parts[0].toLowerCase()
         if (subdomain !== 'www' && subdomain !== 'app' && subdomain !== 'api') {
@@ -38,6 +59,14 @@ export function resolveTenantSlug() {
     // ignore hostname errors
   }
 
-  // 3. Fallback
-  return ENV.DEFAULT_TENANT
+  // 4. Fallback
+  return 'default'
+}
+
+export function clearPersistedTenant() {
+  try {
+    window.sessionStorage?.removeItem(SESSION_TENANT_KEY)
+  } catch {
+    // ignore
+  }
 }

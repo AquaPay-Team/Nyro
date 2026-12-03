@@ -1,4 +1,5 @@
-import { createContext, useContext, useEffect, useMemo, useState } from 'react'
+import { createContext, useContext, useEffect, useMemo, useState, useCallback } from 'react'
+import { ENV } from '../config/env'
 import { resolveTenantSlug } from './tenantResolver'
 import { getTenantConfig } from './tenantConfig'
 
@@ -6,17 +7,50 @@ const TenantContext = createContext(null)
 
 /**
  * TenantProvider:
- * 1. Resolves tenant slug at runtime (query param or subdomain).
- * 2. Injects dynamic CSS variables for white-label styling into document.documentElement.
- * 3. Dynamically updates document.title and favicon.
- * 4. Provides tenant metadata and feature flags to the entire application.
+ * 1. Resolves tenant slug at runtime (?tenant= / sessionStorage / domain / subdomain).
+ * 2. Optionally fetches remote bootstrap overrides from VITE_TENANT_BOOTSTRAP_URL.
+ * 3. Injects CSS variables into :root and updates document.title + favicon.
+ * 4. Exposes tenant metadata, feature checks, and runtime switcher.
  */
 export function TenantProvider({ children }) {
   const [tenantSlug, setTenantSlug] = useState(() => resolveTenantSlug())
+  const [remoteOverrides, setRemoteOverrides] = useState(null)
 
-  const tenant = useMemo(() => getTenantConfig(tenantSlug), [tenantSlug])
+  const baseTenant = useMemo(() => getTenantConfig(tenantSlug), [tenantSlug])
 
-  // Runtime theming: update CSS variables and document metadata
+  useEffect(() => {
+    setRemoteOverrides(null)
+    if (!ENV.TENANT_BOOTSTRAP_URL) return
+
+    const controller = new AbortController()
+    fetch(ENV.TENANT_BOOTSTRAP_URL, {
+      headers: { 'X-Tenant-ID': tenantSlug, Accept: 'application/json' },
+      signal: controller.signal,
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((payload) => {
+        const data = payload?.data || payload
+        if (data && typeof data === 'object') {
+          setRemoteOverrides(data)
+        }
+      })
+      .catch(() => {
+        // Non-blocking fallback to static tenant registry
+      })
+
+    return () => controller.abort()
+  }, [tenantSlug])
+
+  const tenant = useMemo(() => {
+    if (!remoteOverrides) return baseTenant
+    return {
+      ...baseTenant,
+      ...remoteOverrides,
+      theme: { ...baseTenant.theme, ...(remoteOverrides.theme || {}) },
+      features: { ...baseTenant.features, ...(remoteOverrides.features || {}) },
+    }
+  }, [baseTenant, remoteOverrides])
+
   useEffect(() => {
     const root = document.documentElement
     const theme = tenant.theme
@@ -25,13 +59,17 @@ export function TenantProvider({ children }) {
       if (theme.colorPrimary) {
         root.style.setProperty('--brand-primary', theme.colorPrimary)
         root.style.setProperty('--color-primary', theme.colorPrimary)
+        root.style.setProperty('--primary', theme.colorPrimary)
+        root.style.setProperty('--color-blue-600', theme.colorPrimary)
       }
       if (theme.colorPrimaryHover) {
         root.style.setProperty('--brand-primary-hover', theme.colorPrimaryHover)
+        root.style.setProperty('--color-blue-700', theme.colorPrimaryHover)
       }
       if (theme.colorSecondary) {
         root.style.setProperty('--brand-accent', theme.colorSecondary)
         root.style.setProperty('--color-secondary', theme.colorSecondary)
+        root.style.setProperty('--secondary', theme.colorSecondary)
       }
       if (theme.colorBrandNavy) {
         root.style.setProperty('--brand-navy', theme.colorBrandNavy)
@@ -44,35 +82,51 @@ export function TenantProvider({ children }) {
       }
     }
 
-    // Update document title
     if (tenant.title) {
       document.title = tenant.title
     }
 
-    // Update favicon if provided
-    if (tenant.favicon) {
+    const iconHref = tenant.faviconUrl || tenant.favicon
+    if (iconHref) {
       let link = document.querySelector("link[rel~='icon']")
       if (!link) {
         link = document.createElement('link')
         link.rel = 'icon'
         document.getElementsByTagName('head')[0].appendChild(link)
       }
-      link.href = tenant.favicon
+      link.href = iconHref
     }
   }, [tenant])
 
-  const switchTenant = (slug) => {
-    setTenantSlug(slug)
-  }
+  const switchTenant = useCallback((slug) => {
+    if (!slug) return
+    const normalized = String(slug).toLowerCase()
+    try {
+      window.sessionStorage?.setItem('nyro_active_tenant', normalized)
+    } catch {
+      // ignore
+    }
+    setTenantSlug(normalized)
+  }, [])
+
+  const isFeatureEnabled = useCallback(
+    (featureKey) => {
+      if (!featureKey) return true
+      return Boolean(tenant.features?.[featureKey] ?? true)
+    },
+    [tenant.features]
+  )
 
   const value = useMemo(
     () => ({
       tenant,
       tenantSlug: tenant.slug,
+      slug: tenant.slug,
       features: tenant.features || {},
+      isFeatureEnabled,
       switchTenant,
     }),
-    [tenant]
+    [tenant, isFeatureEnabled, switchTenant]
   )
 
   return <TenantContext.Provider value={value}>{children}</TenantContext.Provider>
@@ -81,7 +135,9 @@ export function TenantProvider({ children }) {
 const defaultTenantContext = {
   tenant: getTenantConfig('default'),
   tenantSlug: 'default',
+  slug: 'default',
   features: getTenantConfig('default').features || {},
+  isFeatureEnabled: () => true,
   switchTenant: () => {},
 }
 

@@ -66,4 +66,30 @@ export const transactionService = {
       throw err
     }
   },
+
+  async listReports({ reportType = 'all', page = 1, limit = 50 } = {}) {
+    try {
+      const res = await apiClient.get('/reports/transactions', {
+        params: { reportType, page, limit },
+      })
+      const data = res?.data || res
+      const items = Array.isArray(data) ? data : data?.items || data?.data || []
+      return { items, total: data?.total || items.length }
+    } catch {
+      return null
+    }
+  },
+
+  async listStatements({ ledgerType = 'main', page = 1, limit = 20 } = {}) {
+    try {
+      const res = await apiClient.get('/reports/statements', {
+        params: { ledgerType, page, limit },
+      })
+      const data = res?.data || res
+      const items = Array.isArray(data) ? data : data?.items || data?.data || []
+      return { items, total: data?.total || items.length }
+    } catch {
+      return null
+    }
+  },
 }

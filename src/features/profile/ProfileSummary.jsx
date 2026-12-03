@@ -2,6 +2,7 @@ import { useState } from 'react'
 import Icon from '../../components/common/Icon'
 import Avatar from '../../components/common/Avatar'
 import { useAuth } from '../../hooks/useAuth'
+import { getRoleMeta } from '../../constants/roles'
 
 const rupees = (n) => (typeof n === 'number' ? '₹' + n.toLocaleString('en-IN', { minimumFractionDigits: 2 }) : '₹0.00')
 
@@ -29,9 +30,9 @@ const iconBox = 'flex size-9 shrink-0 items-center justify-center rounded-lg bg-
 const smallBtn =
   'flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border-0 bg-transparent text-muted hover:bg-bg hover:text-ink'
 
-export default function ProfileSummary({ data }) {
+export default function ProfileSummary({ data, inspectedUser = null }) {
   const { user: authUser } = useAuth()
-  const user = authUser || data || {}
+  const user = inspectedUser || authUser || data || {}
   const [showAadhaar, setShowAadhaar] = useState(false)
   const [copied, setCopied] = useState(false)
 
@@ -69,7 +70,9 @@ export default function ProfileSummary({ data }) {
           {data.email}
         </div>
         <div className="mt-3 flex items-center gap-2">
-          <span className="rounded-md bg-bg px-2 py-0.5 text-[11px] font-semibold">{user.role}</span>
+          <span className="rounded-md bg-bg px-2 py-0.5 text-[11px] font-semibold">
+            {user.role_slug || user.role || getRoleMeta(user).slug}
+          </span>
           <span className="font-mono text-[11px] text-muted">ID #{user.id}</span>
         </div>
       </div>
@@ -80,7 +83,7 @@ export default function ProfileSummary({ data }) {
             <span className={iconBox}><Icon name="store" size={17} /></span>
             <div className="min-w-0">
               <div className="text-xs text-muted">Store name</div>
-              <div className="truncate text-sm font-semibold">{data.shop}</div>
+              <div className="truncate text-sm font-semibold">{data.shop || '—'}</div>
             </div>
           </div>
           <div className="flex items-center gap-3">

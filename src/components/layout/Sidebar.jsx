@@ -1,35 +1,60 @@
-import { useState } from 'react'
+import { useState, useEffect, useMemo } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import Logo from '../common/Logo'
-import { navigationConfig } from '../../data/dashboardData'
+import RoleNavigationSection from './RoleNavigationSection'
+import { adminNavigationConfig, userNavigationConfig } from '../../config/roleNavigation'
+import { useTenant } from '../../tenants/TenantProvider'
+import { PATHS } from '../../routes/paths'
 
 export default function Sidebar({
+  portalMode = 'user',
   sidebarOpen,
   onCloseSidebar,
-  currentView = 'dashboard',
   currentReport,
   onSelectReport,
   currentStatement,
   onSelectStatement,
-  onViewChange,
   onOpenModal,
   onOpenRupayModal,
-  onFilterChange,
   onShowToast,
   onLogout,
 }) {
-  const [openSubmenu, setOpenSubmenu] = useState(() => {
-    if (currentView === 'rupay-upi' || currentView === 'transfer-return') {
-      return 'sub-fund'
-    }
-    if (currentView === 'transaction-report') {
-      return 'sub-reports'
-    }
-    if (currentView === 'account-statement') {
-      return 'sub-statement'
-    }
-    return 'sub-fund'
-  })
+  const location = useLocation()
+  const navigate = useNavigate()
+  const { isFeatureEnabled } = useTenant()
+
+  const navTree = useMemo(() => {
+    const rawTree = portalMode === 'admin' ? adminNavigationConfig : userNavigationConfig
+    return rawTree
+      .filter((item) => !item.featureKey || isFeatureEnabled(item.featureKey))
+      .map((item) => {
+        if (item.type !== 'submenu') return item
+        const enabledItems = (item.items || []).filter(
+          (sub) => !sub.featureKey || isFeatureEnabled(sub.featureKey)
+        )
+        return { ...item, items: enabledItems }
+      })
+      .filter((item) => item.type !== 'submenu' || item.items.length > 0)
+  }, [portalMode, isFeatureEnabled])
+
+  const [openSubmenu, setOpenSubmenu] = useState('sub-fund')
   const [notifExpanded, setNotifExpanded] = useState(false)
+
+  useEffect(() => {
+    if (location.pathname.startsWith('/admin/master')) {
+      setOpenSubmenu('sub-admin-master')
+    } else if (location.pathname.startsWith('/admin/fund')) {
+      setOpenSubmenu('sub-admin-fund')
+    } else if (location.pathname.startsWith('/user/fund')) {
+      setOpenSubmenu('sub-fund')
+    } else if (location.pathname.startsWith('/user/services')) {
+      setOpenSubmenu('sub-services')
+    } else if (location.pathname.startsWith('/user/reports')) {
+      setOpenSubmenu('sub-reports')
+    } else if (location.pathname.startsWith('/user/statement')) {
+      setOpenSubmenu('sub-statement')
+    }
+  }, [location.pathname])
 
   const toggleSubmenu = (id) => {
     setOpenSubmenu((prev) => (prev === id ? null : id))
@@ -50,6 +75,20 @@ export default function Sidebar({
           <svg className="w-[18px] h-[18px] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
             <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
             <circle cx="12" cy="7" r="4" />
+          </svg>
+        )
+      case 'shield':
+        return (
+          <svg className="w-[18px] h-[18px] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+            <polyline points="9 12 11 14 15 10" />
+          </svg>
+        )
+      case 'settings':
+        return (
+          <svg className="w-[18px] h-[18px] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="12" cy="12" r="3" />
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
           </svg>
         )
       case 'fund':
@@ -90,39 +129,38 @@ export default function Sidebar({
   }
 
   const handleSubItemClick = (item) => {
-    if (item.action === 'view') {
-      onViewChange?.(item.view)
+    if (item.action === 'route' && item.path) {
+      navigate(item.path)
+      onCloseSidebar?.()
     } else if (item.action === 'modal') {
-      onOpenModal(item.service)
+      onOpenModal?.(item.service)
+      onCloseSidebar?.()
     } else if (item.action === 'rupay-modal') {
       if (onOpenRupayModal) {
         onOpenRupayModal()
       } else {
-        onViewChange?.('rupay-upi')
+        navigate(PATHS.USER_FUND_RUPAY)
       }
+      onCloseSidebar?.()
     } else if (item.action === 'report') {
-      if (onSelectReport) {
-        onSelectReport(item)
-      } else {
-        onViewChange?.('transaction-report')
-      }
+      onSelectReport?.(item)
+      navigate(item.path || PATHS.USER_REPORTS)
+      onCloseSidebar?.()
     } else if (item.action === 'statement') {
-      if (onSelectStatement) {
-        onSelectStatement(item)
-      } else {
-        onViewChange?.('account-statement')
-      }
-    } else if (item.action === 'filter') {
-      onViewChange?.('dashboard')
-      onFilterChange(item.filter)
+      onSelectStatement?.(item)
+      navigate(item.path || PATHS.USER_STATEMENT)
+      onCloseSidebar?.()
     } else if (item.action === 'toast') {
-      onShowToast(item.message)
+      onShowToast?.(item.message)
     }
   }
 
+  const searchParams = new URLSearchParams(location.search)
+  const activeReportType = searchParams.get('type')
+  const activeLedgerType = searchParams.get('ledger')
+
   return (
     <>
-      {/* Mobile Sidebar Backdrop */}
       {sidebarOpen && (
         <div
           className="fixed inset-0 bg-[#0F1E3D]/50 backdrop-blur-[1px] z-30 lg:hidden"
@@ -131,26 +169,25 @@ export default function Sidebar({
         />
       )}
 
-      {/* Static Sidebar: Always fixed/sticky on desktop, slide-out drawer on mobile */}
       <aside
         id="sidebar"
-        className={`fixed lg:sticky top-0 inset-y-0 left-0 z-40 w-[240px] h-screen shrink-0 bg-surface border-r border-borderDefault flex flex-col transition-transform duration-200 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
-          }`}
+        className={`fixed lg:sticky top-0 inset-y-0 left-0 z-40 w-[240px] h-screen shrink-0 bg-surface border-r border-borderDefault flex flex-col transition-transform duration-200 ${
+          sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
+        }`}
       >
         <Logo />
 
-        {/* Navigation List */}
         <nav className="flex-1 px-3 py-4 flex flex-col gap-1 overflow-y-auto">
-          {navigationConfig.map((item, index) => {
+          {navTree.map((item, index) => {
             if (item.type === 'link') {
-              const targetView = item.view || item.id
-              const isActive = currentView === targetView
+              const isActive = location.pathname === item.path
               return (
                 <button
                   key={item.id}
                   type="button"
                   onClick={() => {
-                    onViewChange?.(targetView)
+                    navigate(item.path)
+                    onCloseSidebar?.()
                   }}
                   style={
                     isActive
@@ -166,6 +203,16 @@ export default function Sidebar({
                   {renderIcon(item.icon)}
                   <span>{item.label}</span>
                 </button>
+              )
+            }
+
+            if (item.type === 'roles-section') {
+              return (
+                <RoleNavigationSection
+                  key={item.id}
+                  item={item}
+                  onNavigate={onCloseSidebar}
+                />
               )
             }
 
@@ -193,8 +240,9 @@ export default function Sidebar({
                       <span>{item.label}</span>
                     </span>
                     <svg
-                      className={`chevron w-4 h-4 text-inkMuted transition-transform duration-200 ${isOpen ? 'rotate-90' : 'rotate-0'
-                        }`}
+                      className={`chevron w-4 h-4 text-inkMuted transition-transform duration-200 ${
+                        isOpen ? 'rotate-90' : 'rotate-0'
+                      }`}
                       viewBox="0 0 24 24"
                       fill="none"
                       stroke="currentColor"
@@ -204,24 +252,30 @@ export default function Sidebar({
                     </svg>
                   </button>
                   <div
-                    className={`pl-10 pr-2 space-y-1 overflow-hidden transition-all duration-200 ${isOpen ? 'max-h-96 py-1' : 'max-h-0'
-                      }`}
+                    className={`pl-10 pr-2 space-y-1 overflow-hidden transition-all duration-200 ${
+                      isOpen ? 'max-h-96 py-1' : 'max-h-0'
+                    }`}
                   >
                     {item.items.map((subItem) => {
                       const isSubActive =
-                        (subItem.action === 'view' && currentView === subItem.view) ||
-                        (subItem.action === 'rupay-modal' && currentView === 'rupay-upi') ||
-                        (subItem.action === 'report' && currentView === 'transaction-report' && currentReport?.id === subItem.id) ||
-                        (subItem.action === 'statement' && currentView === 'account-statement' && currentStatement?.id === subItem.id)
+                        (subItem.action === 'route' && location.pathname === subItem.path) ||
+                        (subItem.action === 'report' &&
+                          location.pathname === PATHS.USER_REPORTS &&
+                          (activeReportType || currentReport?.reportType) === subItem.reportType) ||
+                        (subItem.action === 'statement' &&
+                          location.pathname === PATHS.USER_STATEMENT &&
+                          (activeLedgerType || currentStatement?.ledgerType) === subItem.ledgerType)
+
                       return (
                         <button
                           key={subItem.id}
                           type="button"
                           onClick={() => handleSubItemClick(subItem)}
-                          className={`block w-full text-left py-1.5 px-2.5 text-[12.5px] rounded-md transition-colors cursor-pointer ${isSubActive
+                          className={`block w-full text-left py-1.5 px-2.5 text-[12.5px] rounded-md transition-colors cursor-pointer ${
+                            isSubActive
                               ? 'text-brand font-bold bg-brandTint'
                               : 'text-inkSecondary hover:text-brand hover:bg-subtle'
-                            }`}
+                          }`}
                         >
                           {subItem.label}
                         </button>
@@ -235,9 +289,8 @@ export default function Sidebar({
             return null
           })}
 
-          {/* Bottom Section: Notification Section + Logout */}
+          {/* Bottom Section: Notifications + Logout */}
           <div className="pt-2 mt-auto border-t border-borderSubtle space-y-1">
-            {/* Notification Trigger Button */}
             <button
               type="button"
               onClick={() => setNotifExpanded((prev) => !prev)}
@@ -249,7 +302,7 @@ export default function Sidebar({
                     <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
                     <path d="M13.73 21a2 2 0 0 1-3.46 0" />
                   </svg>
-                  <span className="w-2 h-2 rounded-full bg-[#E6552B] absolute -top-0.5 -right-0.5 ring-2 ring-surface"></span>
+                  <span className="w-2 h-2 rounded-full bg-[#E6552B] absolute -top-0.5 -right-0.5 ring-2 ring-surface" />
                 </span>
                 <span>Notifications</span>
               </span>
@@ -258,36 +311,37 @@ export default function Sidebar({
               </span>
             </button>
 
-            {/* Expandable Notification Alerts List */}
             {notifExpanded && (
               <div className="p-2 rounded-lg bg-subtle border border-borderSubtle space-y-2 text-left">
                 <div
                   className="p-1.5 rounded-md hover:bg-surface cursor-pointer transition-colors"
-                  onClick={() => onShowToast('Alert: UPI Load Credited (+101.35)')}
+                  onClick={() => onShowToast?.('Alert: UPI Load Credited (+101.35)')}
                 >
-                  <p className="text-[11.5px] font-semibold text-inkPrimary leading-tight">UPI Load Credited (+101.35)</p>
-                  <p className="text-[10px] text-inkMuted mt-0.5">TXN T1321795673866128 · 11:47 AM</p>
+                  <p className="text-[11.5px] font-semibold text-inkPrimary leading-tight">
+                    UPI Load Credited (+101.35)
+                  </p>
+                  <p className="text-[10px] text-inkMuted mt-0.5">
+                    TXN T1321795673866128 · 11:47 AM
+                  </p>
                 </div>
                 <div
                   className="p-1.5 rounded-md hover:bg-surface cursor-pointer transition-colors"
-                  onClick={() => onShowToast('Alert: 4 Pending Load Requests awaiting confirmation')}
+                  onClick={() => onShowToast?.('Alert: 4 Pending Load Requests awaiting confirmation')}
                 >
-                  <p className="text-[11.5px] font-semibold text-inkPrimary leading-tight">4 Pending Load Requests</p>
-                  <p className="text-[10px] text-inkMuted mt-0.5">Awaiting bank gateway confirmation</p>
+                  <p className="text-[11.5px] font-semibold text-inkPrimary leading-tight">
+                    4 Pending Load Requests
+                  </p>
+                  <p className="text-[10px] text-inkMuted mt-0.5">
+                    Awaiting bank gateway confirmation
+                  </p>
                 </div>
               </div>
             )}
 
-            {/* Logout Button */}
             <button
               type="button"
               onClick={() => {
-                if (onLogout) {
-                  onLogout()
-                } else {
-                  onViewChange?.('login')
-                }
-                onShowToast?.('Logged out safely. Please sign in with OTP.')
+                onLogout?.()
               }}
               className="w-full flex items-center gap-3 px-3.5 py-2 rounded-lg text-[13.5px] font-medium text-inkSecondary hover:bg-[#E6552B]/10 hover:text-[#E6552B] transition-colors cursor-pointer"
             >

@@ -68,7 +68,7 @@ function SettlementPlanCard({ plan, isSelected, onSelectPlan }) {
         className={`w-full py-2.5 px-4 rounded-lg text-[13px] font-semibold text-white transition-colors shadow-xs cursor-pointer ${
           isSelected
             ? 'bg-[#0F1E3D] hover:bg-[#1A2E5A]'
-            : 'bg-[#243C88] hover:bg-[#1E3A8A]'
+            : 'btn-brand'
         }`}
       >
         {isSelected ? `Selected — ${plan.name}` : 'Select Plan'}

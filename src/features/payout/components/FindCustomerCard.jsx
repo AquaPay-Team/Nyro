@@ -76,7 +76,7 @@ export default function FindCustomerCard({
             disabled={!canFetch}
             className={`py-2.5 px-4 rounded-lg text-[13px] font-semibold text-white transition-all ${
               canFetch
-                ? 'bg-[#243C88] hover:bg-[#1E3A8A] cursor-pointer shadow-xs'
+                ? 'btn-brand cursor-pointer shadow-xs'
                 : 'bg-[#93A3D1] dark:bg-[#243C88]/45 cursor-not-allowed'
             }`}
           >

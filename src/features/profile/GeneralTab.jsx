@@ -8,14 +8,15 @@ const Heading = ({ children }) => (
   <h3 className="col-span-full m-0 border-b border-line pb-2 text-sm font-semibold">{children}</h3>
 )
 
-export default function GeneralTab({ form, errors, setField }) {
+export default function GeneralTab({ form, errors, setField, inspectedUser = null, readOnly = false }) {
   const { user: authUser } = useAuth()
-  const user = authUser || {}
+  const user = inspectedUser || authUser || {}
   const fileRef = useRef(null)
   const [avatarError, setAvatarError] = useState('')
   const [showAadhaar, setShowAadhaar] = useState(false)
 
   const onFile = (e) => {
+    if (readOnly) return
     const file = e.target.files?.[0]
     if (!file) return
     if (!/^image\/(png|jpe?g|svg\+xml)$/.test(file.type)) return setAvatarError('Use a PNG, JPG or SVG file.')
@@ -27,6 +28,7 @@ export default function GeneralTab({ form, errors, setField }) {
 
   const text = (key, extra = {}) => ({
     value: form[key],
+    disabled: readOnly,
     onChange: (e) => setField(key, e.target.value),
     className: inputClass(errors[key]),
     ...extra,
@@ -51,26 +53,28 @@ export default function GeneralTab({ form, errors, setField }) {
             </p>
           )}
         </div>
-        <div className="flex gap-2">
-          {form.avatar && (
+        {!readOnly && (
+          <div className="flex gap-2">
+            {form.avatar && (
+              <button
+                type="button"
+                onClick={() => setField('avatar', null)}
+                className="h-11 cursor-pointer rounded-lg border border-line bg-panel px-4 text-sm font-semibold text-ink hover:bg-bg"
+              >
+                Remove
+              </button>
+            )}
             <button
               type="button"
-              onClick={() => setField('avatar', null)}
-              className="h-11 cursor-pointer rounded-lg border border-line bg-panel px-4 text-sm font-semibold text-ink hover:bg-bg"
+              onClick={() => fileRef.current?.click()}
+              className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-lg border border-line bg-panel px-4 text-sm font-semibold text-ink hover:bg-bg"
             >
-              Remove
+              <Icon name="upload" size={16} />
+              Upload photo
             </button>
-          )}
-          <button
-            type="button"
-            onClick={() => fileRef.current?.click()}
-            className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-lg border border-line bg-panel px-4 text-sm font-semibold text-ink hover:bg-bg"
-          >
-            <Icon name="upload" size={16} />
-            Upload photo
-          </button>
-          <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/svg+xml" className="sr-only" tabIndex={-1} onChange={onFile} />
-        </div>
+            <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/svg+xml" className="sr-only" tabIndex={-1} onChange={onFile} />
+          </div>
+        )}
       </div>
 
       <div className="grid grid-cols-1 gap-x-5 gap-y-4 md:grid-cols-2">
@@ -90,6 +94,7 @@ export default function GeneralTab({ form, errors, setField }) {
                 type="tel"
                 inputMode="numeric"
                 autoComplete="tel-national"
+                disabled={readOnly}
                 value={form.phone}
                 onChange={(e) => setField('phone', e.target.value.replace(/\D/g, '').slice(0, 10))}
                 className={`${inputClass(errors.phone)} rounded-l-none`}

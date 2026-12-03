@@ -29,11 +29,13 @@ export default function LoginOtpModal({
   ]
 
   useEffect(() => {
-    if (!isOpen) return
-    setOtp(['', '', '', '', '', ''])
-    setLocalError('')
-    setCountdown(30)
-    setCanResend(false)
+    if (!isOpen) {
+      setOtp(['', '', '', '', '', ''])
+      setLocalError('')
+      setCountdown(30)
+      setCanResend(false)
+      return undefined
+    }
     const timer = setTimeout(() => {
       inputRefs[0]?.current?.focus()
     }, 80)
@@ -244,7 +246,7 @@ export default function LoginOtpModal({
             <button
               type="submit"
               disabled={isSubmitting || otp.join('').length < 6}
-              className="py-2.5 px-4 rounded-xl bg-[#243C88] hover:bg-[#1E3A8A] text-white text-[13px] font-semibold transition-colors shadow-xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+              className="py-2.5 px-4 rounded-xl text-white text-[13px] font-semibold transition-colors shadow-xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 btn-brand"
             >
               {isSubmitting && (
                 <svg className="animate-spin h-4 w-4 text-white" viewBox="0 0 24 24">

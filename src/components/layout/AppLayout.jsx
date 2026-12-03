@@ -4,18 +4,16 @@ import Footer from './Footer'
 
 /**
  * AppLayout: Shell layout containing the Sidebar, Header, and Footer.
- * UI design, spacing, colors, and layout are preserved 100%.
  */
 export default function AppLayout({
+  portalMode = 'user',
   sidebarOpen,
   onToggleSidebar,
   onCloseSidebar,
-  currentView,
   currentReport,
   onSelectReport,
   currentStatement,
   onSelectStatement,
-  onViewChange,
   searchQuery,
   onSearchChange,
   isDark,
@@ -32,17 +30,15 @@ export default function AppLayout({
     <div className="min-h-screen flex bg-canvas text-inkPrimary font-sans antialiased selection:bg-brandTint selection:text-brand">
       {/* Sidebar navigation */}
       <Sidebar
+        portalMode={portalMode}
         sidebarOpen={sidebarOpen}
         onCloseSidebar={onCloseSidebar}
-        currentView={currentView}
         currentReport={currentReport}
         onSelectReport={onSelectReport}
         currentStatement={currentStatement}
         onSelectStatement={onSelectStatement}
-        onViewChange={onViewChange}
         onOpenModal={onOpenModal}
         onOpenRupayModal={onOpenRupayModal}
-        onFilterChange={onFilterChange}
         onShowToast={onShowToast}
         onLogout={onLogout}
       />

@@ -1,8 +1,8 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import Icon from '../../components/common/Icon'
 import ErrorBoundary from '../../components/common/ErrorBoundary'
 import { BalanceCardsSkeleton } from '../../components/common/SkeletonLoaders'
-import { walletService } from '../../services/wallet/walletService'
+import { useBalancesQuery } from '../../hooks/queries/useTransactionsQuery'
 import { defaultBalances } from '../../data/dashboardData'
 
 const CARD_THEMES = {
@@ -45,27 +45,8 @@ const CARD_THEMES = {
 }
 
 export default function BalanceCards({ onAction, onTransfer, onShowToast }) {
-  const [balances, setBalances] = useState(defaultBalances)
-  const [isLoading, setIsLoading] = useState(true)
+  const { data: balances = defaultBalances, isLoading } = useBalancesQuery()
   const [hiddenMap, setHiddenMap] = useState({})
-
-  useEffect(() => {
-    let isMounted = true
-    walletService
-      .getBalances()
-      .then((data) => {
-        if (isMounted && Array.isArray(data) && data.length > 0) {
-          setBalances(data)
-        }
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (isMounted) setIsLoading(false)
-      })
-    return () => {
-      isMounted = false
-    }
-  }, [])
 
   const toggleMask = (id) => {
     setHiddenMap((prev) => ({ ...prev, [id]: !prev[id] }))

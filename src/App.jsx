@@ -1,5 +1,5 @@
 import { Suspense, lazy, useState, useEffect } from 'react'
-import AppLayout from './components/layout/AppLayout'
+import { useNavigate } from 'react-router-dom'
 import Toast from './components/common/Toast'
 import ErrorBoundary from './components/common/ErrorBoundary'
 import BalanceCards from './features/dashboard/BalanceCards'
@@ -7,30 +7,34 @@ import ServicesSection from './features/dashboard/ServicesSection'
 import MetricsSection from './features/dashboard/MetricsSection'
 import TransactionsTable from './features/transactions/TransactionsTable'
 import AppRoutes from './core/router/AppRoutes'
-import RoleGuard from './core/auth/RoleGuard'
-import { ROLES } from './config/roles'
 import { useAuth } from './core/auth/AuthProvider'
 import { useTheme } from './hooks/useTheme'
 import { useToast } from './hooks/useToast'
 import { useTenant } from './tenants/TenantProvider'
+import { getPortalBasePath, isAdminRole, normalizeRole } from './constants/roles'
+import { isKycUnlocked } from './constants/kycStatus'
+import { PATHS } from './routes/paths'
 import { defaultTransactions } from './data/dashboardData'
-import { transactionService } from './services/transactions/transactionService'
+import { SERVICE_NAME_TO_ROUTE_SLUG } from './features/services/serviceCatalog'
+import {
+  useCreateTransactionMutation,
+  useTransactionsQuery,
+} from './hooks/queries/useTransactionsQuery'
 import { sanitizeErrorMessage } from './utils/errorHandler'
 import { FullAppSkeleton } from './components/common/SkeletonLoaders'
 
-// Code-split modals
 const ServiceModal = lazy(() => import('./features/transactions/ServiceModal'))
 const ProfileModal = lazy(() => import('./features/profile/ProfileModal'))
 const RupayUpiModal = lazy(() => import('./features/wallet/RupayUpiModal'))
 
 export default function App() {
-  const { user: authUser, isAuthenticated, role, logout } = useAuth()
-  const activeUser = authUser || { id: '', name: 'Merchant', role: role || 'user' }
+  const navigate = useNavigate()
+  const { user: authUser, isAuthenticated, isAdmin, role, logout } = useAuth()
+  const activeUser = authUser || { id: '', name: 'Merchant', role: role || 'RT' }
   const { isDark, toggleTheme } = useTheme()
   const { toast, showToast } = useToast()
   const { tenant } = useTenant()
 
-  const [currentView, setCurrentView] = useState('dashboard') // 'dashboard' | 'rupay-upi' | 'transfer-return' | 'transaction-report' | 'profile' | 'login'
   const [currentReport, setCurrentReport] = useState({
     id: 'rep-all',
     label: 'All Transaction Report',
@@ -46,53 +50,39 @@ export default function App() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState('All')
-  const [txnList, setTxnList] = useState(defaultTransactions)
   const [modalService, setModalService] = useState(null)
   const [isProfileOpen, setIsProfileOpen] = useState(false)
   const [isRupayModalOpen, setIsRupayModalOpen] = useState(false)
   const [isAppLoading, setIsAppLoading] = useState(true)
-  const [isTxLoading, setIsTxLoading] = useState(false)
 
-  // Initial application skeleton loading
+  const {
+    data: txQueryData,
+    isFetching: isTxLoading,
+    refetch: loadTransactions,
+  } = useTransactionsQuery({ status: 'All', search: '' }, isAuthenticated)
+  const createTransactionMutation = useCreateTransactionMutation()
+  const txnList = txQueryData?.items?.length > 0 ? txQueryData.items : defaultTransactions
+
   useEffect(() => {
     const timer = setTimeout(() => {
       setIsAppLoading(false)
-    }, 450)
+    }, 250)
     return () => clearTimeout(timer)
-  }, [])
-
-  // Fetch initial transactions from backend on mount
-  const loadTransactions = () => {
-    setIsTxLoading(true)
-    transactionService
-      .list({ status: 'All', search: '' })
-      .then((res) => {
-        if (res && res.items && res.items.length > 0) {
-          setTxnList(res.items)
-        }
-      })
-      .catch(() => {})
-      .finally(() => setIsTxLoading(false))
-  }
-
-  useEffect(() => {
-    loadTransactions()
   }, [])
 
   const handleToggleTheme = () => {
     toggleTheme((next) => {
-      showToast(next ? `Switched to ${tenant.shortName} Midnight Navy Dark Mode` : `Switched to ${tenant.shortName} Warm Alabaster Light Mode`)
+      showToast(
+        next
+          ? `Switched to ${tenant.shortName} Midnight Navy Dark Mode`
+          : `Switched to ${tenant.shortName} Warm Alabaster Light Mode`
+      )
     })
   }
 
   const handleCreateTransaction = async ({ amount, product }) => {
     try {
-      const newTx = await transactionService.create({ amount, product })
-      if (newTx) {
-        setTxnList((prev) => [newTx, ...prev])
-      } else {
-        loadTransactions()
-      }
+      await createTransactionMutation.mutateAsync({ amount, product })
       showToast(`+₹${amount} transaction posted successfully`)
     } catch (err) {
       showToast(sanitizeErrorMessage(err, 'Failed to add transaction. Please try again.'))
@@ -101,35 +91,16 @@ export default function App() {
 
   const handleLogout = async () => {
     await logout()
-    setCurrentView('login')
+    navigate(PATHS.LOGIN, { replace: true })
     showToast('Logged out safely. Please sign in with OTP.')
   }
 
-  // App-wide Skeleton Loader during application load
   if (isAppLoading) {
     return <FullAppSkeleton />
   }
 
-  // Standalone Full-screen Login Page View
-  if (currentView === 'login' || !isAuthenticated) {
-    return (
-      <div className="min-h-screen bg-canvas text-inkPrimary font-sans antialiased selection:bg-brandTint selection:text-brand">
-        <AppRoutes
-          currentView="login"
-          onViewChange={setCurrentView}
-          onLoginSuccess={(loggedUser) => {
-            setCurrentView('dashboard')
-            showToast(`Welcome back, ${loggedUser?.name || 'User'}!`)
-          }}
-        />
-        <Toast toast={toast} />
-      </div>
-    )
-  }
-
-  // Dashboard content with preserved UI design and FeatureGuard wrappers
   const dashboardContent = (
-    <RoleGuard allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.MANAGER, ROLES.USER]}>
+    <>
       {/* Dashboard Greeting Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
@@ -163,90 +134,112 @@ export default function App() {
       {/* Row 2: Services Section */}
       <ErrorBoundary name="ServicesBoundary">
         <ServicesSection
-          onOpenModal={(serviceName) => {
-            if (serviceName === 'Rupay UPI Load') {
-              setIsRupayModalOpen(true)
+          onOpenModal={(svcName) => {
+            const slug = SERVICE_NAME_TO_ROUTE_SLUG[svcName]
+            if (slug) {
+              navigate(`/user/services/${slug}`)
             } else {
-              setModalService(serviceName)
+              setModalService(svcName)
             }
           }}
           onShowToast={showToast}
         />
       </ErrorBoundary>
 
-      {/* Row 3: Metric Strip (Summary) */}
+      {/* Row 3: Summary Metrics Section */}
       <ErrorBoundary name="MetricsBoundary">
         <MetricsSection onShowToast={showToast} />
       </ErrorBoundary>
 
-      {/* Row 4: Recent Transactions Table */}
+      {/* Row 4: Recent Transactions Ledger */}
       <ErrorBoundary name="TransactionsBoundary">
         <TransactionsTable
           transactions={txnList}
           searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
           statusFilter={statusFilter}
           onStatusFilterChange={setStatusFilter}
-          onShowToast={showToast}
+          onRefresh={loadTransactions}
           isLoading={isTxLoading}
+          onShowToast={showToast}
         />
       </ErrorBoundary>
-    </RoleGuard>
+    </>
   )
 
-  return (
-    <AppLayout
-      sidebarOpen={sidebarOpen}
-      onToggleSidebar={() => setSidebarOpen((prev) => !prev)}
-      onCloseSidebar={() => setSidebarOpen(false)}
-      currentView={currentView}
-      currentReport={currentReport}
-      onSelectReport={(reportItem) => {
-        setCurrentReport(reportItem)
-        setCurrentView('transaction-report')
-      }}
-      currentStatement={currentStatement}
-      onSelectStatement={(statementItem) => {
-        setCurrentStatement(statementItem)
-        setCurrentView('account-statement')
-      }}
-      onViewChange={setCurrentView}
-      searchQuery={searchQuery}
-      onSearchChange={setSearchQuery}
-      isDark={isDark}
-      onToggleTheme={handleToggleTheme}
-      onOpenProfile={() => {
-        setCurrentView('profile')
-      }}
-      onFilterChange={(filter) => {
-        setCurrentView('dashboard')
+  const layoutProps = {
+    sidebarOpen,
+    onToggleSidebar: () => setSidebarOpen((prev) => !prev),
+    onCloseSidebar: () => setSidebarOpen(false),
+    currentReport,
+    onSelectReport: (reportItem) => {
+      setCurrentReport(reportItem)
+    },
+    currentStatement,
+    onSelectStatement: (stmtItem) => {
+      setCurrentStatement(stmtItem)
+    },
+    searchQuery,
+    onSearchChange: setSearchQuery,
+    isDark,
+    onToggleTheme: handleToggleTheme,
+    onOpenProfile: () => navigate(isAdmin ? PATHS.ADMIN_PROFILE : PATHS.USER_PROFILE),
+    onFilterChange: (filter) => {
+      if (filter === 'Commission') {
+        const commReport = {
+          id: 'rep-comm',
+          label: 'Commission Report',
+          reportType: 'comm',
+          title: 'Commission Report',
+        }
+        setCurrentReport(commReport)
+        navigate(`${PATHS.USER_REPORTS}?type=comm`)
+      } else {
         setStatusFilter(filter)
-      }}
-      onOpenModal={(svc) => setModalService(svc)}
-      onOpenRupayModal={() => setIsRupayModalOpen(true)}
-      onShowToast={showToast}
-      onLogout={handleLogout}
-    >
+        navigate(PATHS.USER_DASHBOARD)
+      }
+    },
+    onOpenModal: (svc) => setModalService(svc),
+    onOpenRupayModal: () => setIsRupayModalOpen(true),
+    onShowToast: showToast,
+    onLogout: handleLogout,
+  }
+
+  return (
+    <>
       <AppRoutes
-        currentView={currentView}
+        layoutProps={layoutProps}
         currentReport={currentReport}
-        onSelectReport={(reportItem) => {
-          setCurrentReport(reportItem)
-          setCurrentView('transaction-report')
-        }}
+        onSelectReport={(reportItem) => setCurrentReport(reportItem)}
         currentStatement={currentStatement}
         transactions={txnList}
-        onViewChange={setCurrentView}
         dashboardContent={dashboardContent}
         onSimulateTransaction={handleCreateTransaction}
         onOpenModal={(svc) => setModalService(svc)}
         onShowToast={showToast}
         onLoginSuccess={(loggedUser) => {
-          setCurrentView('dashboard')
+          const resolvedRole = normalizeRole(
+            loggedUser?.role_slug ??
+              loggedUser?.role ??
+              loggedUser?.role_id ??
+              loggedUser?.roleId ??
+              role
+          )
+          const userKycStatus =
+            loggedUser?.kyc?.status || loggedUser?.kyc_status || loggedUser?.kycStatus
+          if (isAdminRole(resolvedRole)) {
+            navigate(PATHS.ADMIN_DASHBOARD, { replace: true })
+          } else if (!isKycUnlocked(userKycStatus)) {
+            navigate(PATHS.KYC, { replace: true })
+          } else {
+            const targetPortal = getPortalBasePath(resolvedRole)
+            navigate(`${targetPortal}/dashboard`, { replace: true })
+          }
           showToast(`Welcome back, ${loggedUser?.name || 'User'}!`)
         }}
       />
 
-      {/* Modals */}
+      {/* Shared Modals */}
       <Suspense fallback={null}>
         {Boolean(modalService) && (
           <ServiceModal
@@ -275,8 +268,7 @@ export default function App() {
         )}
       </Suspense>
 
-      {/* Toast Notification Banner */}
       <Toast toast={toast} />
-    </AppLayout>
+    </>
   )
 }

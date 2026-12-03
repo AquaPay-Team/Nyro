@@ -32,7 +32,11 @@ export default function SecurityTab() {
     setErrors(er)
     if (Object.keys(er).length) return
     try {
-      await authService.changePassword({ currentPassword: pw.current, newPassword: pw.next })
+      await authService.changePassword({
+        currentPassword: pw.current,
+        newPassword: pw.next,
+        confirmPassword: pw.confirm,
+      })
       setPw(empty)
       setNotice('Password updated')
     } catch (err) {

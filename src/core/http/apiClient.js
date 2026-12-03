@@ -53,11 +53,11 @@ export function setUnauthorizedCallback(cb) {
 }
 
 /**
- * Production-ready Axios instance configured for PHP Laravel Multi-Tenant backends:
- * - Injects `X-Tenant-ID` header derived from the resolved tenant slug
+ * Production Axios instance:
+ * - Injects `X-Tenant-ID` from resolved tenant slug
  * - Injects `Authorization: Bearer <token>`
- * - Unwraps standard Laravel responses
- * - Handles 401 unauthenticated requests cleanly
+ * - Unwraps response.data while preserving error status/response metadata
+ * - Handles 401 session expiry cleanly
  */
 export const apiClient = axios.create({
   baseURL: ENV.API_URL || '',
@@ -68,16 +68,17 @@ export const apiClient = axios.create({
   },
 })
 
-// Request Interceptor: Attach X-Tenant-ID and Bearer Token
+export const httpClient = apiClient
+
 apiClient.interceptors.request.use(
   (config) => {
-    // 1. Inject Tenant Header
-    const tenantSlug = resolveTenantSlug()
-    if (tenantSlug) {
-      config.headers['X-Tenant-ID'] = tenantSlug
+    if (import.meta.env.VITE_SEND_TENANT_HEADER === 'true') {
+      const tenantSlug = resolveTenantSlug()
+      if (tenantSlug) {
+        config.headers['X-Tenant-ID'] = tenantSlug
+      }
     }
 
-    // 2. Inject Bearer Token
     const token = tokenStorage.getToken()
     if (token && !config.headers.Authorization) {
       config.headers.Authorization = `Bearer ${token}`
@@ -88,39 +89,45 @@ apiClient.interceptors.request.use(
   (error) => Promise.reject(error)
 )
 
-// Response Interceptor: Standardize responses and 401 handling
 apiClient.interceptors.response.use(
-  (response) => {
-    // Return data directly (handles standard Laravel JsonResource wrapper)
-    return response.data
-  },
+  (response) => response.data,
   (error) => {
-    if (error.response && error.response.status === 401) {
+    const status = error.response?.status
+
+    if (status === 401) {
       tokenStorage.clear()
       onUnauthorizedCallback?.()
     }
+
     const rawMessage =
       error.response?.data?.message ||
       error.response?.data?.error ||
       error.message ||
       ''
+    const serverCode =
+      error.response?.data?.code ||
+      error.response?.data?.errorCode ||
+      ''
 
     let friendlyMessage = 'Unable to complete your request. Please try again.'
-    const status = error.response?.status
-
     if (status === 404) {
       friendlyMessage = 'The requested resource was not found.'
     } else if (status === 403) {
       friendlyMessage = 'You do not have permission to perform this action.'
     } else if (status === 401) {
       friendlyMessage = 'Your session has expired. Please sign in again.'
+    } else if (rawMessage && !/\b(sql|exception|stack|jwt)\b/i.test(rawMessage)) {
+      friendlyMessage = rawMessage
     } else if (status >= 500) {
       friendlyMessage = 'Service is temporarily busy. Please try again shortly.'
-    } else if (rawMessage && !/sql|exception|stack|undefined|null|jwt/i.test(rawMessage)) {
-      friendlyMessage = rawMessage
     }
 
-    return Promise.reject(new Error(friendlyMessage))
+    const wrappedError = new Error(friendlyMessage)
+    wrappedError.status = status
+    wrappedError.code = error.code
+    wrappedError.serverCode = serverCode
+    wrappedError.response = error.response
+    return Promise.reject(wrappedError)
   }
 )
 

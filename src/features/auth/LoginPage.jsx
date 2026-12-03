@@ -1,17 +1,50 @@
 import { useState, useRef } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import { useForm } from 'react-hook-form'
+import { z } from 'zod'
+import { zodResolver } from '@hookform/resolvers/zod'
 import { useAuth } from '../../hooks/useAuth'
+import { isBackendConfigured } from '../../core/http/apiClient'
+import { isAdminRole, isNormalUserRole } from '../../constants/roles'
 import { authService } from '../../services/auth/authService'
 import { sanitizeErrorMessage } from '../../utils/errorHandler'
 import LoginOtpModal from './components/LoginOtpModal'
 
-export default function LoginPage({ onLoginSuccess }) {
-  const { verifyOtp } = useAuth()
+const loginSchema = z.object({
+  identifier: z
+    .string()
+    .trim()
+    .min(2, 'Enter a valid email or merchant ID.'),
+  password: z
+    .string()
+    .min(1, 'Enter your password.'),
+})
+
+export default function LoginPage({ onLoginSuccess, initialMode = 'credentials' }) {
+  const { login, verifyOtp } = useAuth()
+  const [searchParams] = useSearchParams()
+  const sessionExpired = searchParams.get('session') === 'expired'
+
   // Mode: 'credentials' | 'forgot' | 'forgot-otp'
-  const [mode, setMode] = useState('credentials')
+  const [mode, setMode] = useState(initialMode)
+
+  const {
+    register,
+    handleSubmit,
+    watch,
+    setValue,
+    formState: { errors },
+  } = useForm({
+    resolver: zodResolver(loginSchema),
+    defaultValues: {
+      identifier: isBackendConfigured() ? '' : 'KaranGehlot2002@gmail.com',
+      password: isBackendConfigured() ? '' : '••••••••••••',
+    },
+  })
+
+  const identifierValue = watch('identifier')
 
   // Credential & recovery states
-  const [email, setEmail] = useState('KaranGehlot2002@gmail.com')
-  const [password, setPassword] = useState('••••••••••••')
   const [showPassword, setShowPassword] = useState(false)
   const [rememberMe, setRememberMe] = useState(true)
   const [mobileNumber] = useState('9104202120')
@@ -23,6 +56,7 @@ export default function LoginPage({ onLoginSuccess }) {
   const [otpError, setOtpError] = useState('')
   const [formError, setFormError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const pendingAuthRef = useRef(null)
 
   // Recovery OTP state for forgot-password flow
   const [recoveryOtp, setRecoveryOtp] = useState(['', '', '', '', '', ''])
@@ -35,29 +69,56 @@ export default function LoginPage({ onLoginSuccess }) {
     useRef(null),
   ]
 
-  const handleCredentialsSubmit = async (e) => {
-    e.preventDefault()
-    if (!email.trim() || !password) {
-      setFormError('Please enter your email or merchant ID and password.')
-      return
-    }
-
+  const handleCredentialsSubmit = async ({ identifier, password }) => {
     setFormError('')
     setOtpError('')
     setIsSubmitting(true)
     try {
-      await authService.requestOtp({ mobile: mobileNumber, email: email.trim() })
-    } catch {
-      // Proceed cleanly when backend OTP endpoint is unavailable in demo mode
+      const verifiedSession = await authService.authenticateWithMe({
+        identifier,
+        password,
+      })
+
+      if (
+        !verifiedSession?.user ||
+        (!isAdminRole(verifiedSession.user) && !isNormalUserRole(verifiedSession.user))
+      ) {
+        setFormError('Access Denied: Unrecognized account role.')
+        return
+      }
+
+      if (isBackendConfigured() && !verifiedSession?.requiresOtp) {
+        login({ token: verifiedSession.token, user: verifiedSession.user })
+        pendingAuthRef.current = null
+        onLoginSuccess?.(verifiedSession.user)
+        return
+      }
+
+      pendingAuthRef.current = verifiedSession
+      try {
+        await authService.requestOtp({
+          mobile: verifiedSession.user?.phone || mobileNumber,
+          email: identifier.trim(),
+        })
+      } catch {
+        // Proceed cleanly to OTP modal when demo/dev OTP delivery is bypassed
+      }
+      setIsOtpModalOpen(true)
+    } catch (err) {
+      setFormError(
+        sanitizeErrorMessage(err, 'Invalid credentials. Please check and try again.')
+      )
     } finally {
       setIsSubmitting(false)
-      setIsOtpModalOpen(true)
     }
   }
 
   const handleResendLoginOtp = async () => {
     try {
-      await authService.requestOtp({ mobile: mobileNumber, email: email.trim() })
+      await authService.requestOtp({
+        mobile: pendingAuthRef.current?.user?.phone || mobileNumber,
+        email: String(identifierValue || '').trim(),
+      })
     } catch {
       // Non-blocking resend
     }
@@ -67,9 +128,33 @@ export default function LoginPage({ onLoginSuccess }) {
     setIsSubmitting(true)
     setOtpError('')
     try {
-      const loggedUser = await verifyOtp({ mobile: mobileNumber, otp: fullOtp })
+      const pending = pendingAuthRef.current
+      let finalToken = pending?.token
+      let finalUser = pending?.user
+
+      try {
+        const otpUser = await verifyOtp({
+          mobile: finalUser?.phone || mobileNumber,
+          otp: fullOtp,
+        })
+        if (otpUser && !finalUser) {
+          finalUser = otpUser
+        }
+      } catch (err) {
+        if (!pending?.user) throw err
+        // Re-throw real backend OTP rejection errors; allow dev fallback only when pending session is valid offline
+        if (err?.status && err.status !== 404) throw err
+      }
+
+      if (!finalUser || (!isAdminRole(finalUser) && !isNormalUserRole(finalUser))) {
+        setOtpError('Access Denied: Unrecognized account role.')
+        return
+      }
+
+      login({ token: finalToken, user: finalUser })
+      pendingAuthRef.current = null
       setIsOtpModalOpen(false)
-      onLoginSuccess?.(loggedUser)
+      onLoginSuccess?.(finalUser)
     } catch (err) {
       setOtpError(
         sanitizeErrorMessage(err, 'Invalid verification code. Please check and try again.')
@@ -81,11 +166,14 @@ export default function LoginPage({ onLoginSuccess }) {
 
   const handleForgotSubmit = async (e) => {
     e.preventDefault()
-    if (!email.trim()) return
+    if (!String(identifierValue || '').trim()) return
     setFormError('')
     setOtpError('')
     try {
-      await authService.requestOtp({ mobile: mobileNumber, email: email.trim() })
+      await authService.requestOtp({
+        mobile: mobileNumber,
+        email: String(identifierValue || '').trim(),
+      })
     } catch {
       // Proceed to recovery OTP step
     }
@@ -236,15 +324,24 @@ export default function LoginPage({ onLoginSuccess }) {
                   Set new password
                 </h1>
                 <p className="text-[13px] text-inkMuted mt-1.5">
-                  Confirm the OTP sent to <span className="font-semibold text-inkPrimary">{email}</span>
+                  Confirm the OTP sent to <span className="font-semibold text-inkPrimary">{identifierValue}</span>
                 </p>
               </>
             )}
           </div>
 
+          {sessionExpired && mode === 'credentials' && (
+            <div
+              role="alert"
+              className="mt-4 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-xs font-medium text-amber-800 dark:text-amber-300"
+            >
+              Your session has expired. Please sign in again.
+            </div>
+          )}
+
           {/* MODE 1: CREDENTIAL LOGIN -> OPENS OTP POPUP */}
           {mode === 'credentials' && (
-            <form onSubmit={handleCredentialsSubmit} className="mt-6 space-y-4">
+            <form onSubmit={handleSubmit(handleCredentialsSubmit)} noValidate className="mt-6 space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-inkSecondary mb-1.5">
                   Merchant Email or ID
@@ -262,13 +359,16 @@ export default function LoginPage({ onLoginSuccess }) {
                   </svg>
                   <input
                     type="text"
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
+                    {...register('identifier')}
                     placeholder="merchant@nyro.in"
                     className="w-full h-11 pl-10 pr-3.5 rounded-xl border border-borderDefault bg-surface dark:bg-white/[0.03] text-inkPrimary placeholder:text-inkMuted/60 text-sm focus:outline-none focus:ring-2 focus:ring-[#243C88]/20 focus:border-[#243C88] transition-all"
                   />
                 </div>
+                {errors.identifier && (
+                  <p className="text-xs font-medium text-rose-600 dark:text-rose-400 mt-1">
+                    {errors.identifier.message}
+                  </p>
+                )}
               </div>
 
               <div>
@@ -297,9 +397,7 @@ export default function LoginPage({ onLoginSuccess }) {
                   </svg>
                   <input
                     type={showPassword ? 'text' : 'password'}
-                    required
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
+                    {...register('password')}
                     placeholder="Enter password"
                     className="w-full h-11 pl-10 pr-10 rounded-xl border border-borderDefault bg-surface dark:bg-white/[0.03] text-inkPrimary placeholder:text-inkMuted/60 text-sm focus:outline-none focus:ring-2 focus:ring-[#243C88]/20 focus:border-[#243C88] transition-all"
                   />
@@ -322,6 +420,11 @@ export default function LoginPage({ onLoginSuccess }) {
                     )}
                   </button>
                 </div>
+                {errors.password && (
+                  <p className="text-xs font-medium text-rose-600 dark:text-rose-400 mt-1">
+                    {errors.password.message}
+                  </p>
+                )}
               </div>
 
               <label className="flex items-center gap-2 cursor-pointer select-none text-xs text-inkSecondary hover:text-inkPrimary">
@@ -365,8 +468,8 @@ export default function LoginPage({ onLoginSuccess }) {
                 <input
                   type="text"
                   required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  value={identifierValue || ''}
+                  onChange={(e) => setValue('identifier', e.target.value)}
                   placeholder="Enter email or 10-digit mobile"
                   className="w-full h-11 px-3.5 rounded-xl border border-borderDefault bg-surface dark:bg-white/[0.03] text-inkPrimary text-sm focus:outline-none focus:ring-2 focus:ring-[#243C88]/25 focus:border-[#243C88]"
                 />
@@ -583,7 +686,7 @@ export default function LoginPage({ onLoginSuccess }) {
       {/* OTP Verification Modal Popup */}
       <LoginOtpModal
         isOpen={isOtpModalOpen}
-        email={email}
+        email={identifierValue}
         mobileNumber={mobileNumber}
         isSubmitting={isSubmitting}
         error={otpError}

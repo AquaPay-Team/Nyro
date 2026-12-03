@@ -1,8 +1,14 @@
 import { Suspense, lazy } from 'react'
+import { Navigate, Route, Routes, useNavigate, useSearchParams } from 'react-router-dom'
 import ErrorBoundary from '../../components/common/ErrorBoundary'
-import RoleGuard from '../auth/RoleGuard'
 import FeatureGuard from '../auth/FeatureGuard'
-import { ROLES } from '../../config/roles'
+import AdminProtectedRoute from '../auth/AdminProtectedRoute'
+import UserProtectedRoute from '../auth/UserProtectedRoute'
+import AdminLayout from '../../layouts/AdminLayout'
+import UserLayout from '../../layouts/UserLayout'
+import { useAuth } from '../auth/AuthProvider'
+import { getPortalBasePath } from '../../constants/roles'
+import { PATHS } from '../../routes/paths'
 import {
   ReportPageSkeleton,
   FormPageSkeleton,
@@ -12,184 +18,582 @@ import {
 
 const LoginPage = lazy(() => import('../../features/auth/LoginPage'))
 const ProfilePage = lazy(() => import('../../features/profile/ProfilePage'))
+const UserProfile = lazy(() => import('../../features/users/pages/UserProfile'))
+const SettingsPage = lazy(() => import('../../features/profile/SettingsPage'))
 const RupayUpiView = lazy(() => import('../../features/wallet/RupayUpiView'))
 const TransferReturnView = lazy(() => import('../../features/wallet/TransferReturnView'))
 const AddMoneyView = lazy(() => import('../../features/services/AddMoneyView'))
 const PayoutManagementView = lazy(() => import('../../features/payout/PayoutManagementView'))
+const ServiceWorkspaceView = lazy(() => import('../../features/services/ServiceWorkspaceView'))
 const TransactionReportView = lazy(() => import('../../features/transactions/TransactionReportView'))
 const AccountStatementView = lazy(() => import('../../features/statement/AccountStatementView'))
+const KycVerificationPage = lazy(() => import('../../pages/kyc/KycVerificationPage'))
+const UsersDirectoryPage = lazy(() => import('../../features/users/UsersDirectoryPage'))
+const AdminDashboardPage = lazy(() => import('../../features/admin/AdminDashboardPage'))
+const AdminKycReviewPage = lazy(() => import('../../features/admin/AdminKycReviewPage'))
+const AdminServiceManagerPage = lazy(() =>
+  import('../../features/admin/master/AdminServiceManagerPage'),
+)
+const AdminSliderMasterPage = lazy(() =>
+  import('../../features/admin/master/AdminSliderMasterPage'),
+)
+const AdminSettlementT1Page = lazy(() =>
+  import('../../features/admin/master/AdminSettlementT1Page'),
+)
+const AdminMasterRegistryPage = lazy(() =>
+  import('../../features/admin/master/AdminMasterRegistryPage'),
+)
+const AdminFundConsolePage = lazy(() =>
+  import('../../features/admin/fund/AdminFundConsolePage'),
+)
+
+function RootRedirect() {
+  const { isAuthenticated, role } = useAuth()
+  if (!isAuthenticated) {
+    return <Navigate to={PATHS.LOGIN} replace />
+  }
+  return <Navigate to={`${getPortalBasePath(role)}/dashboard`} replace />
+}
+
+function PublicAuthRoute({ initialMode = 'credentials', onLoginSuccess }) {
+  const { isAuthenticated, role } = useAuth()
+  if (isAuthenticated) {
+    return <Navigate to={`${getPortalBasePath(role)}/dashboard`} replace />
+  }
+  return (
+    <ErrorBoundary name="LoginBoundary">
+      <Suspense fallback={<LoginPageSkeleton />}>
+        <LoginPage initialMode={initialMode} onLoginSuccess={onLoginSuccess} />
+      </Suspense>
+    </ErrorBoundary>
+  )
+}
+
+function ReportRouteAdapter({ currentReport, onSelectReport, transactions, onShowToast }) {
+  const [searchParams] = useSearchParams()
+  const navigate = useNavigate()
+  const urlType = searchParams.get('type')
+
+  const resolvedConfig = urlType
+    ? {
+        id: `rep-${urlType}`,
+        reportType: urlType,
+        label: currentReport?.reportType === urlType ? currentReport.label : undefined,
+        title: currentReport?.reportType === urlType ? currentReport.title : undefined,
+      }
+    : currentReport
+
+  return (
+    <TransactionReportView
+      reportConfig={resolvedConfig}
+      onSelectReport={onSelectReport}
+      transactions={transactions}
+      onBackToDashboard={() => navigate(PATHS.USER_DASHBOARD)}
+      onShowToast={onShowToast}
+    />
+  )
+}
+
+function StatementRouteAdapter({ currentStatement, transactions, onShowToast }) {
+  const [searchParams] = useSearchParams()
+  const navigate = useNavigate()
+  const urlLedger = searchParams.get('ledger')
+
+  const resolvedStatement = urlLedger
+    ? {
+        id: urlLedger === 'settlement' ? 'stmt-settle-ledger' : 'stmt-main-ledger',
+        ledgerType: urlLedger,
+        title:
+          urlLedger === 'settlement'
+            ? 'Settlement Ledger Statement'
+            : 'Main Ledger Statement',
+      }
+    : currentStatement
+
+  return (
+    <AccountStatementView
+      statementConfig={resolvedStatement}
+      transactions={transactions}
+      onBackToDashboard={() => navigate(PATHS.USER_DASHBOARD)}
+      onShowToast={onShowToast}
+    />
+  )
+}
 
 /**
- * Declarative Router & View Switcher
- * Role-based and Feature-flag protected views
+ * URL-Driven React Router Configuration:
+ * - Public: /login, /forgot-password
+ * - Admin Portal (/admin/*): AdminProtectedRoute (AD only) -> AdminLayout
+ * - User Portal (/kyc, /user/*): UserProtectedRoute (SA..RT, KYC gate) -> UserLayout
  */
 export default function AppRoutes({
-  currentView,
+  layoutProps,
   currentReport,
   onSelectReport,
   currentStatement,
   transactions,
-  onViewChange,
   dashboardContent,
   onSimulateTransaction,
   onOpenModal,
   onShowToast,
   onLoginSuccess,
 }) {
-  if (currentView === 'login') {
-    return (
-      <ErrorBoundary name="LoginBoundary">
-        <Suspense fallback={<LoginPageSkeleton />}>
-          <LoginPage onLoginSuccess={onLoginSuccess} />
-        </Suspense>
-      </ErrorBoundary>
-    )
-  }
+  const navigate = useNavigate()
 
-  if (currentView === 'rupay-upi') {
-    return (
-      <ErrorBoundary name="RupayUpiBoundary">
-        <FeatureGuard
-          featureKey="enableRupayUpi"
-          fallback={
-            <div className="bg-surface border border-borderDefault rounded-2xl p-8 text-center space-y-2">
-              <h3 className="text-base font-bold text-inkPrimary">Feature Unavailable</h3>
-              <p className="text-xs text-inkMuted">
-                Rupay UPI load request is disabled for this tenant.
-              </p>
-            </div>
-          }
-        >
-          <RoleGuard allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.MANAGER, ROLES.USER]}>
-            <Suspense fallback={<FormPageSkeleton />}>
-              <RupayUpiView
-                onBackToDashboard={() => onViewChange('dashboard')}
-                onSubmitEntry={onSimulateTransaction}
-                onShowToast={onShowToast}
-              />
-            </Suspense>
-          </RoleGuard>
-        </FeatureGuard>
-      </ErrorBoundary>
-    )
-  }
+  return (
+    <Routes>
+      {/* Public Routes */}
+      <Route
+        path={PATHS.LOGIN}
+        element={
+          <div className="min-h-screen bg-canvas text-inkPrimary font-sans antialiased">
+            <PublicAuthRoute initialMode="credentials" onLoginSuccess={onLoginSuccess} />
+          </div>
+        }
+      />
+      <Route
+        path={PATHS.FORGOT_PASSWORD}
+        element={
+          <div className="min-h-screen bg-canvas text-inkPrimary font-sans antialiased">
+            <PublicAuthRoute initialMode="forgot" onLoginSuccess={onLoginSuccess} />
+          </div>
+        }
+      />
+      <Route
+        path={PATHS.RESET_PASSWORD}
+        element={
+          <div className="min-h-screen bg-canvas text-inkPrimary font-sans antialiased">
+            <PublicAuthRoute initialMode="forgot-otp" onLoginSuccess={onLoginSuccess} />
+          </div>
+        }
+      />
 
-  if (currentView === 'transfer-return') {
-    return (
-      <ErrorBoundary name="TransferReturnBoundary">
-        <FeatureGuard
-          featureKey="enableReports"
-          fallback={
-            <div className="bg-surface border border-borderDefault rounded-2xl p-8 text-center space-y-2">
-              <h3 className="text-base font-bold text-inkPrimary">Feature Unavailable</h3>
-              <p className="text-xs text-inkMuted">Reports are disabled for this tenant.</p>
-            </div>
-          }
-        >
-          <RoleGuard allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.MANAGER, ROLES.USER]}>
-            <Suspense fallback={<ReportPageSkeleton />}>
-              <TransferReturnView
-                onBackToDashboard={() => onViewChange('dashboard')}
-                onShowToast={onShowToast}
-              />
-            </Suspense>
-          </RoleGuard>
-        </FeatureGuard>
-      </ErrorBoundary>
-    )
-  }
-
-  if (currentView === 'transaction-report') {
-    return (
-      <ErrorBoundary name="TransactionReportBoundary">
-        <FeatureGuard
-          featureKey="enableReports"
-          fallback={
-            <div className="bg-surface border border-borderDefault rounded-2xl p-8 text-center space-y-2">
-              <h3 className="text-base font-bold text-inkPrimary">Feature Unavailable</h3>
-              <p className="text-xs text-inkMuted">Reports are disabled for this tenant.</p>
-            </div>
-          }
-        >
-          <RoleGuard allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.MANAGER, ROLES.USER]}>
-            <Suspense fallback={<ReportPageSkeleton />}>
-              <TransactionReportView
-                reportConfig={currentReport}
-                onSelectReport={onSelectReport}
-                transactions={transactions}
-                onBackToDashboard={() => onViewChange('dashboard')}
-                onShowToast={onShowToast}
-              />
-            </Suspense>
-          </RoleGuard>
-        </FeatureGuard>
-      </ErrorBoundary>
-    )
-  }
-
-  if (currentView === 'profile') {
-    return (
-      <ErrorBoundary name="ProfileBoundary">
-        <Suspense fallback={<ProfilePageSkeleton />}>
-          <ProfilePage
-            onBack={() => {
-              onViewChange('dashboard')
-            }}
+      {/* Admin Portal (/admin/*) */}
+      <Route element={<AdminProtectedRoute />}>
+        <Route path={PATHS.ADMIN_ROOT} element={<AdminLayout {...layoutProps} />}>
+          <Route index element={<Navigate to={PATHS.ADMIN_DASHBOARD} replace />} />
+          <Route
+            path="dashboard"
+            element={
+              <ErrorBoundary name="AdminDashboardBoundary">
+                <Suspense fallback={<ReportPageSkeleton />}>
+                  <AdminDashboardPage />
+                </Suspense>
+              </ErrorBoundary>
+            }
           />
-        </Suspense>
-      </ErrorBoundary>
-    )
-  }
+          <Route
+            path="profile"
+            element={
+              <ErrorBoundary name="AdminProfileBoundary">
+                <Suspense fallback={<ProfilePageSkeleton />}>
+                  <ProfilePage onBack={() => navigate(PATHS.ADMIN_DASHBOARD)} />
+                </Suspense>
+              </ErrorBoundary>
+            }
+          />
+          <Route
+            path="users"
+            element={
+              <ErrorBoundary name="AdminUsersBoundary">
+                <Suspense fallback={<ReportPageSkeleton />}>
+                  <UsersDirectoryPage isAdminPortal />
+                </Suspense>
+              </ErrorBoundary>
+            }
+          />
+          <Route
+            path="users/:id"
+            element={
+              <ErrorBoundary name="AdminUserDetailBoundary">
+                <Suspense fallback={<ProfilePageSkeleton />}>
+                  <UserProfile />
+                </Suspense>
+              </ErrorBoundary>
+            }
+          />
+          <Route
+            path="kyc"
+            element={
+              <ErrorBoundary name="AdminKycBoundary">
+                <Suspense fallback={<ReportPageSkeleton />}>
+                  <AdminKycReviewPage />
+                </Suspense>
+              </ErrorBoundary>
+            }
+          />
+          <Route
+            path="master/scheme-manager"
+            element={
+              <ErrorBoundary name="AdminMasterSchemeBoundary">
+                <Suspense fallback={<ReportPageSkeleton />}>
+                  <AdminMasterRegistryPage kind="scheme-manager" />
+                </Suspense>
+              </ErrorBoundary>
+            }
+          />
+          <Route
+            path="master/api-manager"
+            element={
+              <ErrorBoundary name="AdminMasterApiBoundary">
+                <Suspense fallback={<ReportPageSkeleton />}>
+                  <AdminMasterRegistryPage kind="api-manager" />
+                </Suspense>
+              </ErrorBoundary>
+            }
+          />
+          <Route
+            path="master/sms-master"
+            element={
+              <ErrorBoundary name="AdminMasterSmsBoundary">
+                <Suspense fallback={<ReportPageSkeleton />}>
+                  <AdminMasterRegistryPage kind="sms-master" />
+                </Suspense>
+              </ErrorBoundary>
+            }
+          />
+          <Route
+            path="master/bank-account"
+            element={
+              <ErrorBoundary name="AdminMasterBankBoundary">
+                <Suspense fallback={<ReportPageSkeleton />}>
+                  <AdminMasterRegistryPage kind="bank-account" />
+                </Suspense>
+              </ErrorBoundary>
+            }
+          />
+          <Route
+            path="master/provider-master"
+            element={
+              <ErrorBoundary name="AdminMasterProviderBoundary">
+                <Suspense fallback={<ReportPageSkeleton />}>
+                  <AdminMasterRegistryPage kind="provider-master" />
+                </Suspense>
+              </ErrorBoundary>
+            }
+          />
+          <Route
+            path="master/portal-master"
+            element={
+              <ErrorBoundary name="AdminMasterPortalBoundary">
+                <Suspense fallback={<ReportPageSkeleton />}>
+                  <AdminMasterRegistryPage kind="portal-master" />
+                </Suspense>
+              </ErrorBoundary>
+            }
+          />
+          <Route
+            path="master/service-manager"
+            element={
+              <ErrorBoundary name="AdminMasterServiceBoundary">
+                <Suspense fallback={<ReportPageSkeleton />}>
+                  <AdminServiceManagerPage />
+                </Suspense>
+              </ErrorBoundary>
+            }
+          />
+          <Route
+            path="master/slider-master"
+            element={
+              <ErrorBoundary name="AdminMasterSliderBoundary">
+                <Suspense fallback={<FormPageSkeleton />}>
+                  <AdminSliderMasterPage />
+                </Suspense>
+              </ErrorBoundary>
+            }
+          />
+          <Route
+            path="master/settlement-t1"
+            element={
+              <ErrorBoundary name="AdminMasterSettlementBoundary">
+                <Suspense fallback={<ReportPageSkeleton />}>
+                  <AdminSettlementT1Page />
+                </Suspense>
+              </ErrorBoundary>
+            }
+          />
+          <Route
+            path="fund/transfer-return"
+            element={
+              <ErrorBoundary name="AdminFundTransferReturnBoundary">
+                <Suspense fallback={<FormPageSkeleton />}>
+                  <AdminFundConsolePage mode="transfer-return" />
+                </Suspense>
+              </ErrorBoundary>
+            }
+          />
+          <Route
+            path="fund/transfer-report"
+            element={
+              <ErrorBoundary name="AdminFundTransferReportBoundary">
+                <Suspense fallback={<ReportPageSkeleton />}>
+                  <AdminFundConsolePage mode="transfer-report" />
+                </Suspense>
+              </ErrorBoundary>
+            }
+          />
+          <Route
+            path="fund/return-report"
+            element={
+              <ErrorBoundary name="AdminFundReturnReportBoundary">
+                <Suspense fallback={<ReportPageSkeleton />}>
+                  <AdminFundConsolePage mode="return-report" />
+                </Suspense>
+              </ErrorBoundary>
+            }
+          />
+          <Route
+            path="fund/transfer-return-report"
+            element={
+              <ErrorBoundary name="AdminFundCombinedReportBoundary">
+                <Suspense fallback={<ReportPageSkeleton />}>
+                  <AdminFundConsolePage mode="transfer-return-report" />
+                </Suspense>
+              </ErrorBoundary>
+            }
+          />
+          <Route
+            path="fund/rupay-upi-pending"
+            element={
+              <ErrorBoundary name="AdminFundRupayPendingBoundary">
+                <Suspense fallback={<ReportPageSkeleton />}>
+                  <AdminFundConsolePage mode="rupay-upi-pending" />
+                </Suspense>
+              </ErrorBoundary>
+            }
+          />
+        </Route>
+      </Route>
 
-  if (currentView === 'account-statement') {
-    return (
-      <ErrorBoundary name="AccountStatementBoundary">
-        <RoleGuard allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.MANAGER, ROLES.USER]}>
-          <Suspense fallback={<ReportPageSkeleton />}>
-            <AccountStatementView
-              statementConfig={currentStatement}
-              transactions={transactions}
-              onBackToDashboard={() => onViewChange('dashboard')}
-              onShowToast={onShowToast}
-            />
-          </Suspense>
-        </RoleGuard>
-      </ErrorBoundary>
-    )
-  }
+      {/* User Portal: Always-Accessible Routes (requireKyc = false) */}
+      <Route element={<UserProtectedRoute requireKyc={false} />}>
+        <Route
+          path={PATHS.KYC}
+          element={
+            <ErrorBoundary name="KycBoundary">
+              <Suspense fallback={<FormPageSkeleton />}>
+                <KycVerificationPage />
+              </Suspense>
+            </ErrorBoundary>
+          }
+        />
+        <Route
+          path={PATHS.USER_KYC}
+          element={
+            <ErrorBoundary name="UserKycBoundary">
+              <Suspense fallback={<FormPageSkeleton />}>
+                <KycVerificationPage />
+              </Suspense>
+            </ErrorBoundary>
+          }
+        />
+        <Route
+          path="/user/kyc/*"
+          element={
+            <ErrorBoundary name="UserKycWildcardBoundary">
+              <Suspense fallback={<FormPageSkeleton />}>
+                <KycVerificationPage />
+              </Suspense>
+            </ErrorBoundary>
+          }
+        />
 
-  if (currentView === 'add-money') {
-    return (
-      <ErrorBoundary name="AddMoneyBoundary">
-        <RoleGuard allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.MANAGER, ROLES.USER]}>
-          <Suspense fallback={<ReportPageSkeleton />}>
-            <AddMoneyView
-              onBackToDashboard={() => onViewChange('dashboard')}
-              onSelectPlanModal={(serviceLabel) => onOpenModal?.(serviceLabel)}
-              onShowToast={onShowToast}
-            />
-          </Suspense>
-        </RoleGuard>
-      </ErrorBoundary>
-    )
-  }
+        <Route element={<UserLayout {...layoutProps} />}>
+          <Route
+            path={PATHS.USER_PROFILE}
+            element={
+              <ErrorBoundary name="ProfileBoundary">
+                <Suspense fallback={<ProfilePageSkeleton />}>
+                  <ProfilePage onBack={() => navigate(PATHS.USER_DASHBOARD)} />
+                </Suspense>
+              </ErrorBoundary>
+            }
+          />
+          <Route
+            path={PATHS.USER_TEAM_DETAIL}
+            element={
+              <ErrorBoundary name="UserTeamDetailBoundary">
+                <Suspense fallback={<ProfilePageSkeleton />}>
+                  <ProfilePage onBack={() => navigate(PATHS.USER_TEAM)} />
+                </Suspense>
+              </ErrorBoundary>
+            }
+          />
+          <Route
+            path={PATHS.USER_SETTINGS}
+            element={
+              <ErrorBoundary name="SettingsBoundary">
+                <Suspense fallback={<ProfilePageSkeleton />}>
+                  <SettingsPage />
+                </Suspense>
+              </ErrorBoundary>
+            }
+          />
+        </Route>
+      </Route>
 
-  if (currentView === 'payout') {
-    return (
-      <ErrorBoundary name="PayoutBoundary">
-        <RoleGuard allowedRoles={[ROLES.SUPER_ADMIN, ROLES.ADMIN, ROLES.MANAGER, ROLES.USER]}>
-          <Suspense fallback={<FormPageSkeleton />}>
-            <PayoutManagementView
-              onBackToDashboard={() => onViewChange('dashboard')}
-              onSubmitEntry={onSimulateTransaction}
-              onShowToast={onShowToast}
-            />
-          </Suspense>
-        </RoleGuard>
-      </ErrorBoundary>
-    )
-  }
+      {/* User Portal: KYC-Gated Routes (requireKyc = true) */}
+      <Route element={<UserProtectedRoute requireKyc />}>
+        <Route path={PATHS.USER_ROOT} element={<UserLayout {...layoutProps} />}>
+          <Route index element={<Navigate to={PATHS.USER_DASHBOARD} replace />} />
+          <Route path="dashboard" element={dashboardContent} />
+          <Route
+            path="team"
+            element={
+              <ErrorBoundary name="TeamBoundary">
+                <Suspense fallback={<ReportPageSkeleton />}>
+                  <UsersDirectoryPage isAdminPortal={false} />
+                </Suspense>
+              </ErrorBoundary>
+            }
+          />
+          <Route
+            path="fund/rupay-load"
+            element={
+              <ErrorBoundary name="RupayUpiBoundary">
+                <FeatureGuard
+                  featureKey="enableRupayUpi"
+                  fallback={
+                    <div className="bg-surface border border-borderDefault rounded-2xl p-8 text-center space-y-2">
+                      <h3 className="text-base font-bold text-inkPrimary">Feature Unavailable</h3>
+                      <p className="text-xs text-inkMuted">
+                        Rupay UPI load request is disabled for this tenant.
+                      </p>
+                    </div>
+                  }
+                >
+                  <Suspense fallback={<FormPageSkeleton />}>
+                    <RupayUpiView
+                      onBackToDashboard={() => navigate(PATHS.USER_DASHBOARD)}
+                      onSubmitEntry={onSimulateTransaction}
+                      onShowToast={onShowToast}
+                    />
+                  </Suspense>
+                </FeatureGuard>
+              </ErrorBoundary>
+            }
+          />
+          <Route
+            path="fund/transfer-return"
+            element={
+              <ErrorBoundary name="TransferReturnBoundary">
+                <FeatureGuard
+                  featureKey="enableReports"
+                  fallback={
+                    <div className="bg-surface border border-borderDefault rounded-2xl p-8 text-center space-y-2">
+                      <h3 className="text-base font-bold text-inkPrimary">Feature Unavailable</h3>
+                      <p className="text-xs text-inkMuted">Reports are disabled for this tenant.</p>
+                    </div>
+                  }
+                >
+                  <Suspense fallback={<ReportPageSkeleton />}>
+                    <TransferReturnView
+                      onBackToDashboard={() => navigate(PATHS.USER_DASHBOARD)}
+                      onShowToast={onShowToast}
+                    />
+                  </Suspense>
+                </FeatureGuard>
+              </ErrorBoundary>
+            }
+          />
+          <Route
+            path="services/add-money"
+            element={
+              <ErrorBoundary name="AddMoneyBoundary">
+                <Suspense fallback={<ReportPageSkeleton />}>
+                  <AddMoneyView
+                    onBackToDashboard={() => navigate(PATHS.USER_DASHBOARD)}
+                    onSelectPlanModal={(serviceLabel) => onOpenModal?.(serviceLabel)}
+                    onShowToast={onShowToast}
+                  />
+                </Suspense>
+              </ErrorBoundary>
+            }
+          />
+          <Route
+            path="services/payout"
+            element={
+              <ErrorBoundary name="PayoutBoundary">
+                <Suspense fallback={<FormPageSkeleton />}>
+                  <PayoutManagementView
+                    onBackToDashboard={() => navigate(PATHS.USER_DASHBOARD)}
+                    onSubmitEntry={onSimulateTransaction}
+                    onShowToast={onShowToast}
+                  />
+                </Suspense>
+              </ErrorBoundary>
+            }
+          />
+          <Route
+            path="services/:serviceSlug"
+            element={
+              <ErrorBoundary name="ServiceWorkspaceBoundary">
+                <Suspense fallback={<FormPageSkeleton />}>
+                  <ServiceWorkspaceView
+                    onSubmitEntry={onSimulateTransaction}
+                    onShowToast={onShowToast}
+                  />
+                </Suspense>
+              </ErrorBoundary>
+            }
+          />
+          <Route
+            path="reports"
+            element={
+              <ErrorBoundary name="TransactionReportBoundary">
+                <FeatureGuard
+                  featureKey="enableReports"
+                  fallback={
+                    <div className="bg-surface border border-borderDefault rounded-2xl p-8 text-center space-y-2">
+                      <h3 className="text-base font-bold text-inkPrimary">Feature Unavailable</h3>
+                      <p className="text-xs text-inkMuted">Reports are disabled for this tenant.</p>
+                    </div>
+                  }
+                >
+                  <Suspense fallback={<ReportPageSkeleton />}>
+                    <ReportRouteAdapter
+                      currentReport={currentReport}
+                      onSelectReport={onSelectReport}
+                      transactions={transactions}
+                      onShowToast={onShowToast}
+                    />
+                  </Suspense>
+                </FeatureGuard>
+              </ErrorBoundary>
+            }
+          />
+          <Route
+            path="statement"
+            element={
+              <ErrorBoundary name="AccountStatementBoundary">
+                <FeatureGuard
+                  featureKey="enableSettlementLedger"
+                  fallback={
+                    <div className="bg-surface border border-borderDefault rounded-2xl p-8 text-center space-y-2">
+                      <h3 className="text-base font-bold text-inkPrimary">Feature Unavailable</h3>
+                      <p className="text-xs text-inkMuted">
+                        Account statement ledger is disabled for this tenant.
+                      </p>
+                    </div>
+                  }
+                >
+                  <Suspense fallback={<ReportPageSkeleton />}>
+                    <StatementRouteAdapter
+                      currentStatement={currentStatement}
+                      transactions={transactions}
+                      onShowToast={onShowToast}
+                    />
+                  </Suspense>
+                </FeatureGuard>
+              </ErrorBoundary>
+            }
+          />
+        </Route>
+      </Route>
 
-  // Default: Dashboard View
-  return dashboardContent
+      {/* Root & Unknown Fallback */}
+      <Route path={PATHS.ROOT} element={<RootRedirect />} />
+      <Route path="*" element={<RootRedirect />} />
+    </Routes>
+  )
 }

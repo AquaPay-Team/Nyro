@@ -68,10 +68,23 @@
   --border-subtle: #f8fafc;
 
   --brand-navy: #0f172a;
-  --brand-primary: #152c69;
-  --brand-primary-hover: #0f1e48;
+  --brand-primary: #243C88;
+  --brand-primary-hover: #1E3A8A;
   --brand-tint: #eef2fb;
   --brand-accent: #e6552b;
+
+  /* Nyro KYC Design Tokens (Signature Nyro Light Palette) */
+  --nyro-bg: #f8fafc;
+  --nyro-surface: #ffffff;
+  --nyro-elevated: #eef2fb;
+  --nyro-border: #e2e8f0;
+  --nyro-primary: #243C88;
+  --nyro-primary-hover: #1E3A8A;
+  --nyro-accent: #E6552B;
+  --nyro-success: #059669;
+  --nyro-danger: #dc2626;
+  --nyro-text-primary: #0F1E3D;
+  --nyro-text-muted: #64748b;
 
   --text-primary: #0f172a;
   --text-secondary: #334155;
@@ -138,6 +151,19 @@
   --text-secondary: #B8C2D6;
   --text-muted: #7C8BA8;
 
+  /* Nyro KYC Design Tokens (Signature Nyro Midnight Dark Palette) */
+  --nyro-bg: #091122;
+  --nyro-surface: #0F1E3D;
+  --nyro-elevated: #14264B;
+  --nyro-border: #1E335E;
+  --nyro-primary: #4B6BD1;
+  --nyro-primary-hover: #5D7CE0;
+  --nyro-accent: #F06236;
+  --nyro-success: #4ade9b;
+  --nyro-danger: #ff9a78;
+  --nyro-text-primary: #F4F1EC;
+  --nyro-text-muted: #7C8BA8;
+
   --shadow-card: 0 8px 24px -4px rgba(4, 9, 20, 0.45);
   --nav-active-bg: linear-gradient(135deg, #2E489E 0%, #E6552B 145%);
   --nav-active-text: #FFFFFF;
@@ -171,6 +197,14 @@
 .bg-brand { background-color: var(--brand-primary); }
 .bg-brandTint { background-color: var(--brand-tint); }
 .border-brand { border-color: var(--brand-primary); }
+.btn-brand {
+  background-color: var(--brand-primary);
+  color: #ffffff;
+  transition: background-color 0.15s ease, opacity 0.15s ease;
+}
+.btn-brand:hover:not(:disabled) {
+  background-color: var(--brand-primary-hover);
+}
 
 .text-inkPrimary { color: var(--text-primary); }
 .text-inkSecondary { color: var(--text-secondary); }
