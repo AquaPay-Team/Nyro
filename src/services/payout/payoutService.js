@@ -88,8 +88,8 @@ export const payoutService = {
         const res = await apiClient.get('/payout/beneficiaries', { params: { mobile } })
         const data = res?.data || res
         return Array.isArray(data) ? data : data?.items || []
-      } catch {
-        // Fallback
+      } catch (err) {
+        if (!import.meta.env.DEV) throw err
       }
     }
     return sessionBeneficiaryStore[mobile] || cloneDefaults()

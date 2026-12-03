@@ -1,11 +1,17 @@
 import React from 'react'
 
 export default function TransactionTableRow({ tx, onSelect, onCopy }) {
-  const isCredit = tx.type === 'credit' || String(tx.amount).startsWith('+')
+  const safeTx = tx || {}
+  const isCredit = safeTx.type === 'credit' || String(safeTx.amount || '').startsWith('+')
+  const displayName = safeTx.name || '—'
+  const displayTxnId = safeTx.txnId || '—'
+  const displayProduct = safeTx.product || '—'
+  const displayAmount = safeTx.amount || '—'
+  const displayTimestamp = safeTx.timestamp || '—'
 
   return (
     <tr
-      onClick={() => onSelect?.(tx)}
+      onClick={() => onSelect?.(safeTx)}
       className="hover:bg-slate-50/80 dark:hover:bg-white/[0.03] transition-colors cursor-pointer group"
     >
       {/* BENEFICIARY / REFERENCE */}
@@ -28,12 +34,12 @@ export default function TransactionTableRow({ tx, onSelect, onCopy }) {
           </div>
           <div>
             <div className="font-bold text-slate-900 dark:text-white text-[14px] group-hover:text-[#2E489E] dark:group-hover:text-blue-400 transition-colors">
-              {tx.name}
+              {displayName}
             </div>
             <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5 mt-0.5">
-              {tx.refNote && <span>{tx.refNote}</span>}
-              {tx.refNote && <span>·</span>}
-              <span>{tx.timestamp}</span>
+              {safeTx.refNote && <span>{safeTx.refNote}</span>}
+              {safeTx.refNote && <span>·</span>}
+              <span>{displayTimestamp}</span>
             </div>
           </div>
         </div>
@@ -42,15 +48,15 @@ export default function TransactionTableRow({ tx, onSelect, onCopy }) {
       {/* TRANSACTION ID / UTR */}
       <td className="py-4 px-5 sm:px-6 whitespace-nowrap">
         <div
-          onClick={(e) => onCopy?.(tx.txnId, 'TXN ID', e)}
+          onClick={(e) => safeTx.txnId && onCopy?.(safeTx.txnId, 'TXN ID', e)}
           className="font-bold font-mono text-[13px] text-slate-900 dark:text-white hover:text-[#2E489E] dark:hover:text-blue-400 transition-colors cursor-pointer"
-          title="Click to copy TXN ID"
+          title={safeTx.txnId ? 'Click to copy TXN ID' : undefined}
         >
-          {tx.txnId}
+          {displayTxnId}
         </div>
-        {tx.utr && (
+        {safeTx.utr && (
           <div className="text-xs font-mono text-slate-400 dark:text-slate-500 mt-0.5">
-            {tx.utr}
+            {safeTx.utr}
           </div>
         )}
       </td>
@@ -58,7 +64,7 @@ export default function TransactionTableRow({ tx, onSelect, onCopy }) {
       {/* RAIL / PRODUCT */}
       <td className="py-4 px-5 sm:px-6 whitespace-nowrap">
         <span className="text-[13px] font-medium text-slate-700 dark:text-slate-300">
-          {tx.product}
+          {displayProduct}
         </span>
       </td>
 
@@ -71,11 +77,11 @@ export default function TransactionTableRow({ tx, onSelect, onCopy }) {
               : 'text-slate-900 dark:text-white'
           }`}
         >
-          {tx.amount}
+          {displayAmount}
         </div>
-        {tx.closingBal && (
+        {safeTx.closingBal && (
           <div className="text-xs text-slate-500 dark:text-slate-400 font-medium tabular-nums mt-0.5">
-            Bal: {tx.closingBal}
+            Bal: {safeTx.closingBal}
           </div>
         )}
       </td>
@@ -83,13 +89,13 @@ export default function TransactionTableRow({ tx, onSelect, onCopy }) {
       {/* STATUS */}
       <td className="py-4 px-5 sm:px-6 whitespace-nowrap text-right">
         <div className="inline-flex items-center gap-2.5">
-          {tx.status === 'Success' ? (
+          {safeTx.status === 'Success' ? (
             <span className="text-xs font-semibold text-[#10B981] dark:text-emerald-400">
               Success
             </span>
           ) : (
             <span className="text-xs font-semibold text-[#D97706] dark:text-amber-400">
-              Pending
+              {safeTx.status || 'Pending'}
             </span>
           )}
           <svg

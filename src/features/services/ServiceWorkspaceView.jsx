@@ -78,6 +78,13 @@ export default function ServiceWorkspaceView({ onSubmitEntry, onShowToast }) {
       setError(`Please enter ${missingRequired.label}.`)
       return
     }
+    const invalidField = service.fields.find(
+      (f) => f.pattern && String(fields[f.name] || '').trim() && !f.pattern.test(String(fields[f.name]).trim())
+    )
+    if (invalidField) {
+      setError(invalidField.patternMessage || `Invalid ${invalidField.label}.`)
+      return
+    }
 
     setError('')
     await onSubmitEntry?.({
@@ -147,41 +154,47 @@ export default function ServiceWorkspaceView({ onSubmitEntry, onShowToast }) {
               <p className="text-[12px] text-inkMuted mt-0.5">Settlement SLA: {service.settlementEta}</p>
             </div>
 
-            {service.fields.map((field) => (
-              <div key={field.name}>
-                <label className="block text-[12.5px] font-semibold text-inkPrimary mb-1.5">
-                  {field.label}
-                </label>
-                {field.type === 'select' ? (
-                  <select
-                    value={fields[field.name] || ''}
-                    onChange={(e) => setFields((prev) => ({ ...prev, [field.name]: e.target.value }))}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-borderDefault bg-surface text-[13px] text-inkPrimary"
-                  >
-                    {field.options.map((opt) => (
-                      <option key={opt} value={opt}>
-                        {opt}
-                      </option>
-                    ))}
-                  </select>
-                ) : (
-                  <input
-                    type={field.type || 'text'}
-                    maxLength={field.maxLength}
-                    value={fields[field.name] || ''}
-                    onChange={(e) => setFields((prev) => ({ ...prev, [field.name]: e.target.value }))}
-                    placeholder={field.placeholder}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-borderDefault bg-surface text-[13px] text-inkPrimary placeholder:text-inkMuted"
-                  />
-                )}
-              </div>
-            ))}
+            {service.fields.map((field) => {
+              const fieldId = `svc-field-${serviceSlug}-${field.name}`
+              return (
+                <div key={field.name}>
+                  <label htmlFor={fieldId} className="block text-[12.5px] font-semibold text-inkPrimary mb-1.5">
+                    {field.label}
+                  </label>
+                  {field.type === 'select' ? (
+                    <select
+                      id={fieldId}
+                      value={fields[field.name] || ''}
+                      onChange={(e) => setFields((prev) => ({ ...prev, [field.name]: e.target.value }))}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-borderDefault bg-surface text-[13px] text-inkPrimary"
+                    >
+                      {field.options.map((opt) => (
+                        <option key={opt} value={opt}>
+                          {opt}
+                        </option>
+                      ))}
+                    </select>
+                  ) : (
+                    <input
+                      id={fieldId}
+                      type={field.type || 'text'}
+                      maxLength={field.maxLength}
+                      value={fields[field.name] || ''}
+                      onChange={(e) => setFields((prev) => ({ ...prev, [field.name]: e.target.value }))}
+                      placeholder={field.placeholder}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-borderDefault bg-surface text-[13px] text-inkPrimary placeholder:text-inkMuted"
+                    />
+                  )}
+                </div>
+              )
+            })}
 
             <div>
-              <label className="block text-[12.5px] font-semibold text-inkPrimary mb-1.5">
+              <label htmlFor="svc-field-amount" className="block text-[12.5px] font-semibold text-inkPrimary mb-1.5">
                 Amount (INR)
               </label>
               <input
+                id="svc-field-amount"
                 type="number"
                 min="1"
                 step="0.01"

@@ -1,6 +1,20 @@
 import { ENV } from '../config/env'
+import { TENANT_REGISTRY } from './tenantConfig'
 
 const SESSION_TENANT_KEY = 'nyro_active_tenant'
+const TENANT_SLUG_RE = /^[a-zA-Z0-9_-]+$/
+
+/**
+ * Normalizes and validates a tenant slug against allowed format and known tenants.
+ */
+export function normalizeAndValidateTenantSlug(rawSlug, { requireKnown = true } = {}) {
+  const cleaned = String(rawSlug || '').trim().toLowerCase()
+  if (!cleaned || !TENANT_SLUG_RE.test(cleaned)) return null
+  if (requireKnown && !Object.prototype.hasOwnProperty.call(TENANT_REGISTRY, cleaned)) {
+    return null
+  }
+  return cleaned
+}
 
 const CUSTOM_DOMAIN_MAP = Object.freeze({
   'portal.clienta.com': 'client-a',
@@ -16,28 +30,32 @@ const CUSTOM_DOMAIN_MAP = Object.freeze({
  * 4. Fallback to `default`
  */
 export function resolveTenantSlug() {
-  if (typeof window === 'undefined') return ENV.DEFAULT_TENANT || 'default'
+  if (typeof window === 'undefined') {
+    return normalizeAndValidateTenantSlug(ENV.DEFAULT_TENANT, { requireKnown: false }) || 'default'
+  }
 
   // 1. Query parameter (?tenant=slug) + sessionStorage persistence
   try {
     const params = new URLSearchParams(window.location.search)
-    const queryTenant = params.get('tenant')
-    if (queryTenant && /^[a-zA-Z0-9_-]+$/.test(queryTenant)) {
-      const normalized = queryTenant.toLowerCase()
-      window.sessionStorage?.setItem(SESSION_TENANT_KEY, normalized)
-      return normalized
+    const queryTenant = normalizeAndValidateTenantSlug(params.get('tenant'))
+    if (queryTenant) {
+      window.sessionStorage?.setItem(SESSION_TENANT_KEY, queryTenant)
+      return queryTenant
     }
-    const storedTenant = window.sessionStorage?.getItem(SESSION_TENANT_KEY)
-    if (storedTenant && /^[a-zA-Z0-9_-]+$/.test(storedTenant)) {
-      return storedTenant.toLowerCase()
+    const storedTenant = normalizeAndValidateTenantSlug(
+      window.sessionStorage?.getItem(SESSION_TENANT_KEY)
+    )
+    if (storedTenant) {
+      return storedTenant
     }
   } catch {
     // ignore storage/query errors
   }
 
   // 2. Explicit environment override
-  if (ENV.DEFAULT_TENANT && ENV.DEFAULT_TENANT !== 'default') {
-    return ENV.DEFAULT_TENANT.toLowerCase()
+  const envTenant = normalizeAndValidateTenantSlug(ENV.DEFAULT_TENANT)
+  if (envTenant && envTenant !== 'default') {
+    return envTenant
   }
 
   // 3. Custom domain & Subdomain resolution
@@ -49,8 +67,8 @@ export function resolveTenantSlug() {
     if (hostname && !hostname.startsWith('localhost') && !/^\d+\.\d+\.\d+\.\d+$/.test(hostname)) {
       const parts = hostname.split('.')
       if (parts.length >= 3) {
-        const subdomain = parts[0].toLowerCase()
-        if (subdomain !== 'www' && subdomain !== 'app' && subdomain !== 'api') {
+        const subdomain = normalizeAndValidateTenantSlug(parts[0])
+        if (subdomain && subdomain !== 'www' && subdomain !== 'app' && subdomain !== 'api') {
           return subdomain
         }
       }

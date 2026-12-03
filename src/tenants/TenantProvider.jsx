@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, useCallback } from 'react'
 import { ENV } from '../config/env'
-import { resolveTenantSlug } from './tenantResolver'
+import { isSafeUrl } from '../utils/formatters'
+import { normalizeAndValidateTenantSlug, resolveTenantSlug } from './tenantResolver'
 import { getTenantConfig } from './tenantConfig'
 
 const TenantContext = createContext(null)
@@ -87,7 +88,7 @@ export function TenantProvider({ children }) {
     }
 
     const iconHref = tenant.faviconUrl || tenant.favicon
-    if (iconHref) {
+    if (iconHref && isSafeUrl(iconHref)) {
       let link = document.querySelector("link[rel~='icon']")
       if (!link) {
         link = document.createElement('link')
@@ -99,8 +100,8 @@ export function TenantProvider({ children }) {
   }, [tenant])
 
   const switchTenant = useCallback((slug) => {
-    if (!slug) return
-    const normalized = String(slug).toLowerCase()
+    const normalized = normalizeAndValidateTenantSlug(slug)
+    if (!normalized) return
     try {
       window.sessionStorage?.setItem('nyro_active_tenant', normalized)
     } catch {

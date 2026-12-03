@@ -3,17 +3,6 @@ import { Plus, Search, X } from 'lucide-react'
 import { useToast } from '../../../hooks/useToast'
 
 const REGISTRY_CONFIGS = {
-  'scheme-manager': {
-    title: 'Scheme Manager',
-    subtitle: 'Configure commission & surcharge slabs assigned to partner tiers.',
-    itemLabel: 'Scheme',
-    columns: ['Scheme Name', 'Tier Scope', 'Settlement Cycle'],
-    initialRows: [
-      { id: 1, col1: 'Silver Partner Plan', col2: 'Retailer / Distributor', col3: 'T+1 / Instant', active: true },
-      { id: 2, col1: 'Gold Enterprise Slab', col2: 'Master Distributor / CNF', col3: 'Instant', active: true },
-      { id: 3, col1: 'Platinum Zero-MDR', col2: 'State Head / NSM', col3: 'Same Day', active: false },
-    ],
-  },
   'api-manager': {
     title: 'API Manager',
     subtitle: 'Manage upstream payout, collection, and KYC verification endpoints.',
@@ -73,9 +62,9 @@ const REGISTRY_CONFIGS = {
 /**
  * Parameterized Admin Master registry view for Scheme, API, SMS, Bank, Provider, and Portal masters.
  */
-export default function AdminMasterRegistryPage({ kind = 'scheme-manager' }) {
+export default function AdminMasterRegistryPage({ kind = 'api-manager' }) {
   const { showToast } = useToast()
-  const config = REGISTRY_CONFIGS[kind] || REGISTRY_CONFIGS['scheme-manager']
+  const config = REGISTRY_CONFIGS[kind] || REGISTRY_CONFIGS['api-manager']
 
   const [rowsByKind, setRowsByKind] = useState(() =>
     Object.fromEntries(

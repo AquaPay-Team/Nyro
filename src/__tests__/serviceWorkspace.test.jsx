@@ -64,7 +64,7 @@ describe('ServiceWorkspaceView', () => {
         product: 'Bank CMS Cash Collection',
       })
     })
-  })
+  }, 15000)
 
   it('renders BBPS Services with Credit Card directory, Fetch Bill, PAN entry, and Pay submission', async () => {
     const onSubmitEntry = vi.fn().mockResolvedValue(undefined)

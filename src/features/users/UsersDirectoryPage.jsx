@@ -15,11 +15,9 @@ import { getDescendantRoles, getRoleById, getRoleMeta } from '../../constants/ro
 import { KYC_STATUSES } from '../../constants/kycStatus'
 import { useDescendantRolesQuery, useUsers } from '../../hooks/queries/useUsersQuery'
 import { PATHS } from '../../routes/paths'
-import { getInitials } from '../../utils/formatters'
+import { exportToCsv, getInitials } from '../../utils/formatters'
 import { parseApiError, updateBackendUser } from './api/usersApi'
 import AddAgentModal from './components/AddAgentModal'
-
-const escapeCsv = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`
 
 const getKycBadgeStyle = (rawStatus) => {
   const normalized = String(rawStatus || 'pending').toLowerCase()
@@ -104,27 +102,22 @@ export default function UsersDirectoryPage({ isAdminPortal = false }) {
       'Wallet',
     ]
     const rows = users.map((u) => [
-      escapeCsv(u.id),
-      escapeCsv(u.name),
-      escapeCsv(u.email),
-      escapeCsv(u.phone || u.mobile),
-      escapeCsv(getRoleMeta(u.role || u.roleId).name),
-      escapeCsv(u.shop || u.shopname),
-      escapeCsv(u.city),
-      escapeCsv(u.kycStatus || u.kyc_status || 'pending'),
-      escapeCsv(u.status || 'Active'),
-      escapeCsv(u.walletBalance || '₹0.00'),
+      u.id,
+      u.name,
+      u.email,
+      u.phone || u.mobile,
+      getRoleMeta(u.role || u.roleId).name,
+      u.shop || u.shopname,
+      u.city,
+      u.kycStatus || u.kyc_status || 'pending',
+      u.status || 'Active',
+      u.walletBalance || '₹0.00',
     ])
-    const csvContent = [headers.map(escapeCsv).join(','), ...rows.map((r) => r.join(','))].join('\n')
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement('a')
-    link.href = url
-    link.setAttribute('download', `nyro-users-page-${page}.csv`)
-    document.body.appendChild(link)
-    link.click()
-    document.body.removeChild(link)
-    URL.revokeObjectURL(url)
+    exportToCsv({
+      filename: `nyro-users-page-${page}.csv`,
+      headers,
+      rows,
+    })
     showToast(`Exported ${users.length} users to CSV`)
   }
 

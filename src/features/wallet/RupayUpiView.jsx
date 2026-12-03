@@ -12,32 +12,58 @@ export default function RupayUpiView({ onBackToDashboard, onSubmitEntry, onShowT
     vendor: 'VD',
     slipFileName: '',
   })
+  const [formError, setFormError] = useState('')
+  const [isSubmitting, setIsSubmitting] = useState(false)
 
   const vendors = ['VD', 'Arthsetu', 'TRINETRA', 'DD INFO', 'BHAVYA']
 
   const handleChange = (e) => {
     const { name, value } = e.target
+    setFormError('')
     setFormData((prev) => ({ ...prev, [name]: value }))
   }
 
   const handleFileChange = (e) => {
     const file = e.target.files?.[0]
+    setFormError('')
     setFormData((prev) => ({ ...prev, slipFileName: file ? file.name : '' }))
   }
 
   const handleSubmit = async (e) => {
     e.preventDefault()
-    if (!formData.amount || parseFloat(formData.amount) <= 0) {
+    if (isSubmitting) return
+    if (formData.name.trim().length < 2) {
+      setFormError('Please enter a valid account/depositor name.')
+      return
+    }
+    if (!/^\d{10}$/.test(formData.mobile.trim())) {
+      setFormError('Please enter a valid 10-digit mobile number.')
+      return
+    }
+    const amt = parseFloat(formData.amount)
+    if (!Number.isFinite(amt) || amt <= 0) {
+      setFormError('Please enter a valid positive amount.')
       onShowToast?.('Please enter a valid amount')
       return
     }
+    if (formData.utr.trim().length < 6) {
+      setFormError('Please enter a valid UTR reference (minimum 6 characters).')
+      return
+    }
+    if (!formData.slipFileName) {
+      setFormError('Please upload the payment slip receipt.')
+      return
+    }
+
+    setFormError('')
+    setIsSubmitting(true)
     try {
       await walletService.submitRupayLoad(formData)
-      onSubmitEntry?.({
-        amount: parseFloat(formData.amount).toFixed(2),
+      await onSubmitEntry?.({
+        amount: amt.toFixed(2),
         product: `Rupay UPI Load (${formData.vendor})`,
       })
-      onShowToast?.(`Rupay UPI Load Request of ₹${formData.amount} submitted successfully!`)
+      onShowToast?.(`Rupay UPI Load Request of ₹${amt.toFixed(2)} submitted successfully!`)
       setFormData({
         name: '',
         mobile: '',
@@ -47,7 +73,11 @@ export default function RupayUpiView({ onBackToDashboard, onSubmitEntry, onShowT
         slipFileName: '',
       })
     } catch (err) {
-      onShowToast?.(sanitizeErrorMessage(err, 'Failed to submit request. Please try again.'))
+      const msg = sanitizeErrorMessage(err, 'Failed to submit request. Please try again.')
+      setFormError(msg)
+      onShowToast?.(msg)
+    } finally {
+      setIsSubmitting(false)
     }
   }
 
@@ -72,7 +102,7 @@ export default function RupayUpiView({ onBackToDashboard, onSubmitEntry, onShowT
             <span className="font-semibold text-brand">Rupay Upi Report</span>
           </nav>
           <div className="flex items-center gap-3">
-            <h1 className="text-[24px] font-bold tracking-tight text-inkPrimary">Dashboard</h1>
+            <h1 className="text-[24px] font-bold tracking-tight text-inkPrimary">Rupay UPI Load Request</h1>
             <button
               type="button"
               onClick={onBackToDashboard}
@@ -197,11 +227,19 @@ export default function RupayUpiView({ onBackToDashboard, onSubmitEntry, onShowT
             </div>
 
             <div>
-              <label className="block text-[12.5px] font-semibold text-inkSecondary mb-1.5">Slip (Required)</label>
+              <label htmlFor="rupay-slip-file" className="block text-[12.5px] font-semibold text-inkSecondary mb-1.5">
+                Slip (Required)
+              </label>
               <div className="flex items-center gap-3">
                 <label className="px-3.5 py-2 rounded-lg bg-subtle border border-borderDefault text-xs font-semibold text-inkPrimary hover:bg-surface hover:border-slate-300 cursor-pointer shadow-2xs transition-colors">
                   Choose File
-                  <input type="file" onChange={handleFileChange} className="hidden" accept="image/*,.pdf" />
+                  <input
+                    id="rupay-slip-file"
+                    type="file"
+                    onChange={handleFileChange}
+                    className="hidden"
+                    accept="image/png,image/jpeg,image/webp,.pdf"
+                  />
                 </label>
                 <span className="text-xs text-inkMuted truncate max-w-[240px]">
                   {formData.slipFileName || 'No file chosen'}
@@ -209,12 +247,19 @@ export default function RupayUpiView({ onBackToDashboard, onSubmitEntry, onShowT
               </div>
             </div>
 
+            {formError && (
+              <p role="alert" className="text-xs font-medium text-rose-600 dark:text-rose-400">
+                {formError}
+              </p>
+            )}
+
             <div className="pt-3">
               <button
                 type="submit"
-                className="w-full h-11 rounded-xl text-[13.5px] font-bold text-white bg-[#2E489E] hover:bg-[#243C88] shadow-md shadow-blue-900/10 hover:shadow-blue-900/20 transition-all active:scale-[0.99] cursor-pointer"
+                disabled={isSubmitting}
+                className="w-full h-11 rounded-xl text-[13.5px] font-bold text-white bg-[#2E489E] hover:bg-[#243C88] shadow-md shadow-blue-900/10 hover:shadow-blue-900/20 transition-all active:scale-[0.99] cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
               >
-                Submit Request
+                {isSubmitting ? 'Submitting...' : 'Submit Request'}
               </button>
             </div>
           </form>

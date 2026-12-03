@@ -26,6 +26,10 @@ export default function Header({
       }
     }
     const handleKeyDown = (e) => {
+      if (e.key === 'Escape' && profileDropdownOpen) {
+        setProfileDropdownOpen(false)
+        return
+      }
       if (e.key === '/' && document.activeElement?.tagName !== 'INPUT' && document.activeElement?.tagName !== 'TEXTAREA') {
         e.preventDefault()
         document.getElementById('header-search-input')?.focus()
@@ -37,7 +41,7 @@ export default function Header({
       document.removeEventListener('mousedown', handleClickOutside)
       window.removeEventListener('keydown', handleKeyDown)
     }
-  }, [])
+  }, [profileDropdownOpen])
 
   return (
     <header className="h-16 bg-surface px-4 sm:px-6 flex items-center justify-between gap-4 sticky top-0 z-20">
@@ -91,6 +95,7 @@ export default function Header({
           type="button"
           onClick={onToggleTheme}
           title="Switch Theme"
+          aria-label="Switch Theme"
           className="p-1.5 text-inkSecondary hover:text-inkPrimary transition-colors cursor-pointer flex items-center justify-center"
         >
           {isDark ? (
@@ -111,6 +116,8 @@ export default function Header({
             type="button"
             onClick={() => setProfileDropdownOpen((prev) => !prev)}
             aria-label="User Profile Menu"
+            aria-expanded={profileDropdownOpen}
+            aria-haspopup="menu"
             className="flex items-center gap-1.5 p-0.5 cursor-pointer group"
           >
             <span

@@ -380,10 +380,11 @@ export default function BbpsCreditCardPanel({ onSubmitEntry, onShowToast }) {
 
                 <div className="space-y-3 pt-1">
                   <div>
-                    <label className="block text-xs font-semibold text-inkPrimary mb-1.5">
+                    <label htmlFor="bbps-cc-pan" className="block text-xs font-semibold text-inkPrimary mb-1.5">
                       PAN Card <span className="text-rose-600">*</span>
                     </label>
                     <input
+                      id="bbps-cc-pan"
                       type="text"
                       maxLength={10}
                       value={panNumber}
@@ -399,6 +400,7 @@ export default function BbpsCreditCardPanel({ onSubmitEntry, onShowToast }) {
                   <div className="flex flex-wrap sm:flex-nowrap items-center gap-3">
                     <input
                       type="number"
+                      aria-label="Payment amount"
                       min="1"
                       step="0.01"
                       value={payAmount}

@@ -87,15 +87,15 @@ describe('Admin Master & Fund Modules', () => {
   })
 
   it('supports adding records and toggling status in AdminMasterRegistryPage', () => {
-    render(<AdminMasterRegistryPage kind="scheme-manager" />)
+    render(<AdminMasterRegistryPage kind="api-manager" />)
 
-    expect(screen.getByText('Scheme Manager')).toBeTruthy()
-    expect(screen.getByText('Silver Partner Plan')).toBeTruthy()
+    expect(screen.getByText('API Manager')).toBeTruthy()
+    expect(screen.getByText('Nyro Payout Rail v2')).toBeTruthy()
 
-    const schemeSwitch = screen.getByRole('switch', { name: 'Toggle Silver Partner Plan' })
-    expect(schemeSwitch.getAttribute('aria-checked')).toBe('true')
-    fireEvent.click(schemeSwitch)
-    expect(schemeSwitch.getAttribute('aria-checked')).toBe('false')
+    const apiSwitch = screen.getByRole('switch', { name: 'Toggle Nyro Payout Rail v2' })
+    expect(apiSwitch.getAttribute('aria-checked')).toBe('true')
+    fireEvent.click(apiSwitch)
+    expect(apiSwitch.getAttribute('aria-checked')).toBe('false')
   })
 
   it('supports adding schemes and configuring products in AdminSchemeManagerPage', () => {

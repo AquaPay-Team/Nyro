@@ -1,7 +1,16 @@
-import React, { useRef } from 'react'
+import React, { useEffect, useRef } from 'react'
 
 export default function InvoiceModal({ transaction, onClose }) {
   const invoiceRef = useRef(null)
+
+  useEffect(() => {
+    if (!transaction) return undefined
+    const handleEsc = (e) => {
+      if (e.key === 'Escape') onClose?.()
+    }
+    window.addEventListener('keydown', handleEsc)
+    return () => window.removeEventListener('keydown', handleEsc)
+  }, [transaction, onClose])
 
   if (!transaction) return null
 
@@ -56,7 +65,12 @@ Support: 7777978257
   const consumerOperator = transaction.operatorName || (typeof transaction.txnDetails === 'string' ? transaction.txnDetails : transaction.product) || 'SETTLEMENTTRANSFER'
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex flex-col items-center justify-start py-6 px-4 sm:px-6">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Transaction Invoice"
+      className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex flex-col items-center justify-start py-6 px-4 sm:px-6"
+    >
       {/* Top Bar matching reference */}
       <div className="w-full max-w-4xl bg-surface border border-borderDefault rounded-xl px-5 py-3 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-3 mb-6 print:hidden">
         {/* Home Button on Left */}

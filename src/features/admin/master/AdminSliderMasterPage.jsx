@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { CloudUpload, Image as ImageIcon, Trash2 } from 'lucide-react'
 import { useToast } from '../../../hooks/useToast'
 
@@ -8,8 +8,22 @@ import { useToast } from '../../../hooks/useToast'
 export default function AdminSliderMasterPage() {
   const { showToast } = useToast()
   const fileInputRef = useRef(null)
+  const slidesRef = useRef([])
   const [isDragging, setIsDragging] = useState(false)
   const [slides, setSlides] = useState([])
+
+  useEffect(() => {
+    slidesRef.current = slides
+  }, [slides])
+
+  useEffect(() => {
+    return () => {
+      if (typeof URL.revokeObjectURL !== 'function') return
+      slidesRef.current.forEach((s) => {
+        if (s?.previewUrl) URL.revokeObjectURL(s.previewUrl)
+      })
+    }
+  }, [])
 
   const handleFiles = (fileList) => {
     const accepted = Array.from(fileList || []).filter((f) =>

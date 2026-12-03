@@ -2,10 +2,36 @@ import { apiClient, tokenStorage, isBackendConfigured } from '../../core/http/ap
 import { ROLES, isAdminRole, isNormalUserRole } from '../../constants/roles'
 import { KYC_STATUSES } from '../../constants/kycStatus'
 
+const DEMO_ADMIN_IDENTIFIERS = new Set(['admin@nyro.in', 'demo-admin@nyro.test'])
+
 function isOfflineDevFallback(err) {
   if (isBackendConfigured()) return false
   if (!import.meta.env.DEV) return false
+  if (import.meta.env.VITE_ENABLE_DEMO_AUTH === 'false') return false
   return !err?.status || err.status === 404 || err.code === 'ERR_NETWORK'
+}
+
+function buildDemoUser(cleanId) {
+  const lower = String(cleanId || '').trim().toLowerCase()
+  const isAdminEmail = DEMO_ADMIN_IDENTIFIERS.has(lower)
+  const isPendingEmail = lower.includes('pending') || lower.includes('kyc')
+  return {
+    id: isAdminEmail ? '1' : '132',
+    name: cleanId.includes('@') ? cleanId.split('@')[0] : cleanId || 'Demo Partner',
+    email: cleanId.includes('@') ? cleanId : 'demo.partner@example.test',
+    role: isAdminEmail ? ROLES.AD : ROLES.MD,
+    role_id: isAdminEmail ? 1 : 6,
+    phone: '9000000000',
+    shop: 'Demo Merchant Point #132',
+    isDemoMode: true,
+    kyc: {
+      status: isAdminEmail
+        ? KYC_STATUSES.APPROVED
+        : isPendingEmail
+          ? KYC_STATUSES.PENDING
+          : KYC_STATUSES.APPROVED,
+    },
+  }
 }
 
 /**
@@ -47,27 +73,12 @@ export const authService = {
       return { token: accessToken, user: meUser }
     } catch (err) {
       if (isOfflineDevFallback(err)) {
-        const lower = cleanId.toLowerCase()
-        const isAdminEmail = lower.includes('admin')
-        const isPendingEmail = lower.includes('pending') || lower.includes('kyc')
-        const devUser = {
-          id: isAdminEmail ? '1' : '132',
-          name: cleanId.includes('@') ? cleanId.split('@')[0] : cleanId || 'Karan Gehlot',
-          email: cleanId.includes('@') ? cleanId : 'KaranGehlot2002@gmail.com',
-          role: isAdminEmail ? ROLES.AD : ROLES.MD,
-          role_id: isAdminEmail ? 1 : 6,
-          phone: '9104202120',
-          shop: 'NYRO Pay Point #132',
-          kyc: {
-            status: isAdminEmail
-              ? KYC_STATUSES.APPROVED
-              : isPendingEmail
-                ? KYC_STATUSES.PENDING
-                : KYC_STATUSES.APPROVED,
-          },
+        if (!String(password || '').trim()) {
+          throw new Error('Password is required.')
         }
+        const devUser = buildDemoUser(cleanId)
         const devToken = 'dev_bearer_token_' + Date.now()
-        return { token: devToken, user: devUser }
+        return { token: devToken, user: devUser, isDemoMode: true }
       }
       throw err
     }
@@ -84,21 +95,15 @@ export const authService = {
       return data
     } catch (err) {
       if (isOfflineDevFallback(err)) {
-        const target = String(identifier || email || '')
-        const isAdminEmail = target.toLowerCase().includes('admin')
-        const devUser = {
-          id: isAdminEmail ? '1' : '132',
-          name: target && target.includes('@') ? target.split('@')[0] : 'Karan Gehlot',
-          email: target || 'KaranGehlot2002@gmail.com',
-          role: isAdminEmail ? ROLES.AD : ROLES.MD,
-          phone: '9104202120',
-          shop: 'NYRO Pay Point #132',
-          kyc: { status: KYC_STATUSES.APPROVED },
+        if (!String(password || '').trim()) {
+          throw new Error('Password is required.')
         }
+        const target = String(identifier || email || '').trim()
+        const devUser = buildDemoUser(target)
         const devToken = 'dev_bearer_token_' + Date.now()
         tokenStorage.setToken(devToken)
         tokenStorage.setUser(devUser)
-        return { token: devToken, user: devUser }
+        return { token: devToken, user: devUser, isDemoMode: true }
       }
       throw err
     }

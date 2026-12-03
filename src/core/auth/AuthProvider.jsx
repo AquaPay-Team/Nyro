@@ -4,6 +4,7 @@ import {
   normalizeRole,
   getRoleMeta,
   isAdminRole,
+  isRecognizedRole,
   canManageDownline,
   canManageRole,
   resolvePermissionsForUser,
@@ -16,18 +17,18 @@ export const AuthContext = createContext(null)
 
 const DEFAULT_DEV_USER = {
   id: '132',
-  name: 'Karan Gehlot',
+  name: 'Demo Partner',
   role: ROLES.MD,
-  email: 'KaranGehlot2002@gmail.com',
-  phone: '9104202120',
-  dob: '2002-05-15',
-  shop: 'NYRO Pay Point #132',
-  street: 'Station Road, Opp. Axis Bank',
-  city: 'Jodhpur',
+  email: 'demo.partner@example.test',
+  phone: '9000000000',
+  dob: '1995-01-01',
+  shop: 'Demo Merchant Point #132',
+  street: '100 Demo Commercial Street',
+  city: 'Jaipur',
   state: 'Rajasthan',
-  pincode: '342001',
-  pan: 'ABCDE1234F',
-  aadhaar: '987654321098',
+  pincode: '302001',
+  pan: 'DEMOP0000D',
+  aadhaar: '000000000000',
   kycPercent: 100,
   dailyLimit: 500000,
   kyc: {
@@ -118,11 +119,11 @@ export function AuthProvider({ children }) {
     }
   }, [verifySession])
 
-  const currentRole = useMemo(
-    () => normalizeRole(user?.role_slug ?? user?.role ?? user?.role_id ?? user?.roleId),
-    [user?.role_slug, user?.role, user?.role_id, user?.roleId]
-  )
-  const roleMeta = useMemo(() => getRoleMeta(currentRole), [currentRole])
+  const currentRole = useMemo(() => {
+    if (!user || !isRecognizedRole(user)) return null
+    return normalizeRole(user?.role_slug ?? user?.role ?? user?.role_id ?? user?.roleId)
+  }, [user])
+  const roleMeta = useMemo(() => getRoleMeta(currentRole || ROLES.RT), [currentRole])
   const kycStatus = useMemo(
     () =>
       normalizeKycStatus(
@@ -143,12 +144,17 @@ export function AuthProvider({ children }) {
   )
   const permissions = useMemo(() => resolvePermissionsForUser(user), [user])
 
-  const login = useCallback(({ token, user: loggedUser }) => {
+  const login = useCallback(({ token, user: loggedUser, rememberMe = true }) => {
+    if (loggedUser && !isRecognizedRole(loggedUser)) {
+      clearSession()
+      return
+    }
+    tokenStorage.setPersistence(rememberMe)
     if (token) tokenStorage.setToken(token)
     if (loggedUser) tokenStorage.setUser(loggedUser)
     setUser(loggedUser || null)
     setIsAuthenticated(Boolean(token || loggedUser))
-  }, [])
+  }, [clearSession])
 
   const loginWithPassword = useCallback(async ({ email, password }) => {
     const data = await authService.loginWithPassword({ email, password })

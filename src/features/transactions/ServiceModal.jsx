@@ -26,6 +26,15 @@ export default function ServiceModal({ isOpen, serviceName, onClose, onSubmitEnt
     }
   }, [serviceName])
 
+  useEffect(() => {
+    if (!isOpen) return undefined
+    const handleEsc = (e) => {
+      if (e.key === 'Escape') onClose?.()
+    }
+    window.addEventListener('keydown', handleEsc)
+    return () => window.removeEventListener('keydown', handleEsc)
+  }, [isOpen, onClose])
+
   if (!isOpen) return null
 
   const handleSubmit = (e) => {
@@ -38,12 +47,23 @@ export default function ServiceModal({ isOpen, serviceName, onClose, onSubmitEnt
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F1E3D]/50 backdrop-blur-[2px] p-4">
-      <div className="bg-surface border border-borderDefault rounded-xl max-w-md w-full p-5 shadow-2xl">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F1E3D]/50 backdrop-blur-[2px] p-4"
+      onClick={onClose}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="service-modal-title"
+        onClick={(e) => e.stopPropagation()}
+        className="bg-surface border border-borderDefault rounded-xl max-w-md w-full p-5 shadow-2xl"
+      >
         <div className="flex items-center justify-between pb-3 border-b border-borderSubtle">
           <div className="flex items-center gap-2.5">
             <span className="w-2.5 h-2.5 rounded-full bg-[#E6552B]"></span>
-            <h3 className="text-[15px] font-semibold text-inkPrimary">{serviceName}</h3>
+            <h3 id="service-modal-title" className="text-[15px] font-semibold text-inkPrimary">
+              {serviceName}
+            </h3>
           </div>
           <button
             type="button"

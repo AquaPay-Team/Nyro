@@ -1,5 +1,6 @@
 import { useRef, useEffect } from 'react'
 import { ArrowLeft, Loader2, RefreshCw } from 'lucide-react'
+import { isBackendConfigured } from '../../../core/http/apiClient'
 
 /**
  * Step 1 (Phase B): 6-Digit OTP Verification View with 60s countdown & keyboard support.
@@ -149,17 +150,19 @@ export default function Step1OtpVerification({
           </span>
         )}
 
-        <button
-          type="button"
-          onClick={() => {
-            setOtp(['4', '8', '2', '9', '1', '0'])
-            setError('')
-          }}
-          className="font-semibold hover:underline cursor-pointer"
-          style={{ color: 'var(--nyro-primary)' }}
-        >
-          Fill Demo OTP (482910)
-        </button>
+        {import.meta.env.DEV && !isBackendConfigured() && (
+          <button
+            type="button"
+            onClick={() => {
+              setOtp(['4', '8', '2', '9', '1', '0'])
+              setError('')
+            }}
+            className="font-semibold hover:underline cursor-pointer"
+            style={{ color: 'var(--nyro-primary)' }}
+          >
+            Fill Demo OTP (482910)
+          </button>
+        )}
       </div>
 
       <div className="flex items-center justify-between gap-3 pt-2">

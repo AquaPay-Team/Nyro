@@ -1,4 +1,4 @@
-import { apiClient } from '../../core/http/apiClient'
+import { apiClient, isBackendConfigured } from '../../core/http/apiClient'
 import {
   defaultBalances,
   defaultStats,
@@ -7,19 +7,16 @@ import {
 
 /**
  * Production Wallet & Financial Reports Service
- * Communicates with backend endpoints and falls back gracefully to default schema
- * when backend services are offline in local development.
+ * Communicates with backend endpoints and falls back only when running offline in DEV.
  */
 export const walletService = {
   async getBalances() {
-    try {
+    if (isBackendConfigured()) {
       const res = await apiClient.get('/wallet/balances')
       const data = res?.data || res
-      if (Array.isArray(data) && data.length > 0) return data
-      return defaultBalances
-    } catch {
-      return defaultBalances
+      return Array.isArray(data) ? data : data?.items || []
     }
+    return import.meta.env.DEV ? defaultBalances : []
   },
 
   async submitRupayLoad(payload) {
@@ -27,47 +24,45 @@ export const walletService = {
       const res = await apiClient.post('/wallet/rupay-load', payload)
       return res?.data || res
     } catch (err) {
-      if (import.meta.env.DEV) return { success: true, message: 'Request submitted (Dev mode)' }
+      if (!isBackendConfigured() && import.meta.env.DEV) {
+        return { success: true, message: 'Request submitted (Dev mode)' }
+      }
       throw err
     }
   },
 
   async getTransferReturns({ page = 1, limit = 10, search = '' } = {}) {
-    try {
-      const res = await apiClient.get('/reports/transfer-returns', {
-        params: { page, limit, search: search || undefined },
-      })
-      const data = res?.data || res
-      return {
-        items: Array.isArray(data) ? data : data?.items || data?.data || [],
-        total: data?.total || (Array.isArray(data) ? data.length : 0),
-        page,
-        limit,
-      }
-    } catch {
+    if (!isBackendConfigured()) {
       return { items: [], total: 0, page, limit }
+    }
+    const res = await apiClient.get('/reports/transfer-returns', {
+      params: { page, limit, search: search || undefined },
+    })
+    const data = res?.data || res
+    const items = Array.isArray(data) ? data : data?.items || data?.data || []
+    return {
+      items,
+      total: data?.total ?? items.length,
+      page,
+      limit,
     }
   },
 
   async getMetrics() {
-    try {
+    if (isBackendConfigured()) {
       const res = await apiClient.get('/reports/metrics')
       const data = res?.data || res
-      if (Array.isArray(data) && data.length > 0) return data
-      return defaultStats
-    } catch {
-      return defaultStats
+      return Array.isArray(data) ? data : data?.items || []
     }
+    return import.meta.env.DEV ? defaultStats : []
   },
 
   async getCommissions() {
-    try {
+    if (isBackendConfigured()) {
       const res = await apiClient.get('/reports/commissions')
       const data = res?.data || res
-      if (data && (data.metrics || data.slabs)) return data
-      return defaultCommissionData
-    } catch {
-      return defaultCommissionData
+      return data || { metrics: [], slabs: [] }
     }
+    return import.meta.env.DEV ? defaultCommissionData : { metrics: [], slabs: [] }
   },
 }

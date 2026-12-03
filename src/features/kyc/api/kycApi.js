@@ -1,5 +1,6 @@
 import { httpClient, isBackendConfigured } from '../../../core/http/apiClient'
 import { KYC_STATUSES, MEDIA_ASSET_TYPES, MEDIA_UPLOAD_STATES } from '../model/kycStatus'
+import { sanitizeErrorMessage } from '../../../utils/errorHandler'
 
 const KYC_CODE_MESSAGES = Object.freeze({
   PAN_NUMBER_INVALID: 'Invalid PAN format. Enter a valid 10-character PAN (e.g. ABCDE1234F).',
@@ -59,11 +60,13 @@ export function parseApiError(err, fallbackMessage = 'Request failed. Please try
 
   const mappedMessage = code && KYC_CODE_MESSAGES[code] ? KYC_CODE_MESSAGES[code] : ''
 
+  const candidateRaw =
+    responseData?.message && responseData.message !== err?.message
+      ? responseData.message
+      : err?.message
+
   const message =
-    mappedMessage ||
-    responseData?.message ||
-    err?.message ||
-    fallbackMessage
+    mappedMessage || sanitizeErrorMessage(candidateRaw, fallbackMessage)
 
   return { message, fieldErrors, code }
 }
@@ -208,11 +211,18 @@ export const kycApi = {
   },
 
   async verifyStep1Otp(payload) {
+    const cleanOtp = String(payload?.otp || '').trim()
     if (isBackendConfigured()) {
       const res = await httpClient.post('/kyc/basic-details/verify-otp', {
-        otp: String(payload?.otp || '').trim(),
+        otp: cleanOtp,
       })
       return res?.data || res
+    }
+    if (!cleanOtp || cleanOtp !== '482910') {
+      const invalidErr = new Error('Invalid verification code. Please check and try again.')
+      invalidErr.status = 422
+      invalidErr.code = 'INVALID_OTP'
+      throw invalidErr
     }
     markMockStepComplete(1)
     return { verified: true, stepCompleted: 1 }

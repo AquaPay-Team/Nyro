@@ -34,7 +34,7 @@ export default function ProfilePassportSidebar({
                 />
               ) : (
                 <div className="w-13 h-13 rounded-full bg-gradient-to-br from-[#0F1E3D] to-[#2E489E] flex items-center justify-center text-white text-base font-bold shadow-xs">
-                  CB
+                  {String(formData?.fullName || 'NY').trim().slice(0, 2).toUpperCase()}
                 </div>
               )}
               <span className="absolute bottom-0 right-0 w-3.5 h-3.5 rounded-full bg-emerald-500 ring-2 ring-surface"></span>

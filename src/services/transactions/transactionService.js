@@ -1,13 +1,13 @@
-import { apiClient } from '../../core/http/apiClient'
+import { apiClient, isBackendConfigured } from '../../core/http/apiClient'
 import { defaultTransactions } from '../../data/dashboardData'
 
 /**
  * Production Transaction Service
- * Direct backend ledger retrieval and transaction execution with dev fallback.
+ * Direct backend ledger retrieval and transaction execution with offline dev fallback only.
  */
 export const transactionService = {
   async list({ page = 1, limit = 20, status = 'All', search = '' } = {}) {
-    try {
+    if (isBackendConfigured()) {
       const res = await apiClient.get('/transactions', {
         params: {
           page,
@@ -18,21 +18,15 @@ export const transactionService = {
       })
       const data = res?.data || res
       const items = Array.isArray(data) ? data : data?.items || data?.data || []
-      if (items.length > 0) {
-        return {
-          items,
-          total: data?.total || items.length,
-          page,
-          limit,
-        }
-      }
       return {
-        items: defaultTransactions,
-        total: defaultTransactions.length,
+        items,
+        total: data?.total ?? items.length,
         page,
         limit,
       }
-    } catch {
+    }
+
+    if (import.meta.env.DEV) {
       return {
         items: defaultTransactions,
         total: defaultTransactions.length,
@@ -40,6 +34,8 @@ export const transactionService = {
         limit,
       }
     }
+
+    return { items: [], total: 0, page, limit }
   },
 
   async create({ amount, product, type = 'credit', metadata = {} }) {

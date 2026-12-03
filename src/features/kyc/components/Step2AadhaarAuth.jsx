@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { CheckCircle2, ExternalLink, Loader2, RefreshCw, RotateCcw, ShieldCheck } from 'lucide-react'
 import { useAadhaarSession } from '../hooks/useAadhaarSession'
+import { isSafeUrl } from '../../../utils/formatters'
 
 /**
  * Step 2: DigiLocker Aadhaar Authentication.
@@ -140,7 +141,7 @@ export default function Step2AadhaarAuth({ formData, onChange, onStepComplete })
               </span>
             </button>
 
-            {aadhaar.redirectUrl && (
+            {aadhaar.redirectUrl && isSafeUrl(aadhaar.redirectUrl, { allowRelative: false }) && (
               <a
                 href={aadhaar.redirectUrl}
                 target="_blank"

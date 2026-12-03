@@ -47,7 +47,7 @@ const addAgentSchema = z.object({
     .string()
     .trim()
     .min(2, 'Name must be at least 2 characters.')
-    .regex(/^[A-Za-z\s]+$/, 'Name may contain only letters and spaces.'),
+    .regex(/^[A-Za-z\s.'-]+$/, 'Name may contain letters, spaces, dots, apostrophes, or hyphens.'),
   mobile: z
     .string()
     .trim()

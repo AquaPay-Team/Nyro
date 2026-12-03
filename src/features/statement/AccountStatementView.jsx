@@ -19,6 +19,10 @@ export default function AccountStatementView({
 }) {
   const activeStatement = statementConfig || DEFAULT_STATEMENT
   const isSettlement = activeStatement.ledgerType === 'settlement'
+  const statementLabel =
+    activeStatement.label ||
+    activeStatement.title ||
+    (isSettlement ? 'Settlement Ledger' : 'Main Ledger')
   const ledgerTitle = isSettlement
     ? 'Settlement Wallet Ledger'
     : 'Main Wallet Ledger'
@@ -29,8 +33,8 @@ export default function AccountStatementView({
   const [statusFilter, setStatusFilter] = useState('All Statuses')
   const [txnIdFilter, setTxnIdFilter] = useState('')
   const [txnTypeFilter, setTxnTypeFilter] = useState('All Types')
-  const [fromDate, setFromDate] = useState('2026-11-28')
-  const [toDate, setToDate] = useState('2026-11-30')
+  const [fromDate, setFromDate] = useState('')
+  const [toDate, setToDate] = useState('')
   const [entryFlow, setEntryFlow] = useState('all') // 'all' | 'credit' | 'debit'
   const [isFilterOpen, setIsFilterOpen] = useState(false)
   const [currentPage, setCurrentPage] = useState(1)
@@ -63,7 +67,7 @@ export default function AccountStatementView({
     } else {
       if (entryFlow !== 'all') count++
     }
-    if (fromDate !== '2026-11-28' || toDate !== '2026-11-30') count++
+    if (fromDate || toDate) count++
     return count
   }, [statusFilter, txnIdFilter, txnTypeFilter, entryFlow, isSettlement, fromDate, toDate])
 
@@ -76,48 +80,97 @@ export default function AccountStatementView({
     return () => clearTimeout(timer)
   }, [activeStatement.id, activeStatement.ledgerType])
 
-  // Initial records based on active ledger
+  // Initial records based on active ledger + custom session transactions
   const allLedgerEntries = useMemo(() => {
-    if (isSettlement) {
-      return DEFAULT_SETTLEMENT_LEDGER_ENTRIES
+    const base = isSettlement
+      ? DEFAULT_SETTLEMENT_LEDGER_ENTRIES
+      : DEFAULT_MAIN_LEDGER_ENTRIES
+    if (!Array.isArray(transactions) || transactions.length === 0) {
+      return base
     }
-    return DEFAULT_MAIN_LEDGER_ENTRIES
-  }, [isSettlement])
+    const existingIds = new Set(base.map((e) => e.txnId))
+    const extras = transactions
+      .filter((t) => t && t.txnId && !existingIds.has(t.txnId))
+      .map((t, idx) => {
+        const cleanAmt = String(t.amount || '0.00').replace(/^[+-]/, '')
+        const isCredit = t.type === 'credit' || String(t.amount || '').startsWith('+')
+        return {
+          id: t.id || `stmt-custom-${idx}`,
+          date: t.date || (t.timestamp ? String(t.timestamp).split(' ')[0] : ''),
+          time: t.time || (t.timestamp ? String(t.timestamp).split(' ')[1] : ''),
+          timestamp: t.timestamp || `${t.date || ''} ${t.time || ''}`.trim(),
+          name: t.name || 'Merchant',
+          mob: t.phone || '—',
+          type: t.product || 'Transaction',
+          txnTypeCategory: t.product || 'Transaction',
+          txnId: t.txnId,
+          amount: cleanAmt,
+          charge: t.charge || '0.00',
+          description: t.refNote || t.product || 'Ledger entry',
+          remark: t.refNote || '',
+          status: t.status || 'Success',
+          opening: t.opening || '0.00',
+          credit: isCredit ? `+ ${cleanAmt}` : '0',
+          debit: isCredit ? '0' : `- ${cleanAmt}`,
+          closing: String(t.closingBal || '0.00').replace(/[^0-9.,]/g, '') || '0.00',
+          isCredit,
+        }
+      })
+    return [...extras, ...base]
+  }, [isSettlement, transactions])
 
-  // Filter entries
+  // Filter entries including date range
   const filteredEntries = useMemo(() => {
     return allLedgerEntries.filter((row) => {
-      // 1. Status Filter
       if (statusFilter !== 'All Statuses' && row.status !== statusFilter) {
         return false
       }
 
-      // 2. Txn ID Filter
       if (txnIdFilter.trim()) {
         const queryTxn = txnIdFilter.trim().toLowerCase()
-        if (!row.txnId.toLowerCase().includes(queryTxn)) {
+        if (!String(row.txnId || '').toLowerCase().includes(queryTxn)) {
           return false
         }
       }
 
-      // 3. Transaction Type Filter (for Settlement Ledger)
       if (isSettlement && txnTypeFilter !== 'All Types') {
         if (row.txnTypeCategory !== txnTypeFilter) {
           return false
         }
       }
 
-      // 4. Entry Flow Filter (for Main Ledger)
       if (!isSettlement) {
-        if (entryFlow === 'credit' && !row.isCredit) {
-          return false
+        if (entryFlow === 'credit' && !row.isCredit) return false
+        if (entryFlow === 'debit' && row.isCredit) return false
+      }
+
+      if ((fromDate || toDate) && row.date) {
+        const parts = String(row.date).split('/')
+        let rowDateObj = null
+        if (parts.length === 3) {
+          const day = parseInt(parts[0], 10)
+          const month = parseInt(parts[1], 10)
+          let year = parseInt(parts[2], 10)
+          if (year < 100) year += 2000
+          rowDateObj = new Date(year, month - 1, day)
+        } else {
+          const parsed = new Date(row.date)
+          if (!isNaN(parsed.getTime())) rowDateObj = parsed
         }
-        if (entryFlow === 'debit' && row.isCredit) {
-          return false
+        if (rowDateObj && !isNaN(rowDateObj.getTime())) {
+          if (fromDate) {
+            const fromObj = new Date(fromDate)
+            fromObj.setHours(0, 0, 0, 0)
+            if (!isNaN(fromObj.getTime()) && rowDateObj < fromObj) return false
+          }
+          if (toDate) {
+            const toObj = new Date(toDate)
+            toObj.setHours(23, 59, 59, 999)
+            if (!isNaN(toObj.getTime()) && rowDateObj > toObj) return false
+          }
         }
       }
 
-      // 5. Search Bar Filter
       const searchTerms = search.trim().toLowerCase()
       if (searchTerms) {
         const haystack = [
@@ -145,7 +198,7 @@ export default function AccountStatementView({
 
       return true
     })
-  }, [allLedgerEntries, statusFilter, txnIdFilter, txnTypeFilter, entryFlow, isSettlement, search])
+  }, [allLedgerEntries, statusFilter, txnIdFilter, txnTypeFilter, entryFlow, isSettlement, fromDate, toDate, search])
 
   // Calculate totals
   const totalCredits = useMemo(() => {
@@ -180,8 +233,8 @@ export default function AccountStatementView({
     setStatusFilter('All Statuses')
     setTxnIdFilter('')
     setTxnTypeFilter('All Types')
-    setFromDate('2026-11-28')
-    setToDate('2026-11-30')
+    setFromDate('')
+    setToDate('')
     setEntryFlow('all')
     setCurrentPage(1)
     onShowToast?.('Filters reset')
@@ -241,7 +294,7 @@ export default function AccountStatementView({
     ])
 
     exportToCsv({
-      filename: `${activeStatement.label.replace(/\s+/g, '_')}_${new Date().toISOString().slice(0, 10)}.csv`,
+      filename: `${statementLabel.replace(/\s+/g, '_')}_${new Date().toISOString().slice(0, 10)}.csv`,
       headers,
       rows,
     })
@@ -252,7 +305,7 @@ export default function AccountStatementView({
     <div className="space-y-6 relative">
       {/* Top Header Summary Component */}
       <LedgerHeader
-        breadcrumbLabel={activeStatement.label}
+        breadcrumbLabel={statementLabel}
         title={ledgerTitle}
         count={filteredEntries.length}
         isSettlement={isSettlement}
@@ -310,7 +363,7 @@ export default function AccountStatementView({
           onCopy={copyToClipboard}
           isLoading={isLoading}
           isSettlement={isSettlement}
-          emptyMessage={`No active ${activeStatement.label.toLowerCase()} entries found matching criteria`}
+          emptyMessage={`No active ${statementLabel.toLowerCase()} entries found matching criteria`}
         />
 
         {/* Pagination Component */}

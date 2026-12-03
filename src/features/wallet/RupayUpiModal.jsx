@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
 export default function RupayUpiModal({ isOpen, onClose, onSubmitEntry, onShowToast }) {
   const [formData, setFormData] = useState({
@@ -9,42 +9,90 @@ export default function RupayUpiModal({ isOpen, onClose, onSubmitEntry, onShowTo
     vendor: 'VD',
     slipFileName: '',
   })
+  const [formError, setFormError] = useState('')
+  const [isSubmitting, setIsSubmitting] = useState(false)
 
   const vendors = ['VD', 'Arthsetu', 'TRINETRA', 'DD INFO', 'BHAVYA']
+
+  useEffect(() => {
+    if (!isOpen) return undefined
+    const handleEsc = (e) => {
+      if (e.key === 'Escape' && !isSubmitting) onClose?.()
+    }
+    window.addEventListener('keydown', handleEsc)
+    return () => window.removeEventListener('keydown', handleEsc)
+  }, [isOpen, isSubmitting, onClose])
 
   if (!isOpen) return null
 
   const handleChange = (e) => {
     const { name, value } = e.target
+    setFormError('')
     setFormData((prev) => ({ ...prev, [name]: value }))
   }
 
   const handleFileChange = (e) => {
     const file = e.target.files?.[0]
+    setFormError('')
     setFormData((prev) => ({ ...prev, slipFileName: file ? file.name : '' }))
   }
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault()
-    if (!formData.amount || parseFloat(formData.amount) <= 0) {
+    if (isSubmitting) return
+    if (formData.name.trim().length < 2) {
+      setFormError('Please enter a valid account name.')
+      return
+    }
+    if (!/^\d{10}$/.test(formData.mobile.trim())) {
+      setFormError('Please enter a valid 10-digit mobile number.')
+      return
+    }
+    const amt = parseFloat(formData.amount)
+    if (!Number.isFinite(amt) || amt <= 0) {
+      setFormError('Please enter a valid positive amount.')
       onShowToast?.('Please enter a valid amount')
       return
     }
-    onSubmitEntry?.({
-      amount: parseFloat(formData.amount).toFixed(2),
-      product: `Rupay UPI Load (${formData.vendor})`,
-    })
-    onShowToast?.(`Rupay UPI Load Request of ₹${formData.amount} submitted successfully!`)
-    onClose()
+    if (formData.utr.trim().length < 6) {
+      setFormError('Please enter a valid UTR reference (minimum 6 characters).')
+      return
+    }
+    if (!formData.slipFileName) {
+      setFormError('Please upload the payment slip receipt.')
+      return
+    }
+    setIsSubmitting(true)
+    try {
+      await onSubmitEntry?.({
+        amount: amt.toFixed(2),
+        product: `Rupay UPI Load (${formData.vendor})`,
+      })
+      onShowToast?.(`Rupay UPI Load Request of ₹${amt.toFixed(2)} submitted successfully!`)
+      onClose?.()
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F1E3D]/60 backdrop-blur-[3px] p-3 sm:p-5 overflow-y-auto">
-      <div className="bg-surface border border-borderDefault rounded-2xl max-w-4xl w-full shadow-2xl overflow-hidden my-auto animate-fade-in">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F1E3D]/60 backdrop-blur-[3px] p-3 sm:p-5 overflow-y-auto"
+      onClick={() => !isSubmitting && onClose?.()}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="rupay-upi-modal-title"
+        onClick={(e) => e.stopPropagation()}
+        className="bg-surface border border-borderDefault rounded-2xl max-w-4xl w-full shadow-2xl overflow-hidden my-auto animate-fade-in"
+      >
         {/* Top Header */}
         <div className="px-6 py-4 border-b border-borderSubtle flex items-center justify-between bg-subtle/50">
           <div className="flex items-center gap-2">
-            <h2 className="text-[17px] font-bold text-inkPrimary">Dashboard</h2>
+            <h2 id="rupay-upi-modal-title" className="text-[17px] font-bold text-inkPrimary">
+              Rupay UPI Load Request
+            </h2>
             <span className="text-inkMuted text-xs">·</span>
             <span className="text-xs font-semibold text-brand">Rupay UPI Report</span>
           </div>
@@ -160,7 +208,12 @@ export default function RupayUpiModal({ isOpen, onClose, onSubmitEntry, onShowTo
                 <div className="flex items-center gap-2">
                   <label className="px-3 py-1.5 rounded-lg bg-subtle border border-borderDefault text-xs font-semibold text-inkPrimary hover:bg-surface hover:border-slate-300 cursor-pointer shadow-2xs transition-colors">
                     Choose File
-                    <input type="file" onChange={handleFileChange} className="hidden" accept="image/*,.pdf" />
+                    <input
+                    type="file"
+                    onChange={handleFileChange}
+                    className="hidden"
+                    accept="image/png,image/jpeg,image/webp,.pdf"
+                  />
                   </label>
                   <span className="text-xs text-inkMuted truncate max-w-[200px]">
                     {formData.slipFileName || 'No file chosen'}
@@ -168,10 +221,17 @@ export default function RupayUpiModal({ isOpen, onClose, onSubmitEntry, onShowTo
                 </div>
               </div>
 
+              {formError && (
+                <p role="alert" className="text-xs font-medium text-rose-600 dark:text-rose-400">
+                  {formError}
+                </p>
+              )}
+
               <div className="pt-2">
                 <button
                   type="submit"
-                  className="w-full h-10 rounded-lg text-xs font-bold text-white bg-[#2E489E] hover:bg-[#243C88] shadow-sm hover:shadow-md transition-all active:scale-[0.99] cursor-pointer"
+                  disabled={isSubmitting}
+                  className="w-full h-10 rounded-lg text-xs font-bold text-white bg-[#2E489E] hover:bg-[#243C88] shadow-sm hover:shadow-md transition-all active:scale-[0.99] cursor-pointer disabled:opacity-60"
                 >
                   Submit Request
                 </button>

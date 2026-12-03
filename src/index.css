@@ -19,6 +19,20 @@
   --color-s3: var(--s3);
   --color-s4: var(--s4);
 
+  --color-canvas: var(--bg-canvas);
+  --color-surface: var(--bg-surface);
+  --color-subtle: var(--bg-subtle);
+  --color-borderDefault: var(--border-default);
+  --color-borderSubtle: var(--border-subtle);
+  --color-brand: var(--brand-primary);
+  --color-brandHover: var(--brand-primary-hover);
+  --color-brandTint: var(--brand-tint);
+  --color-brandNavy: var(--brand-navy);
+  --color-brandAccent: var(--brand-accent);
+  --color-inkPrimary: var(--text-primary);
+  --color-inkSecondary: var(--text-secondary);
+  --color-inkMuted: var(--text-muted);
+
   --text-caption: 0.75rem;
   --text-body-sm: 0.8125rem;
   --text-body: 0.875rem;

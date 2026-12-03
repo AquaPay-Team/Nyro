@@ -1,9 +1,39 @@
+const FORMULA_PREFIX_RE = /^[=+\-@\t\r]/
+
+/**
+ * Escapes a single CSV cell and neutralizes Excel/Sheets formula injection.
+ */
+export function escapeCsvCell(value) {
+  let str = String(value ?? '')
+  if (FORMULA_PREFIX_RE.test(str)) {
+    str = `'${str}`
+  }
+  return `"${str.replace(/"/g, '""')}"`
+}
+
+/**
+ * Validates that a URL is either a root-relative path or uses http(s):.
+ */
+export function isSafeUrl(rawUrl, { allowRelative = true } = {}) {
+  const value = String(rawUrl || '').trim()
+  if (!value) return false
+  if (allowRelative && value.startsWith('/') && !value.startsWith('//')) {
+    return true
+  }
+  try {
+    const parsed = new URL(value)
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:'
+  } catch {
+    return false
+  }
+}
+
 /**
  * Export tabular rows as a downloadable CSV file.
  */
 export function exportToCsv({ filename, headers, rows }) {
   const csv = [headers, ...rows]
-    .map((r) => r.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','))
+    .map((r) => r.map((v) => escapeCsvCell(v)).join(','))
     .join('\n')
 
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
@@ -11,7 +41,9 @@ export function exportToCsv({ filename, headers, rows }) {
   const link = document.createElement('a')
   link.href = url
   link.download = filename
+  document.body.appendChild(link)
   link.click()
+  document.body.removeChild(link)
   URL.revokeObjectURL(url)
 }
 

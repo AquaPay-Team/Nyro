@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect } from 'react'
+import { isBackendConfigured } from '../../core/http/apiClient'
 import { exportToCsv } from '../../utils/formatters'
 import ReportHeader from './components/ReportHeader'
 import ReportToolbar from './components/ReportToolbar'
@@ -84,9 +85,9 @@ export default function TransactionReportView({
     return () => clearTimeout(timer)
   }, [activeReport.id, activeReport.reportType])
 
-  // Merge authentic screenshot reports with any passed transactions
+  // Merge demo defaults only in offline dev mode; never prepend mock rows onto backend responses
   const baseTransactions = useMemo(() => {
-    const defaults = DEFAULT_TRANSACTION_REPORTS
+    const defaults = !isBackendConfigured() && import.meta.env.DEV ? DEFAULT_TRANSACTION_REPORTS : []
     if (!Array.isArray(transactions) || transactions.length === 0) {
       return defaults
     }

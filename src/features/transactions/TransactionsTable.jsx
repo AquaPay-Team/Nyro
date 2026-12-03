@@ -25,6 +25,7 @@ export default function TransactionsTable({
   searchQuery,
   statusFilter = 'All',
   onStatusFilterChange,
+  onRefresh,
   onShowToast,
   isLoading = false,
 }) {
@@ -125,13 +126,15 @@ export default function TransactionsTable({
 
   const copyText = (text, label = 'TXN ID', e) => {
     e?.stopPropagation()
-    navigator.clipboard?.writeText(text).then(
+    if (!text) return
+    navigator.clipboard?.writeText(String(text)).then(
       () => onShowToast?.(`Copied ${label}: ${text}`),
       () => onShowToast?.(`Copied ${label}: ${text}`)
     )
   }
 
   const handleReload = () => {
+    onRefresh?.()
     setLastUpdated('just now')
     onShowToast?.('Transactions refreshed')
   }

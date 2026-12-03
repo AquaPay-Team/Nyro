@@ -24,7 +24,6 @@ import { sanitizeErrorMessage } from './utils/errorHandler'
 import { FullAppSkeleton } from './components/common/SkeletonLoaders'
 
 const ServiceModal = lazy(() => import('./features/transactions/ServiceModal'))
-const ProfileModal = lazy(() => import('./features/profile/ProfileModal'))
 const RupayUpiModal = lazy(() => import('./features/wallet/RupayUpiModal'))
 
 export default function App() {
@@ -51,7 +50,6 @@ export default function App() {
   const [searchQuery, setSearchQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState('All')
   const [modalService, setModalService] = useState(null)
-  const [isProfileOpen, setIsProfileOpen] = useState(false)
   const [isRupayModalOpen, setIsRupayModalOpen] = useState(false)
   const [isAppLoading, setIsAppLoading] = useState(true)
 
@@ -187,16 +185,16 @@ export default function App() {
     onFilterChange: (filter) => {
       if (filter === 'Commission') {
         const commReport = {
-          id: 'rep-comm',
+          id: isAdmin ? 'admin-rep-comm' : 'rep-comm',
           label: 'Commission Report',
           reportType: 'comm',
           title: 'Commission Report',
         }
         setCurrentReport(commReport)
-        navigate(`${PATHS.USER_REPORTS}?type=comm`)
+        navigate(`${isAdmin ? PATHS.ADMIN_REPORTS : PATHS.USER_REPORTS}?type=comm`)
       } else {
         setStatusFilter(filter)
-        navigate(PATHS.USER_DASHBOARD)
+        navigate(isAdmin ? PATHS.ADMIN_DASHBOARD : PATHS.USER_DASHBOARD)
       }
     },
     onOpenModal: (svc) => setModalService(svc),
@@ -247,14 +245,6 @@ export default function App() {
             serviceName={modalService || ''}
             onClose={() => setModalService(null)}
             onSubmitEntry={handleCreateTransaction}
-          />
-        )}
-
-        {isProfileOpen && (
-          <ProfileModal
-            isOpen={isProfileOpen}
-            onClose={() => setIsProfileOpen(false)}
-            onShowToast={showToast}
           />
         )}
 
