@@ -9,6 +9,13 @@ const BUSINESS_TYPES = [
   'Partnership / LLP',
 ]
 
+const normalizeIndianMobile = (rawPhone) => {
+  const compact = String(rawPhone || '')
+    .trim()
+    .replace(/[\s()-]/g, '')
+  return compact.replace(/^(?:\+?91)(?=\d{10}$)/, '')
+}
+
 /**
  * Step 1 (Phase A): Basic Business & Contact Details Form.
  * Validates locally -> PUT /kyc/basic-details -> triggers OTP phase.
@@ -27,7 +34,8 @@ export default function Step1BasicDetails({
     if (!formData.fullName || formData.fullName.trim().length < 2) {
       errors.fullName = 'Full name must be at least 2 characters.'
     }
-    if (!/^\d{10}$/.test(String(formData.phone || '').trim())) {
+    const normalizedPhone = normalizeIndianMobile(formData.phone)
+    if (!/^\d{10}$/.test(normalizedPhone)) {
       errors.phone = 'Enter a valid 10-digit mobile number.'
     }
     if (!/^\S+@\S+\.\S+$/.test(String(formData.email || '').trim())) {
@@ -52,7 +60,7 @@ export default function Step1BasicDetails({
     try {
       const payload = {
         fullName: formData.fullName.trim(),
-        phone: formData.phone.trim(),
+        phone: normalizeIndianMobile(formData.phone),
         email: formData.email.trim(),
         businessType: formData.businessType || 'Sole Proprietorship',
         shopAddress: formData.shopAddress.trim(),

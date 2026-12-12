@@ -389,8 +389,15 @@ export const kycApi = {
 
   async getMediaStatus() {
     if (isBackendConfigured()) {
-      // Backend does not expose GET /kyc/media/status; derive media step state cleanly
-      return { media: {} }
+      try {
+        const res = await httpClient.get('/kyc/media/status')
+        return res?.data || res
+      } catch (err) {
+        if (err?.status === 404) {
+          return { media: {} }
+        }
+        if (!shouldUseOfflineFallback(err)) throw err
+      }
     }
     return { media: { ...mockKycCase.media } }
   },

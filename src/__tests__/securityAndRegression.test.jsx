@@ -108,15 +108,26 @@ describe('Frontend Audit Security & Regression Suite', () => {
     expect(await screen.findByText('No transfer return records found')).toBeTruthy()
   })
 
-  it('FE-010: RupayUpiView validates Name, Mobile, UTR, and Slip before submission', async () => {
+  it('FE-010: RupayUpiView omits Name, Mobile, QR Vendor, renders real UPI QR, and validates Amount, UTR, and Slip', async () => {
     const onSubmitEntry = vi.fn()
     render(<RupayUpiView onBackToDashboard={() => {}} onSubmitEntry={onSubmitEntry} onShowToast={() => {}} />)
     expect(screen.getByRole('heading', { level: 1, name: 'Rupay UPI Load Request' })).toBeTruthy()
+    expect(document.querySelector('input[name="name"]')).toBeNull()
+    expect(document.querySelector('input[name="mobile"]')).toBeNull()
+    expect(screen.queryByText(/QR Vendor/i)).toBeNull()
+
+    const qrImg = screen.getByRole('img', { name: /UPI Payment QR Code for 9725509355@timecosmos/i })
+    expect(qrImg.getAttribute('data-upi-uri')).toBe(
+      'upi://pay?pa=9725509355@timecosmos&pn=VD%20CHAMPION%20PRIVATE%20LIMITED&cu=INR',
+    )
 
     fireEvent.change(document.querySelector('input[name="amount"]'), { target: { value: '500' } })
+    expect(qrImg.getAttribute('data-upi-uri')).toBe(
+      'upi://pay?pa=9725509355@timecosmos&pn=VD%20CHAMPION%20PRIVATE%20LIMITED&cu=INR&am=500.00',
+    )
     fireEvent.click(screen.getByRole('button', { name: 'Submit Request' }))
 
-    expect(screen.getByRole('alert').textContent).toMatch(/valid account\/depositor name/i)
+    expect(screen.getByRole('alert').textContent).toMatch(/valid UTR reference/i)
     expect(onSubmitEntry).not.toHaveBeenCalled()
   })
 

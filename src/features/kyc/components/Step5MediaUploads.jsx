@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { toast } from 'sonner'
 import {
   AlertCircle,
@@ -7,7 +7,6 @@ import {
   Camera,
   CheckCircle2,
   Loader2,
-  Lock,
   Store,
   UploadCloud,
   Video,
@@ -22,13 +21,13 @@ const ASSET_CARDS = [
     key: MEDIA_ASSET_TYPES.SELFIE,
     title: '1. Signatory Photo (Selfie)',
     description: 'Clear passport-style photo or selfie of the authorized merchant.',
-    accept: 'image/*',
+    accept: 'image/jpeg,image/png,image/webp,image/*',
     icon: Camera,
   },
   {
     key: MEDIA_ASSET_TYPES.CONSENT_VIDEO,
     title: '2. Consent Video Clip',
-    description: 'Upload a short consent clip or record live using the recorder below.',
+    description: 'Read the user consent declaration aloud and record live or upload a video in the media player below.',
     accept: 'video/*',
     icon: Video,
   },
@@ -36,7 +35,7 @@ const ASSET_CARDS = [
     key: MEDIA_ASSET_TYPES.SHOP_IMAGE,
     title: '3. Commercial Premise Photo',
     description: 'Exterior/interior photo of your shop or merchant desk counter.',
-    accept: 'image/*',
+    accept: 'image/jpeg,image/png,image/webp,image/*',
     icon: Store,
   },
 ]
@@ -46,6 +45,7 @@ const ASSET_CARDS = [
  */
 export default function Step5MediaUploads({
   applicantName,
+  businessType,
   lockedBeforeStep = 1,
   onPrev,
   onNext,
@@ -53,6 +53,7 @@ export default function Step5MediaUploads({
 }) {
   const [mediaMap, setMediaMap] = useState(() => currentMediaState({}))
   const [isLoadingStatus, setIsLoadingStatus] = useState(true)
+  const localObjectUrlsRef = useRef({})
 
   useEffect(() => {
     let active = true
@@ -72,14 +73,33 @@ export default function Step5MediaUploads({
     }
   }, [])
 
+  useEffect(() => {
+    const urlsMap = localObjectUrlsRef.current
+    return () => {
+      Object.values(urlsMap).forEach((url) => {
+        if (url) URL.revokeObjectURL(url)
+      })
+    }
+  }, [])
+
   const uploadSingleAsset = async (assetType, file) => {
     if (!file) return
+
+    let nextLocalUrl = ''
+    if (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+      if (localObjectUrlsRef.current[assetType]) {
+        URL.revokeObjectURL(localObjectUrlsRef.current[assetType])
+      }
+      nextLocalUrl = URL.createObjectURL(file)
+      localObjectUrlsRef.current[assetType] = nextLocalUrl
+    }
+
     setMediaMap((prev) => ({
       ...prev,
       [assetType]: {
         status: MEDIA_UPLOAD_STATES.UPLOADING,
         fileName: file.name,
-        url: '',
+        url: nextLocalUrl || prev[assetType]?.url || '',
         error: '',
       },
     }))
@@ -92,7 +112,7 @@ export default function Step5MediaUploads({
           [assetType]: {
             status: MEDIA_UPLOAD_STATES.UPLOADED,
             fileName: res?.fileName || file.name,
-            url: res?.url || '',
+            url: nextLocalUrl || res?.url || prev[assetType]?.url || '',
             error: '',
           },
         }
@@ -122,10 +142,6 @@ export default function Step5MediaUploads({
   const allUploaded = Object.values(mediaMap).every(
     (item) => item.status === MEDIA_UPLOAD_STATES.UPLOADED
   )
-  const selfieUploaded =
-    mediaMap[MEDIA_ASSET_TYPES.SELFIE]?.status === MEDIA_UPLOAD_STATES.UPLOADED
-  const videoUploaded =
-    mediaMap[MEDIA_ASSET_TYPES.CONSENT_VIDEO]?.status === MEDIA_UPLOAD_STATES.UPLOADED
 
   return (
     <div className="space-y-5">
@@ -134,7 +150,7 @@ export default function Step5MediaUploads({
           Step 5: Media Uploads &amp; Live Video KYC
         </h2>
         <p className="text-xs mt-0.5" style={{ color: 'var(--nyro-text-muted)' }}>
-          Complete in sequence: 1. Upload Selfie → 2. Record Live Video KYC → 3. Upload Shop Photo.
+          Upload all 3 required verification media items: 1. Selfie → 2. Consent Video → 3. Shop Photo.
         </p>
       </div>
 
@@ -151,20 +167,12 @@ export default function Step5MediaUploads({
             const isUploading = assetState.status === MEDIA_UPLOAD_STATES.UPLOADING
             const isUploaded = assetState.status === MEDIA_UPLOAD_STATES.UPLOADED
             const isFailed = assetState.status === MEDIA_UPLOAD_STATES.FAILED
-            const isCardLocked =
-              (card.key === MEDIA_ASSET_TYPES.CONSENT_VIDEO && !selfieUploaded && !isUploaded) ||
-              (card.key === MEDIA_ASSET_TYPES.SHOP_IMAGE && !videoUploaded && !isUploaded)
-            const lockHint =
-              card.key === MEDIA_ASSET_TYPES.CONSENT_VIDEO
-                ? 'Upload your Selfie above first to open the Live Video KYC camera.'
-                : 'Complete your Live Video KYC above first to unlock Shop Photo upload.'
+            const isConsentVideoCard = card.key === MEDIA_ASSET_TYPES.CONSENT_VIDEO
 
             return (
               <div
                 key={card.key}
-                className={`rounded-2xl border p-4 space-y-3 transition-opacity ${
-                  isCardLocked ? 'opacity-65' : ''
-                }`}
+                className="rounded-2xl border p-4 space-y-3 transition-opacity"
                 style={{
                   backgroundColor: 'var(--nyro-surface)',
                   borderColor: isUploaded
@@ -190,7 +198,7 @@ export default function Step5MediaUploads({
                         {card.title}
                       </h3>
                       <p className="text-xs mt-0.5" style={{ color: 'var(--nyro-text-muted)' }}>
-                        {isCardLocked ? lockHint : card.description}
+                        {card.description}
                       </p>
                       {assetState.fileName && (
                         <p className="text-[11px] mt-1 font-medium" style={{ color: 'var(--nyro-accent)' }}>
@@ -207,6 +215,18 @@ export default function Step5MediaUploads({
                   </div>
 
                   <div className="flex items-center gap-2">
+                    {!isConsentVideoCard && isUploaded && assetState.url && (
+                      <img
+                        src={assetState.url}
+                        alt={card.title}
+                        onError={(e) => {
+                          e.currentTarget.style.display = 'none'
+                        }}
+                        className="w-12 h-12 rounded-lg object-cover border"
+                        style={{ borderColor: 'var(--nyro-border)' }}
+                      />
+                    )}
+
                     {isUploaded && (
                       <span
                         className="inline-flex items-center gap-1 text-xs font-semibold"
@@ -217,19 +237,7 @@ export default function Step5MediaUploads({
                       </span>
                     )}
 
-                    {isCardLocked ? (
-                      <span
-                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-semibold cursor-not-allowed"
-                        style={{
-                          borderColor: 'var(--nyro-border)',
-                          backgroundColor: 'var(--nyro-elevated)',
-                          color: 'var(--nyro-text-muted)',
-                        }}
-                      >
-                        <Lock className="w-3.5 h-3.5" />
-                        <span>Locked</span>
-                      </span>
-                    ) : (
+                    {!isConsentVideoCard ? (
                       <label
                         className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border text-xs font-semibold cursor-pointer transition-colors"
                         style={{
@@ -249,21 +257,24 @@ export default function Step5MediaUploads({
                         <input
                           type="file"
                           accept={card.accept}
-                          disabled={isUploading || isCardLocked}
+                          disabled={isUploading}
                           onChange={(e) => {
                             const file = e.target.files?.[0]
+                            e.target.value = ''
                             if (file) uploadSingleAsset(card.key, file)
                           }}
                           className="hidden"
                         />
                       </label>
-                    )}
+                    ) : null}
                   </div>
                 </div>
 
-                {card.key === MEDIA_ASSET_TYPES.CONSENT_VIDEO && !isCardLocked && (
+                {isConsentVideoCard && (
                   <LiveVideoKycRecorder
                     applicantName={applicantName}
+                    businessType={businessType}
+                    uploadedMedia={assetState}
                     onCaptureComplete={(file) => uploadSingleAsset(MEDIA_ASSET_TYPES.CONSENT_VIDEO, file)}
                   />
                 )}

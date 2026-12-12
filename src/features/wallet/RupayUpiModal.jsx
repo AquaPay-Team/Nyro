@@ -1,18 +1,14 @@
 import { useEffect, useState } from 'react'
+import UpiQrCode from './components/UpiQrCode'
 
 export default function RupayUpiModal({ isOpen, onClose, onSubmitEntry, onShowToast }) {
   const [formData, setFormData] = useState({
-    name: '',
-    mobile: '',
     amount: '',
     utr: '',
-    vendor: 'VD',
     slipFileName: '',
   })
   const [formError, setFormError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
-
-  const vendors = ['VD', 'Arthsetu', 'TRINETRA', 'DD INFO', 'BHAVYA']
 
   useEffect(() => {
     if (!isOpen) return undefined
@@ -40,14 +36,6 @@ export default function RupayUpiModal({ isOpen, onClose, onSubmitEntry, onShowTo
   const handleSubmit = async (e) => {
     e.preventDefault()
     if (isSubmitting) return
-    if (formData.name.trim().length < 2) {
-      setFormError('Please enter a valid account name.')
-      return
-    }
-    if (!/^\d{10}$/.test(formData.mobile.trim())) {
-      setFormError('Please enter a valid 10-digit mobile number.')
-      return
-    }
     const amt = parseFloat(formData.amount)
     if (!Number.isFinite(amt) || amt <= 0) {
       setFormError('Please enter a valid positive amount.')
@@ -66,7 +54,7 @@ export default function RupayUpiModal({ isOpen, onClose, onSubmitEntry, onShowTo
     try {
       await onSubmitEntry?.({
         amount: amt.toFixed(2),
-        product: `Rupay UPI Load (${formData.vendor})`,
+        product: 'Rupay UPI Load',
       })
       onShowToast?.(`Rupay UPI Load Request of ₹${amt.toFixed(2)} submitted successfully!`)
       onClose?.()
@@ -124,31 +112,6 @@ export default function RupayUpiModal({ isOpen, onClose, onSubmitEntry, onShowTo
 
             <form onSubmit={handleSubmit} className="space-y-3.5">
               <div>
-                <label className="block text-[12px] font-semibold text-inkSecondary mb-1">Name</label>
-                <input
-                  type="text"
-                  name="name"
-                  value={formData.name}
-                  onChange={handleChange}
-                  placeholder="Name"
-                  className="w-full h-9.5 px-3 rounded-lg bg-subtle border border-borderDefault text-[13px] text-inkPrimary placeholder:text-inkMuted focus:outline-none focus:bg-surface focus:border-brand focus:ring-1 focus:ring-brand/20"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[12px] font-semibold text-inkSecondary mb-1">Mobile Number</label>
-                <input
-                  type="tel"
-                  name="mobile"
-                  value={formData.mobile}
-                  onChange={handleChange}
-                  placeholder="10-digit mobile number"
-                  maxLength={10}
-                  className="w-full h-9.5 px-3 rounded-lg bg-subtle border border-borderDefault text-[13px] text-inkPrimary placeholder:text-inkMuted focus:outline-none focus:bg-surface focus:border-brand focus:ring-1 focus:ring-brand/20"
-                />
-              </div>
-
-              <div>
                 <label className="block text-[12px] font-semibold text-inkSecondary mb-1">Amount</label>
                 <div className="relative">
                   <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-inkMuted font-semibold text-sm">₹</span>
@@ -176,31 +139,6 @@ export default function RupayUpiModal({ isOpen, onClose, onSubmitEntry, onShowTo
                   placeholder="Unique Transaction Reference"
                   className="w-full h-9.5 px-3 rounded-lg bg-subtle border border-borderDefault text-[13px] text-inkPrimary placeholder:text-inkMuted focus:outline-none focus:bg-surface focus:border-brand focus:ring-1 focus:ring-brand/20"
                 />
-              </div>
-
-              <div>
-                <label className="block text-[12px] font-semibold text-inkSecondary mb-1.5">
-                  QR Vendor <span className="text-red-500">*</span>
-                </label>
-                <div className="grid grid-cols-3 gap-2">
-                  {vendors.map((vendor) => {
-                    const isSelected = formData.vendor === vendor
-                    return (
-                      <button
-                        key={vendor}
-                        type="button"
-                        onClick={() => setFormData((prev) => ({ ...prev, vendor }))}
-                        className={`h-9 rounded-lg text-xs font-semibold border flex items-center justify-center transition-all duration-200 cursor-pointer ${
-                          isSelected
-                            ? 'bg-surface text-inkPrimary border-slate-400 dark:border-slate-500 font-bold shadow-xs'
-                            : 'bg-subtle text-inkSecondary border-borderDefault hover:bg-surface hover:text-inkPrimary hover:border-slate-300 dark:hover:border-slate-600 hover:shadow-xs'
-                        }`}
-                      >
-                        {vendor}
-                      </button>
-                    )
-                  })}
-                </div>
               </div>
 
               <div>
@@ -262,57 +200,15 @@ export default function RupayUpiModal({ isOpen, onClose, onSubmitEntry, onShowTo
                   9725509355@timecosmos
                 </p>
 
-                {/* QR Code SVG Visual */}
+                {/* Scannable UPI QR Code Visual */}
                 <div className="my-4 flex justify-center">
-                  <div className="p-2.5 bg-white rounded-xl border border-slate-200 shadow-xs inline-block">
-                    <svg className="w-40 h-40" viewBox="0 0 100 100" fill="currentColor">
-                      {/* Top-Left Position Detection Pattern */}
-                      <rect x="5" y="5" width="28" height="28" fill="#0F1E3D" rx="4" />
-                      <rect x="10" y="10" width="18" height="18" fill="white" rx="2" />
-                      <rect x="14" y="14" width="10" height="10" fill="#0F1E3D" rx="1.5" />
-
-                      {/* Top-Right Position Detection Pattern */}
-                      <rect x="67" y="5" width="28" height="28" fill="#0F1E3D" rx="4" />
-                      <rect x="72" y="10" width="18" height="18" fill="white" rx="2" />
-                      <rect x="76" y="14" width="10" height="10" fill="#0F1E3D" rx="1.5" />
-
-                      {/* Bottom-Left Position Detection Pattern */}
-                      <rect x="5" y="67" width="28" height="28" fill="#0F1E3D" rx="4" />
-                      <rect x="10" y="72" width="18" height="18" fill="white" rx="2" />
-                      <rect x="14" y="76" width="10" height="10" fill="#0F1E3D" rx="1.5" />
-
-                      {/* Data Pattern Modules */}
-                      <rect x="38" y="8" width="5" height="5" fill="#0F1E3D" />
-                      <rect x="48" y="8" width="5" height="5" fill="#0F1E3D" />
-                      <rect x="58" y="8" width="5" height="5" fill="#0F1E3D" />
-
-                      <rect x="8" y="38" width="5" height="5" fill="#0F1E3D" />
-                      <rect x="18" y="38" width="5" height="5" fill="#0F1E3D" />
-                      <rect x="28" y="38" width="5" height="5" fill="#0F1E3D" />
-
-                      <rect x="38" y="38" width="24" height="24" fill="#059669" rx="3" />
-                      <rect x="42" y="42" width="16" height="16" fill="white" rx="2" />
-                      <path d="M47 50h6M50 47v6" stroke="#059669" strokeWidth="2.5" strokeLinecap="round" />
-
-                      <rect x="67" y="38" width="6" height="6" fill="#0F1E3D" />
-                      <rect x="78" y="38" width="6" height="6" fill="#0F1E3D" />
-                      <rect x="89" y="38" width="6" height="6" fill="#0F1E3D" />
-
-                      <rect x="38" y="67" width="6" height="6" fill="#0F1E3D" />
-                      <rect x="48" y="67" width="6" height="6" fill="#0F1E3D" />
-                      <rect x="58" y="67" width="6" height="6" fill="#0F1E3D" />
-                      <rect x="67" y="67" width="6" height="6" fill="#0F1E3D" />
-                      <rect x="78" y="67" width="6" height="6" fill="#0F1E3D" />
-
-                      <rect x="38" y="78" width="6" height="6" fill="#0F1E3D" />
-                      <rect x="58" y="78" width="6" height="6" fill="#0F1E3D" />
-                      <rect x="67" y="78" width="6" height="6" fill="#0F1E3D" />
-                      <rect x="89" y="78" width="6" height="6" fill="#0F1E3D" />
-
-                      <rect x="48" y="89" width="6" height="6" fill="#0F1E3D" />
-                      <rect x="67" y="89" width="6" height="6" fill="#0F1E3D" />
-                      <rect x="78" y="89" width="6" height="6" fill="#0F1E3D" />
-                    </svg>
+                  <div className="p-2 bg-white rounded-xl border border-slate-200 shadow-xs inline-block">
+                    <UpiQrCode
+                      pa="9725509355@timecosmos"
+                      pn="VD CHAMPION PRIVATE LIMITED"
+                      amount={formData.amount}
+                      className="w-40 h-40"
+                    />
                   </div>
                 </div>
 

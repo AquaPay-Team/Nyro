@@ -200,6 +200,7 @@ export default function KycVerificationPage() {
               {kyc.currentStep === 5 && (
                 <Step5MediaUploads
                   applicantName={kyc.formData.fullName}
+                  businessType={kyc.formData.businessType}
                   lockedBeforeStep={kyc.lockedBeforeStep}
                   onPrev={() => kyc.goToStep(4)}
                   onNext={() => kyc.setCurrentStep(6)}

@@ -5,6 +5,7 @@ import { AuthContext } from '../core/auth/AuthProvider'
 import KycVerificationPage from '../pages/kyc/KycVerificationPage'
 import Step2AadhaarAuth from '../features/kyc/components/Step2AadhaarAuth'
 import Step3PanVerification from '../features/kyc/components/Step3PanVerification'
+import Step5MediaUploads from '../features/kyc/components/Step5MediaUploads'
 import { KYC_STATUSES } from '../features/kyc/model/kycStatus'
 import { kycApi, resetMockKycCase } from '../features/kyc/api/kycApi'
 
@@ -219,5 +220,178 @@ describe('KycVerificationPage', () => {
     })
 
     panSpy.mockRestore()
+  })
+
+  it('accepts backend-locked +91 prefixed mobile numbers in Step 1 Basic Merchant Details', async () => {
+    const getStatusSpy = vi.spyOn(kycApi, 'getStatus').mockResolvedValue({
+      hasCase: true,
+      status: KYC_STATUSES.PENDING,
+      completedSteps: [],
+      currentStep: 1,
+      formData: {
+        fullName: 'Viral',
+        phone: '+917412932565',
+        email: 'viral1@gmail.com',
+        businessType: 'Sole Proprietorship',
+        shopAddress: 'RAJAI COLONY JALORE CHORAYA SUMERPUR',
+      },
+    })
+    const saveSpy = vi.spyOn(kycApi, 'saveBasicDetails').mockResolvedValue({ success: true })
+    const otpSpy = vi.spyOn(kycApi, 'requestStep1Otp').mockResolvedValue({ success: true })
+
+    renderKycPage({ kycStatus: KYC_STATUSES.PENDING })
+
+    expect(await screen.findByText('Step 1: Basic Merchant Details')).toBeTruthy()
+    expect(screen.getByLabelText(/Mobile Number/i).value).toBe('+917412932565')
+
+    fireEvent.click(screen.getByRole('button', { name: /Continue to Step 2/i }))
+
+    expect(await screen.findByText('Verify Contact Details (OTP)', {}, { timeout: 8000 })).toBeTruthy()
+    expect(screen.queryByText(/Enter a valid 10-digit mobile number/i)).toBeNull()
+    expect(saveSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        phone: '7412932565',
+      }),
+    )
+
+    getStatusSpy.mockRestore()
+    saveSpy.mockRestore()
+    otpSpy.mockRestore()
+  })
+
+  it('requires user consent confirmation before uploading video in Step 5 Consent Media Player and supports sequential uploads', async () => {
+    const mediaStatusSpy = vi.spyOn(kycApi, 'getMediaStatus').mockResolvedValue({ media: {} })
+    const uploadSpy = vi.spyOn(kycApi, 'uploadMedia').mockImplementation(async ({ file, assetType }) => ({
+      assetType,
+      status: 'uploaded',
+      fileName: file.name,
+    }))
+
+    const origCreateObjectURL = URL.createObjectURL
+    const origRevokeObjectURL = URL.revokeObjectURL
+    URL.createObjectURL = vi.fn(() => 'blob:http://localhost/mock-media-preview')
+    URL.revokeObjectURL = vi.fn()
+
+    const onStepCompleteMock = vi.fn()
+    const onNextMock = vi.fn()
+
+    try {
+      const { container } = render(
+        <Step5MediaUploads
+          applicantName="Karan Kumar"
+          businessType="Sole Proprietorship"
+          onPrev={vi.fn()}
+          onNext={onNextMock}
+          onStepComplete={onStepCompleteMock}
+        />,
+      )
+
+      expect(await screen.findByText('Step 5: Media Uploads & Live Video KYC')).toBeTruthy()
+      const continueBtn = screen.getByRole('button', { name: /Continue to Step 6/i })
+      expect(continueBtn.hasAttribute('disabled')).toBe(true)
+
+      // 1. Upload Selfie first
+      const selfieInput = container.querySelector('input[type="file"]')
+      const selfieFile = new File(['selfie-bytes'], 'selfie.jpg', { type: 'image/jpeg' })
+      fireEvent.change(selfieInput, { target: { files: [selfieFile] } })
+
+      await waitFor(() => {
+        expect(uploadSpy).toHaveBeenCalledWith(expect.objectContaining({ assetType: 'selfie', file: selfieFile }))
+      })
+
+      // Consent Video Media Player unlocks with personalized consent declaration
+      expect(await screen.findByText('Consent Video Media Player')).toBeTruthy()
+      expect(screen.getByText(/User Consent Statement — Read Aloud Clearly on Camera/i)).toBeTruthy()
+      expect(screen.getByText(/Sole Proprietorship/)).toBeTruthy()
+
+      // 2. Select video file -> loads preview player before upload
+      const videoInput = screen.getByLabelText(/Choose consent video file/i)
+      const videoFile = new File(['video-bytes'], 'consent-clip.mp4', { type: 'video/mp4' })
+      fireEvent.change(videoInput, { target: { files: [videoFile] } })
+
+      expect(await screen.findByRole('button', { name: /Play consent video/i })).toBeTruthy()
+      expect(screen.getByLabelText(/Seek video timeline/i)).toBeTruthy()
+
+      // Trying to upload without reading/checking user consent blocks submission cleanly
+      fireEvent.click(screen.getByRole('button', { name: /Upload Consent Video/i }))
+      expect(
+        screen.getByText(/Please read the User Consent Declaration above and check the confirmation box before uploading/i),
+      ).toBeTruthy()
+      expect(uploadSpy).toHaveBeenCalledTimes(1)
+
+      // Check consent box and upload video
+      const consentCheckbox = screen.getByLabelText(/I have read the user consent declaration above/i)
+      fireEvent.click(consentCheckbox)
+      fireEvent.click(screen.getByRole('button', { name: /Upload Consent Video/i }))
+
+      await waitFor(() => {
+        expect(uploadSpy).toHaveBeenCalledWith(
+          expect.objectContaining({ assetType: 'consent_video', file: videoFile }),
+        )
+      })
+
+      // Playback player remains available after upload completes
+      expect(await screen.findByText('Consent video ready')).toBeTruthy()
+      expect(screen.getByRole('button', { name: /Play consent video/i })).toBeTruthy()
+
+      // 3. Upload Shop Photo -> enables Continue to Step 6
+      const fileInputs = container.querySelectorAll('input[type="file"]')
+      const shopInput = fileInputs[fileInputs.length - 1]
+      const shopFile = new File(['shop-bytes'], 'shop.jpg', { type: 'image/jpeg' })
+      fireEvent.change(shopInput, { target: { files: [shopFile] } })
+
+      await waitFor(() => {
+        expect(uploadSpy).toHaveBeenCalledWith(
+          expect.objectContaining({ assetType: 'shop_image', file: shopFile }),
+        )
+      })
+
+      await waitFor(() => {
+        expect(continueBtn.hasAttribute('disabled')).toBe(false)
+      })
+      fireEvent.click(continueBtn)
+      expect(onStepCompleteMock).toHaveBeenCalledWith(5, true)
+      expect(onNextMock).toHaveBeenCalled()
+    } finally {
+      mediaStatusSpy.mockRestore()
+      uploadSpy.mockRestore()
+      URL.createObjectURL = origCreateObjectURL
+      URL.revokeObjectURL = origRevokeObjectURL
+    }
+  })
+
+  it('restores saved Selfie from database media status and keeps Consent Video and Shop Photo unlocked', async () => {
+    const mediaStatusSpy = vi.spyOn(kycApi, 'getMediaStatus').mockResolvedValueOnce({
+      hasCase: true,
+      media: {
+        selfie: {
+          status: 'uploaded',
+          fileName: 'selfie.jpg',
+          url: 'https://api.cloudinary.com/v1_1/demo/image/download?id=1',
+        },
+      },
+    })
+
+    try {
+      render(
+        <Step5MediaUploads
+          applicantName="Karan Kumar"
+          businessType="Sole Proprietorship"
+          onPrev={vi.fn()}
+          onNext={vi.fn()}
+          onStepComplete={vi.fn()}
+        />,
+      )
+
+      expect(await screen.findByText('Uploaded')).toBeTruthy()
+      expect(screen.getByText('File: selfie.jpg')).toBeTruthy()
+      expect(screen.getByAltText('1. Signatory Photo (Selfie)')).toBeTruthy()
+      // Neither Consent Video nor Shop Photo is locked
+      expect(screen.queryByText('Locked')).toBeNull()
+      expect(screen.getByText('Consent Video Media Player')).toBeTruthy()
+      expect(screen.getByRole('button', { name: /Open Camera & Mic/i })).toBeTruthy()
+    } finally {
+      mediaStatusSpy.mockRestore()
+    }
   })
 })
