@@ -17,6 +17,7 @@ import {
   VolumeX,
 } from 'lucide-react'
 import { MEDIA_UPLOAD_STATES } from '../model/kycStatus'
+import { buildConsentScripts } from '../utils/consentScripts'
 
 const ALLOWED_VIDEO_TYPES = new Set([
   'video/mp4',
@@ -52,14 +53,16 @@ function resolveRecorderMimeType() {
 }
 
 /**
- * AquaPay-style Step 5 Consent Media Player:
- * 1) Displays the merchant's spoken User Consent Script with confirmation checkbox & read-aloud option
- * 2) Lets the user record a live consent video OR upload/drop a pre-recorded video file
- * 3) Provides an interactive HTML5 video media player (play/pause, scrubber, timecode, mute, metadata) before & after upload.
+ * Step 5 Consent Video Media Player:
+ * - Shows personalized English / Hindi / Gujarati Consent Script with read-aloud option & confirmation checkbox
+ * - Supports live WebRTC recording (with teleprompter) OR uploading/dropping a pre-recorded video
+ * - Includes interactive HTML5 video playback controls before and after upload.
  */
 export default function LiveVideoKycRecorder({
   applicantName,
-  businessType,
+  aadhaarMasked,
+  panNumber,
+  panMasked,
   uploadedMedia,
   onCaptureComplete,
 }) {
@@ -71,6 +74,7 @@ export default function LiveVideoKycRecorder({
   const fileInputRef = useRef(null)
 
   const [inputMode, setInputMode] = useState('record') // 'record' | 'upload'
+  const [selectedLang, setSelectedLang] = useState('en')
   const [recorderState, setRecorderState] = useState('idle') // 'idle' | 'ready' | 'recording' | 'preview'
   const [seconds, setSeconds] = useState(0)
   const [previewUrl, setPreviewUrl] = useState('')
@@ -87,14 +91,11 @@ export default function LiveVideoKycRecorder({
   const [currentTime, setCurrentTime] = useState(0)
   const [duration, setDuration] = useState(0)
 
-  const displayName = (applicantName || '').trim() || 'Authorized Applicant'
-  const displayBusiness = (businessType || '').trim() || 'Merchant Business'
-
-  const consentScript = useMemo(
-    () =>
-      `I, ${displayName}, authorized signatory for ${displayBusiness}, confirm that all KYC documents and details submitted to NYRO Technologies belong to me and are accurate. I give my consent to complete video KYC verification.`,
-    [displayName, displayBusiness]
+  const { scripts } = useMemo(
+    () => buildConsentScripts({ applicantName, aadhaarMasked, panNumber, panMasked }),
+    [applicantName, aadhaarMasked, panNumber, panMasked],
   )
+  const activeScript = scripts.find((s) => s.id === selectedLang) || scripts[0]
 
   const stopTracks = () => {
     if (streamRef.current) {
@@ -103,7 +104,6 @@ export default function LiveVideoKycRecorder({
     }
   }
 
-  // Stop camera and speech on unmount
   useEffect(() => {
     return () => {
       stopTracks()
@@ -113,7 +113,6 @@ export default function LiveVideoKycRecorder({
     }
   }, [])
 
-  // Revoke object URL when replaced or unmounted
   useEffect(() => {
     return () => {
       if (previewUrl) {
@@ -122,14 +121,12 @@ export default function LiveVideoKycRecorder({
     }
   }, [previewUrl])
 
-  // Attach MediaStream after <video> mounts for 'ready' or 'recording' states
   useEffect(() => {
     if ((recorderState === 'ready' || recorderState === 'recording') && liveVideoRef.current && streamRef.current) {
       liveVideoRef.current.srcObject = streamRef.current
     }
   }, [recorderState])
 
-  // Recording elapsed timer
   useEffect(() => {
     if (recorderState !== 'recording') return
     const timer = setInterval(() => {
@@ -143,7 +140,6 @@ export default function LiveVideoKycRecorder({
   const activeVideoUrl = previewUrl || uploadedMedia?.url || ''
   const prevStatusRef = useRef(uploadedMedia?.status)
 
-  // Transition from preview back to clean uploaded playback player once upload finishes
   useEffect(() => {
     const prev = prevStatusRef.current
     prevStatusRef.current = uploadedMedia?.status
@@ -162,7 +158,8 @@ export default function LiveVideoKycRecorder({
       return
     }
     window.speechSynthesis.cancel()
-    const utterance = new SpeechSynthesisUtterance(consentScript)
+    const utterance = new SpeechSynthesisUtterance(activeScript.text)
+    utterance.lang = activeScript.lang
     utterance.rate = 0.95
     utterance.onend = () => setIsSpeaking(false)
     utterance.onerror = () => setIsSpeaking(false)
@@ -174,7 +171,7 @@ export default function LiveVideoKycRecorder({
     setMediaError('')
     setInputMode('record')
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
-      setMediaError('Live camera recording is unavailable in this browser. Switch to Upload Video File to choose a video.')
+      setMediaError('Live camera recording is unavailable in this browser. Switch to Upload Video to choose a video file.')
       return
     }
 
@@ -183,7 +180,7 @@ export default function LiveVideoKycRecorder({
       streamRef.current = stream
       setRecorderState('ready')
     } catch {
-      setMediaError('Camera or microphone permission was denied. You can switch to Upload Video File instead.')
+      setMediaError('Camera or microphone permission was denied. You can switch to Upload Video instead.')
     }
   }
 
@@ -266,7 +263,7 @@ export default function LiveVideoKycRecorder({
   const handleUploadSelectedVideo = () => {
     if (!consentConfirmed) {
       setConsentWarning(true)
-      setMediaError('Please read the User Consent Declaration above and check the confirmation box before uploading.')
+      setMediaError('Please confirm that you have read the Consent Script before uploading your video.')
       return
     }
     if (!selectedFile || isUploading) return
@@ -316,7 +313,7 @@ export default function LiveVideoKycRecorder({
         borderColor: 'var(--nyro-border)',
       }}
     >
-      {/* Top Bar: Title + Mode Switch + Status */}
+      {/* Top Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Video className="w-4 h-4" style={{ color: 'var(--nyro-accent)' }} />
@@ -379,7 +376,7 @@ export default function LiveVideoKycRecorder({
         </div>
       </div>
 
-      {/* Section 1: User Consent Declaration to Read Aloud */}
+      {/* Consent Script Teleprompter & Checkbox */}
       <div
         className="rounded-xl border p-3.5 space-y-2.5 transition-colors"
         style={{
@@ -398,49 +395,69 @@ export default function LiveVideoKycRecorder({
               style={{ color: consentConfirmed ? 'var(--nyro-success)' : 'var(--nyro-primary)' }}
             />
             <span className="text-xs font-bold" style={{ color: 'var(--nyro-text-primary)' }}>
-              User Consent Statement — Read Aloud Clearly on Camera
+              User Consent Script — Read Aloud on Camera
             </span>
           </div>
 
-          {canSpeak && (
-            <button
-              type="button"
-              onClick={toggleSpeakConsent}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border text-[11px] font-semibold cursor-pointer"
-              style={{
-                borderColor: 'var(--nyro-border)',
-                backgroundColor: 'var(--nyro-elevated)',
-                color: 'var(--nyro-text-primary)',
-              }}
-            >
-              <Volume2 className="w-3 h-3" />
-              <span>{isSpeaking ? 'Stop Audio' : 'Listen Script'}</span>
-            </button>
-          )}
+          <div className="flex items-center gap-1.5">
+            {scripts.map((langOption) => (
+              <button
+                key={langOption.id}
+                type="button"
+                onClick={() => setSelectedLang(langOption.id)}
+                className="px-2 py-0.5 rounded-md text-[11px] font-semibold border cursor-pointer"
+                style={{
+                  borderColor: selectedLang === langOption.id ? 'var(--nyro-primary)' : 'var(--nyro-border)',
+                  backgroundColor: selectedLang === langOption.id ? 'var(--nyro-primary)' : 'var(--nyro-elevated)',
+                  color: selectedLang === langOption.id ? '#ffffff' : 'var(--nyro-text-muted)',
+                }}
+              >
+                {langOption.shortLabel}
+              </button>
+            ))}
+
+            {canSpeak && (
+              <button
+                type="button"
+                onClick={toggleSpeakConsent}
+                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md border text-[11px] font-semibold cursor-pointer"
+                style={{
+                  borderColor: 'var(--nyro-border)',
+                  backgroundColor: 'var(--nyro-elevated)',
+                  color: 'var(--nyro-text-primary)',
+                }}
+              >
+                <Volume2 className="w-3 h-3" />
+                <span>{isSpeaking ? 'Stop Audio' : 'Voice Prompt'}</span>
+              </button>
+            )}
+          </div>
         </div>
 
         <blockquote
-          className="rounded-lg border-l-4 px-3 py-2.5 text-xs leading-relaxed font-medium"
+          className="rounded-lg border px-3 py-2.5 text-xs leading-relaxed"
           style={{
             backgroundColor: 'var(--nyro-elevated)',
-            borderColor: 'var(--nyro-primary)',
+            borderColor: 'var(--nyro-border)',
             color: 'var(--nyro-text-primary)',
           }}
         >
-          &ldquo;I, <strong>{displayName}</strong>, authorized signatory for{' '}
-          <strong>{displayBusiness}</strong>, confirm that all KYC documents and details submitted to
-          NYRO Technologies belong to me and are accurate. I give my consent to complete video KYC
-          verification.&rdquo;
+          {activeScript.parts.map((part, idx) =>
+            typeof part === 'string' ? (
+              <span key={idx}>{part}</span>
+            ) : (
+              <span
+                key={idx}
+                className="font-bold underline decoration-sky-500 underline-offset-2 text-sky-700 dark:text-sky-300"
+              >
+                {part.highlight}
+              </span>
+            ),
+          )}
         </blockquote>
 
-        <div className="flex flex-wrap gap-2 text-[11px]" style={{ color: 'var(--nyro-text-muted)' }}>
-          <span>• Keep your face &amp; shoulders visible</span>
-          <span>• Read the full script clearly</span>
-          <span>• MP4 / MOV / WEBM up to 20 MB</span>
-        </div>
-
         <label
-          className="flex items-start gap-2.5 pt-1 cursor-pointer text-xs select-none"
+          className="flex items-start gap-2.5 pt-0.5 cursor-pointer text-xs select-none"
           style={{ color: 'var(--nyro-text-primary)' }}
         >
           <input
@@ -456,12 +473,12 @@ export default function LiveVideoKycRecorder({
             className="mt-0.5 size-4 accent-[var(--nyro-primary)] cursor-pointer"
           />
           <span>
-            I have read the user consent declaration above and confirm that my consent video states it clearly.
+            I have read the consent script above aloud and confirm my video states it clearly.
           </span>
         </label>
       </div>
 
-      {/* Section 2: Media Player Frame */}
+      {/* Media Player Frame */}
       <div
         className="rounded-xl overflow-hidden border"
         style={{
@@ -492,12 +509,9 @@ export default function LiveVideoKycRecorder({
             />
             <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/60 to-transparent px-4 py-3 text-white">
               <p className="text-[10px] uppercase tracking-wider font-semibold text-sky-300 mb-0.5">
-                Read on camera:
+                Read aloud on camera ({activeScript.shortLabel}):
               </p>
-              <p className="text-xs leading-snug font-medium">
-                &ldquo;I, {displayName}, authorized signatory for {displayBusiness}, confirm that all KYC
-                documents belong to me and are accurate, and I consent to complete video KYC.&rdquo;
-              </p>
+              <p className="text-xs leading-snug font-medium">&ldquo;{activeScript.text}&rdquo;</p>
             </div>
           </div>
         ) : showPlaybackPlayer ? (
@@ -520,7 +534,6 @@ export default function LiveVideoKycRecorder({
               />
             </div>
 
-            {/* Custom Media Player Transport Controls */}
             <div className="px-3.5 py-2.5 bg-slate-900 text-slate-100 flex flex-wrap items-center gap-3 border-t border-slate-800">
               <button
                 type="button"
@@ -587,15 +600,14 @@ export default function LiveVideoKycRecorder({
               </p>
               <p className="text-[11px] text-slate-300 max-w-md mx-auto">
                 {inputMode === 'upload'
-                  ? 'Select a video where you read the consent statement aloud clearly (MP4, MOV, or WEBM, max 20 MB).'
-                  : 'Open your camera and microphone, then read the User Consent Statement displayed above.'}
+                  ? 'Select a video where you read the consent script aloud clearly (MP4, MOV, or WEBM, max 20 MB).'
+                  : 'Open your camera and microphone, then read the User Consent Script displayed above.'}
               </p>
             </div>
           </div>
         )}
       </div>
 
-      {/* Hidden File Picker */}
       <input
         ref={fileInputRef}
         type="file"
@@ -604,6 +616,7 @@ export default function LiveVideoKycRecorder({
         disabled={isUploading}
         onChange={(e) => {
           const file = e.target.files?.[0]
+          e.target.value = ''
           if (file) loadSelectedVideoFile(file)
         }}
         className="hidden"
@@ -616,7 +629,7 @@ export default function LiveVideoKycRecorder({
         </p>
       )}
 
-      {/* Action Buttons Footer */}
+      {/* Footer Actions */}
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex flex-wrap items-center gap-2.5">
           {recorderState === 'idle' && (

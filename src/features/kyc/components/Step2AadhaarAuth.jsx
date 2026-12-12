@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { CheckCircle2, ExternalLink, Loader2, RefreshCw, RotateCcw, ShieldCheck } from 'lucide-react'
 import { useAadhaarSession } from '../hooks/useAadhaarSession'
 import { isSafeUrl } from '../../../utils/formatters'
+import { isSyntheticPlaceholderName, resolveActualPersonName } from '../utils/consentScripts'
 
 /**
  * Step 2: DigiLocker Aadhaar Authentication.
@@ -25,12 +26,13 @@ export default function Step2AadhaarAuth({ formData, onChange, onStepComplete })
   const handleCheckStatus = async () => {
     const result = await aadhaar.checkStatus()
     if (result?.verified) {
-      const fetchedName = result.name || formData.fullName
+      const hasRealAadhaarName = Boolean(result.name && !isSyntheticPlaceholderName(result.name))
+      const resolvedName = resolveActualPersonName(result.name, formData.fullName)
       onChange({
         aadhaarVerified: true,
-        aadhaarVerifiedName: fetchedName,
+        aadhaarVerifiedName: hasRealAadhaarName ? result.name : resolvedName,
         aadhaarMasked: result.maskedAadhaar || formData.aadhaarMasked || '',
-        fullName: fetchedName,
+        ...(hasRealAadhaarName ? { fullName: result.name } : {}),
       })
       onStepComplete?.(2, false)
     }
@@ -74,7 +76,11 @@ export default function Step2AadhaarAuth({ formData, onChange, onStepComplete })
                 <p className="text-xs mt-0.5" style={{ color: 'var(--nyro-text-muted)' }}>
                   Verified Aadhaar Name (synced to your KYC application):{' '}
                   <strong style={{ color: 'var(--nyro-text-primary)' }}>
-                    {formData.aadhaarVerifiedName || aadhaar.verifiedName}
+                    {resolveActualPersonName(
+                      formData.aadhaarVerifiedName,
+                      aadhaar.verifiedName,
+                      formData.fullName,
+                    )}
                   </strong>
                 </p>
                 {formData.aadhaarMasked && (

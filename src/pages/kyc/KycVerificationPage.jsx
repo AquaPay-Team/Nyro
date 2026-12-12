@@ -17,6 +17,7 @@ import Step6Agreements from '../../features/kyc/components/Step6Agreements'
 import Step7ReviewSubmit from '../../features/kyc/components/Step7ReviewSubmit'
 import KycSuccessView from '../../features/kyc/components/KycSuccessView'
 import KycRejectedView from '../../features/kyc/components/KycRejectedView'
+import { resolveActualPersonName } from '../../features/kyc/utils/consentScripts'
 
 /**
  * Main 7-Step KYC Verification Orchestrator Page (/kyc & /user/kyc).
@@ -86,7 +87,14 @@ export default function KycVerificationPage() {
         color: 'var(--nyro-text-primary)',
       }}
     >
-      <KycHeader userName={user?.name || kyc.formData.fullName} onLogout={handleLogout} />
+      <KycHeader
+        userName={resolveActualPersonName(
+          kyc.formData.aadhaarVerifiedName,
+          kyc.formData.fullName,
+          user?.name,
+        )}
+        onLogout={handleLogout}
+      />
 
       <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
         {kyc.isHydrating ? (
@@ -199,6 +207,8 @@ export default function KycVerificationPage() {
 
               {kyc.currentStep === 5 && (
                 <Step5MediaUploads
+                  formData={kyc.formData}
+                  actualName={user?.name || ''}
                   applicantName={kyc.formData.fullName}
                   businessType={kyc.formData.businessType}
                   lockedBeforeStep={kyc.lockedBeforeStep}
@@ -211,6 +221,7 @@ export default function KycVerificationPage() {
               {kyc.currentStep === 6 && (
                 <Step6Agreements
                   formData={kyc.formData}
+                  actualName={user?.name || ''}
                   onChange={kyc.updateFormFields}
                   onPrev={() => kyc.goToStep(5)}
                   onNext={() => kyc.setCurrentStep(7)}

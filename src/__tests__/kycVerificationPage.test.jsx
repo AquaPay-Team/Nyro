@@ -6,6 +6,7 @@ import KycVerificationPage from '../pages/kyc/KycVerificationPage'
 import Step2AadhaarAuth from '../features/kyc/components/Step2AadhaarAuth'
 import Step3PanVerification from '../features/kyc/components/Step3PanVerification'
 import Step5MediaUploads from '../features/kyc/components/Step5MediaUploads'
+import Step6Agreements from '../features/kyc/components/Step6Agreements'
 import { KYC_STATUSES } from '../features/kyc/model/kycStatus'
 import { kycApi, resetMockKycCase } from '../features/kyc/api/kycApi'
 
@@ -83,7 +84,7 @@ describe('KycVerificationPage', () => {
     expect(await screen.findByText('KYC Verification Rejected')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: /Restart KYC \(From Step 5\)/i }))
 
-    expect(await screen.findByText('Step 5: Media Uploads & Live Video KYC')).toBeTruthy()
+    expect(await screen.findByText('Upload Documents')).toBeTruthy()
 
     // Step 1-4 stepper buttons should be locked/disabled
     const step1Button = screen.getByRole('button', { name: /Step 1/i })
@@ -278,17 +279,32 @@ describe('KycVerificationPage', () => {
     try {
       const { container } = render(
         <Step5MediaUploads
-          applicantName="Karan Kumar"
-          businessType="Sole Proprietorship"
+          formData={{
+            fullName: 'Chauhan Meet',
+            aadhaarVerifiedName: 'Chauhan Meet',
+            aadhaarMasked: '•••• •••• 6508',
+            panNumber: 'ABCDE1234F',
+          }}
+          applicantName="Chauhan Meet"
           onPrev={vi.fn()}
           onNext={onNextMock}
           onStepComplete={onStepCompleteMock}
         />,
       )
 
-      expect(await screen.findByText('Step 5: Media Uploads & Live Video KYC')).toBeTruthy()
+      expect(await screen.findByText('Upload Documents')).toBeTruthy()
+      // Tab 1 shows multilingual consent scripts with user details
+      expect(await screen.findByText(/ENGLISH — READ ALOUD ON CAMERA/i)).toBeTruthy()
+      expect(screen.getByText(/हिंदी — ज़ोर से पढ़ें/i)).toBeTruthy()
+      expect(screen.getByText(/ગુજરાતી — જોરથી વાંચો/i)).toBeTruthy()
+      expect(screen.getAllByText('6508').length).toBeGreaterThanOrEqual(3)
+      expect(screen.getAllByText('ABCDE1234F').length).toBeGreaterThanOrEqual(3)
+
       const continueBtn = screen.getByRole('button', { name: /Continue to Step 6/i })
       expect(continueBtn.hasAttribute('disabled')).toBe(true)
+
+      // Move from Consent Scripts tab to Upload Files tab
+      fireEvent.click(screen.getByRole('button', { name: /Proceed to Upload Documents/i }))
 
       // 1. Upload Selfie first
       const selfieInput = container.querySelector('input[type="file"]')
@@ -299,10 +315,9 @@ describe('KycVerificationPage', () => {
         expect(uploadSpy).toHaveBeenCalledWith(expect.objectContaining({ assetType: 'selfie', file: selfieFile }))
       })
 
-      // Consent Video Media Player unlocks with personalized consent declaration
+      // Consent Video Media Player shows personalized consent script
       expect(await screen.findByText('Consent Video Media Player')).toBeTruthy()
-      expect(screen.getByText(/User Consent Statement — Read Aloud Clearly on Camera/i)).toBeTruthy()
-      expect(screen.getByText(/Sole Proprietorship/)).toBeTruthy()
+      expect(screen.getByText(/User Consent Script — Read Aloud on Camera/i)).toBeTruthy()
 
       // 2. Select video file -> loads preview player before upload
       const videoInput = screen.getByLabelText(/Choose consent video file/i)
@@ -315,12 +330,12 @@ describe('KycVerificationPage', () => {
       // Trying to upload without reading/checking user consent blocks submission cleanly
       fireEvent.click(screen.getByRole('button', { name: /Upload Consent Video/i }))
       expect(
-        screen.getByText(/Please read the User Consent Declaration above and check the confirmation box before uploading/i),
+        screen.getByText(/Please confirm that you have read the Consent Script before uploading your video/i),
       ).toBeTruthy()
       expect(uploadSpy).toHaveBeenCalledTimes(1)
 
       // Check consent box and upload video
-      const consentCheckbox = screen.getByLabelText(/I have read the user consent declaration above/i)
+      const consentCheckbox = screen.getByLabelText(/I have read the consent script above aloud/i)
       fireEvent.click(consentCheckbox)
       fireEvent.click(screen.getByRole('button', { name: /Upload Consent Video/i }))
 
@@ -392,6 +407,200 @@ describe('KycVerificationPage', () => {
       expect(screen.getByRole('button', { name: /Open Camera & Mic/i })).toBeTruthy()
     } finally {
       mediaStatusSpy.mockRestore()
+    }
+  })
+
+  it('renders Step 6 NYRO Agent Agreement PDF viewer with clauses, zoom controls, and acceptance flow', async () => {
+    const getAgreementSpy = vi.spyOn(kycApi, 'getAgreement').mockResolvedValueOnce({
+      agreementCode: 'AQUAPAY_AGENT_AGREEMENT',
+      agreementVersion: 'v1.0',
+      title: 'AquaPay Agent Agreement',
+      clauses: [
+        'I hereby undertake to use Payment Gateway services with my "user ID" only after agreeing to the online agreement on AquaPay portal.',
+        'I confirm all information provided by me is correct.',
+      ],
+      signSection: {
+        date: '19 November 2026',
+        place: 'Jaipur',
+        signatureName: 'Chauhan Meet',
+        mobileNumber: '+919265519416',
+        disclaimer: 'This is a system generated document. No physical signature required.',
+      },
+      isAccepted: false,
+    })
+    const acceptSpy = vi.spyOn(kycApi, 'acceptAgreement').mockResolvedValueOnce({ accepted: true })
+
+    let currentForm = {
+      agreedTerms: false,
+      agreementCode: 'AQUAPAY_AGENT_AGREEMENT',
+      agreementVersion: 'v1.0',
+    }
+    const onChangeMock = vi.fn((patch) => {
+      currentForm = { ...currentForm, ...patch }
+    })
+    const onNextMock = vi.fn()
+    const onStepCompleteMock = vi.fn()
+
+    try {
+      const { rerender } = render(
+        <Step6Agreements
+          formData={currentForm}
+          onChange={onChangeMock}
+          onPrev={vi.fn()}
+          onNext={onNextMock}
+          onStepComplete={onStepCompleteMock}
+        />,
+      )
+
+      expect(await screen.findAllByText('NYRO Agent Agreement')).toBeTruthy()
+      expect(screen.getAllByText(/Chauhan Meet/).length).toBeGreaterThanOrEqual(2)
+      expect(screen.getByText(/online agreement on NYRO portal/i)).toBeTruthy()
+      expect(screen.getByRole('button', { name: 'Download Agreement' })).toBeTruthy()
+
+      // Zoom control works
+      expect(screen.getByText('100%')).toBeTruthy()
+      fireEvent.click(screen.getByLabelText(/Zoom in agreement/i))
+      expect(screen.getByText('110%')).toBeTruthy()
+
+      const proceedBtn = screen.getByRole('button', { name: /Proceed & Continue/i })
+      expect(proceedBtn.hasAttribute('disabled')).toBe(true)
+
+      fireEvent.click(screen.getByLabelText(/I agree to all terms and conditions/i))
+      rerender(
+        <Step6Agreements
+          formData={currentForm}
+          onChange={onChangeMock}
+          onPrev={vi.fn()}
+          onNext={onNextMock}
+          onStepComplete={onStepCompleteMock}
+        />,
+      )
+
+      const enabledProceedBtn = screen.getByRole('button', { name: /Proceed & Continue/i })
+      expect(enabledProceedBtn.hasAttribute('disabled')).toBe(false)
+      fireEvent.click(enabledProceedBtn)
+
+      await waitFor(() => {
+        expect(acceptSpy).toHaveBeenCalledWith({
+          accepted: true,
+          agreementCode: 'AQUAPAY_AGENT_AGREEMENT',
+          agreementVersion: 'v1.0',
+        })
+        expect(onStepCompleteMock).toHaveBeenCalledWith(6, true)
+        expect(onNextMock).toHaveBeenCalled()
+      })
+    } finally {
+      getAgreementSpy.mockRestore()
+      acceptSpy.mockRestore()
+    }
+  })
+
+  it('uses actual user name instead of Synthetic AquaPay Person in Step 5 scripts and Step 6 agreement', async () => {
+    const mediaStatusSpy = vi.spyOn(kycApi, 'getMediaStatus').mockResolvedValueOnce({ media: {} })
+    const getAgreementSpy = vi.spyOn(kycApi, 'getAgreement').mockResolvedValueOnce(null)
+
+    try {
+      render(
+        <Step5MediaUploads
+          actualName="Viral Patel"
+          formData={{
+            fullName: 'Synthetic AquaPay Person',
+            aadhaarVerifiedName: 'Synthetic AquaPay Person',
+            aadhaarMasked: '•••• •••• 9012',
+            panMasked: 'XXXXXX542A',
+          }}
+          onPrev={vi.fn()}
+          onNext={vi.fn()}
+          onStepComplete={vi.fn()}
+        />,
+      )
+
+      expect(await screen.findByText(/ENGLISH — READ ALOUD ON CAMERA/i)).toBeTruthy()
+      expect(screen.getAllByText('Viral Patel').length).toBeGreaterThanOrEqual(3)
+      expect(screen.queryByText(/Synthetic AquaPay Person/i)).toBeNull()
+
+      cleanup()
+
+      render(
+        <Step6Agreements
+          actualName="Viral Patel"
+          formData={{
+            fullName: 'Synthetic AquaPay Person',
+            aadhaarVerifiedName: 'Synthetic AquaPay Person',
+            agreedTerms: false,
+          }}
+          onChange={vi.fn()}
+          onPrev={vi.fn()}
+          onNext={vi.fn()}
+          onStepComplete={vi.fn()}
+        />,
+      )
+
+      expect(await screen.findAllByText('NYRO Agent Agreement')).toBeTruthy()
+      expect(screen.getAllByText(/Viral Patel/).length).toBeGreaterThanOrEqual(2)
+      expect(screen.queryByText(/Synthetic AquaPay Person/i)).toBeNull()
+    } finally {
+      mediaStatusSpy.mockRestore()
+      getAgreementSpy.mockRestore()
+    }
+  })
+
+  it('replaces Step 1 signup name with real Aadhaar verified name across Step 5 scripts and Step 6 agreement', async () => {
+    const mediaStatusSpy = vi.spyOn(kycApi, 'getMediaStatus').mockResolvedValueOnce({ media: {} })
+    const getAgreementSpy = vi.spyOn(kycApi, 'getAgreement').mockResolvedValueOnce({
+      agreementCode: 'AQUAPAY_AGENT_AGREEMENT',
+      agreementVersion: 'v1.0',
+      signSection: {
+        date: '12 December 2026',
+        place: 'Jaipur',
+        signatureName: 'Step 1 Signup Name',
+        mobileNumber: '+919999999999',
+        disclaimer: 'System generated',
+      },
+    })
+
+    try {
+      render(
+        <Step5MediaUploads
+          actualName="Step 1 Signup Name"
+          formData={{
+            fullName: 'Karan Aadhaar Verified',
+            aadhaarVerifiedName: 'Karan Aadhaar Verified',
+            aadhaarMasked: '•••• •••• 1234',
+            panMasked: 'XXXXXX234F',
+          }}
+          onPrev={vi.fn()}
+          onNext={vi.fn()}
+          onStepComplete={vi.fn()}
+        />,
+      )
+
+      expect(await screen.findByText(/ENGLISH — READ ALOUD ON CAMERA/i)).toBeTruthy()
+      expect(screen.getAllByText('Karan Aadhaar Verified').length).toBeGreaterThanOrEqual(3)
+
+      cleanup()
+
+      render(
+        <Step6Agreements
+          actualName="Step 1 Signup Name"
+          formData={{
+            fullName: 'Karan Aadhaar Verified',
+            aadhaarVerifiedName: 'Karan Aadhaar Verified',
+            agreedTerms: false,
+          }}
+          onChange={vi.fn()}
+          onPrev={vi.fn()}
+          onNext={vi.fn()}
+          onStepComplete={vi.fn()}
+        />,
+      )
+
+      expect(await screen.findAllByText('NYRO Agent Agreement')).toBeTruthy()
+      expect(screen.getAllByText(/Karan Aadhaar Verified/).length).toBeGreaterThanOrEqual(2)
+      expect(screen.queryByText(/Step 1 Signup Name/i)).toBeNull()
+    } finally {
+      mediaStatusSpy.mockRestore()
+      getAgreementSpy.mockRestore()
     }
   })
 })

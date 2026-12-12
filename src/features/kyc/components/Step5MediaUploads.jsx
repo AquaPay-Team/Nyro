@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useMemo } from 'react'
 import { toast } from 'sonner'
 import {
   AlertCircle,
@@ -6,14 +6,21 @@ import {
   ArrowRight,
   Camera,
   CheckCircle2,
+  CreditCard,
+  FileText,
+  Lightbulb,
   Loader2,
+  Mic,
   Store,
   UploadCloud,
+  UserCheck,
   Video,
+  Volume2,
 } from 'lucide-react'
 import { kycApi, parseApiError } from '../api/kycApi'
 import { MEDIA_ASSET_TYPES, MEDIA_UPLOAD_STATES } from '../model/kycStatus'
 import { currentMediaState } from '../utils/kycFlow'
+import { buildConsentScripts, resolveActualPersonName } from '../utils/consentScripts'
 import LiveVideoKycRecorder from './LiveVideoKycRecorder'
 
 const ASSET_CARDS = [
@@ -27,7 +34,7 @@ const ASSET_CARDS = [
   {
     key: MEDIA_ASSET_TYPES.CONSENT_VIDEO,
     title: '2. Consent Video Clip',
-    description: 'Read the user consent declaration aloud and record live or upload a video in the media player below.',
+    description: 'Read the consent script aloud and record live or upload a video in the media player below.',
     accept: 'video/*',
     icon: Video,
   },
@@ -40,28 +47,65 @@ const ASSET_CARDS = [
   },
 ]
 
+const VIDEO_CUE_ITEMS = [
+  { label: 'Well-lit area', icon: Lightbulb, iconColor: '#f59e0b' },
+  { label: 'Face visible', icon: UserCheck, iconColor: '#0284c7' },
+  { label: 'Speak clearly', icon: Mic, iconColor: '#059669' },
+  { label: 'Show ID to camera', icon: CreditCard, iconColor: '#4f46e5' },
+]
+
 /**
- * Step 5: Media Uploads & Live Video KYC (manages its own Prev / Next footer).
+ * Step 5: Upload Documents (AquaPay-style 2-tab layout: 1. Consent Scripts | 2. Upload Files).
  */
 export default function Step5MediaUploads({
+  formData = {},
+  actualName = '',
   applicantName,
-  businessType,
   lockedBeforeStep = 1,
   onPrev,
   onNext,
   onStepComplete,
 }) {
+  const [activeTab, setActiveTab] = useState('scripts') // 'scripts' | 'upload'
   const [mediaMap, setMediaMap] = useState(() => currentMediaState({}))
   const [isLoadingStatus, setIsLoadingStatus] = useState(true)
+  const [speakingScriptId, setSpeakingScriptId] = useState(null)
   const localObjectUrlsRef = useRef({})
+
+  const effectiveName = resolveActualPersonName(
+    formData?.aadhaarVerifiedName,
+    formData?.fullName,
+    actualName,
+    applicantName,
+  )
+  const effectiveAadhaar = formData?.aadhaarMasked || ''
+  const effectivePan = formData?.panNumber || ''
+  const effectivePanMasked = formData?.panMasked || ''
+
+  const { scripts } = useMemo(
+    () =>
+      buildConsentScripts({
+        applicantName: effectiveName,
+        aadhaarMasked: effectiveAadhaar,
+        panNumber: effectivePan,
+        panMasked: effectivePanMasked,
+      }),
+    [effectiveName, effectiveAadhaar, effectivePan, effectivePanMasked],
+  )
 
   useEffect(() => {
     let active = true
     kycApi
       .getMediaStatus()
       .then((res) => {
-        if (active) {
-          setMediaMap(currentMediaState(res))
+        if (!active) return
+        const restored = currentMediaState(res)
+        setMediaMap(restored)
+        const hasAnyUploaded = Object.values(restored).some(
+          (item) => item.status === MEDIA_UPLOAD_STATES.UPLOADED,
+        )
+        if (hasAnyUploaded) {
+          setActiveTab('upload')
         }
       })
       .catch(() => {})
@@ -79,8 +123,28 @@ export default function Step5MediaUploads({
       Object.values(urlsMap).forEach((url) => {
         if (url) URL.revokeObjectURL(url)
       })
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel()
+      }
     }
   }, [])
+
+  const handleToggleVoicePrompt = (script) => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return
+    if (speakingScriptId === script.id) {
+      window.speechSynthesis.cancel()
+      setSpeakingScriptId(null)
+      return
+    }
+    window.speechSynthesis.cancel()
+    const utterance = new SpeechSynthesisUtterance(script.text)
+    utterance.lang = script.lang
+    utterance.rate = 0.95
+    utterance.onend = () => setSpeakingScriptId(null)
+    utterance.onerror = () => setSpeakingScriptId(null)
+    setSpeakingScriptId(script.id)
+    window.speechSynthesis.speak(utterance)
+  }
 
   const uploadSingleAsset = async (assetType, file) => {
     if (!file) return
@@ -116,10 +180,10 @@ export default function Step5MediaUploads({
             error: '',
           },
         }
-        const allUploaded = Object.values(next).every(
-          (item) => item.status === MEDIA_UPLOAD_STATES.UPLOADED
+        const allDone = Object.values(next).every(
+          (item) => item.status === MEDIA_UPLOAD_STATES.UPLOADED,
         )
-        if (allUploaded) {
+        if (allDone) {
           onStepComplete?.(5, false)
         }
         return next
@@ -140,24 +204,167 @@ export default function Step5MediaUploads({
   }
 
   const allUploaded = Object.values(mediaMap).every(
-    (item) => item.status === MEDIA_UPLOAD_STATES.UPLOADED
+    (item) => item.status === MEDIA_UPLOAD_STATES.UPLOADED,
   )
+  const canSpeak = typeof window !== 'undefined' && 'speechSynthesis' in window
 
   return (
     <div className="space-y-5">
-      <div className="border-b pb-3" style={{ borderColor: 'var(--nyro-border)' }}>
-        <h2 className="text-base font-bold" style={{ color: 'var(--nyro-text-primary)' }}>
-          Step 5: Media Uploads &amp; Live Video KYC
+      {/* Header matching AquaPay Upload Documents */}
+      <div>
+        <h2 className="text-lg font-bold tracking-tight" style={{ color: 'var(--nyro-text-primary)' }}>
+          Upload Documents
         </h2>
         <p className="text-xs mt-0.5" style={{ color: 'var(--nyro-text-muted)' }}>
-          Upload all 3 required verification media items: 1. Selfie → 2. Consent Video → 3. Shop Photo.
+          Upload your media &amp; business documents to verify your profile
         </p>
+      </div>
+
+      {/* Horizontal Sub-Tabs: 1. Consent Scripts | 2. Upload Files */}
+      <div className="flex items-center gap-6 border-b" style={{ borderColor: 'var(--nyro-border)' }}>
+        <button
+          type="button"
+          onClick={() => setActiveTab('scripts')}
+          className="inline-flex items-center gap-2 pb-2.5 text-xs font-bold border-b-2 cursor-pointer transition-colors"
+          style={{
+            borderColor: activeTab === 'scripts' ? '#0284c7' : 'transparent',
+            color: activeTab === 'scripts' ? '#0284c7' : 'var(--nyro-text-muted)',
+          }}
+        >
+          <FileText className="w-3.5 h-3.5" />
+          <span>1. Consent Scripts</span>
+          <span
+            className="px-2 py-0.5 rounded-full text-[10px] font-bold"
+            style={{ backgroundColor: '#e0f2fe', color: '#0369a1' }}
+          >
+            Read Aloud
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('upload')}
+          className="inline-flex items-center gap-2 pb-2.5 text-xs font-bold border-b-2 cursor-pointer transition-colors"
+          style={{
+            borderColor: activeTab === 'upload' ? '#0284c7' : 'transparent',
+            color: activeTab === 'upload' ? '#0284c7' : 'var(--nyro-text-muted)',
+          }}
+        >
+          <UploadCloud className="w-3.5 h-3.5" />
+          <span>2. Upload Files</span>
+          <span
+            className="w-2 h-2 rounded-full"
+            style={{
+              backgroundColor: allUploaded ? 'var(--nyro-success)' : '#10b981',
+            }}
+          />
+        </button>
       </div>
 
       {isLoadingStatus ? (
         <div className="py-6 flex items-center gap-2 text-xs" style={{ color: 'var(--nyro-text-muted)' }}>
           <Loader2 className="w-4 h-4 animate-spin" />
           <span>Restoring uploaded media status...</span>
+        </div>
+      ) : activeTab === 'scripts' ? (
+        <div className="space-y-4">
+          {/* 4 Recording Tips Pills */}
+          <div className="flex flex-wrap items-center gap-2">
+            {VIDEO_CUE_ITEMS.map((item) => {
+              const CueIcon = item.icon
+              return (
+                <span
+                  key={item.label}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium"
+                  style={{
+                    borderColor: 'var(--nyro-border)',
+                    backgroundColor: 'var(--nyro-elevated)',
+                    color: 'var(--nyro-text-primary)',
+                  }}
+                >
+                  <CueIcon className="w-3.5 h-3.5" style={{ color: item.iconColor }} />
+                  <span>{item.label}</span>
+                </span>
+              )
+            })}
+          </div>
+
+          {/* Multilingual Consent Script Cards (English, Hindi, Gujarati) */}
+          <div className="space-y-4">
+            {scripts.map((script) => (
+              <div
+                key={script.id}
+                className="rounded-2xl border p-4 space-y-3"
+                style={{
+                  backgroundColor: 'var(--nyro-surface)',
+                  borderColor: 'var(--nyro-border)',
+                }}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span
+                      className="px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide"
+                      style={script.badgeStyle}
+                    >
+                      {script.code}
+                    </span>
+                    <span
+                      className="text-xs font-bold tracking-wide"
+                      style={{ color: 'var(--nyro-text-primary)' }}
+                    >
+                      {script.header}
+                    </span>
+                  </div>
+
+                  {canSpeak && (
+                    <button
+                      type="button"
+                      onClick={() => handleToggleVoicePrompt(script)}
+                      className="inline-flex items-center gap-1 text-xs font-semibold cursor-pointer hover:opacity-80"
+                      style={{ color: '#0284c7' }}
+                    >
+                      <Volume2 className="w-3.5 h-3.5" />
+                      <span>{speakingScriptId === script.id ? 'Stop Voice' : 'Voice Prompt'}</span>
+                    </button>
+                  )}
+                </div>
+
+                <div
+                  className="rounded-xl border p-4 text-xs sm:text-sm leading-relaxed"
+                  style={{
+                    backgroundColor: 'var(--nyro-elevated)',
+                    borderColor: 'var(--nyro-border)',
+                    color: 'var(--nyro-text-primary)',
+                  }}
+                >
+                  {script.parts.map((part, idx) =>
+                    typeof part === 'string' ? (
+                      <span key={idx}>{part}</span>
+                    ) : (
+                      <span
+                        key={idx}
+                        className="font-bold underline decoration-sky-500 underline-offset-2 text-sky-700 dark:text-sky-300"
+                      >
+                        {part.highlight}
+                      </span>
+                    ),
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="flex justify-end pt-1">
+            <button
+              type="button"
+              onClick={() => setActiveTab('upload')}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-white text-xs font-bold cursor-pointer shadow-xs hover:opacity-95"
+              style={{ backgroundColor: '#0f172a' }}
+            >
+              <span>Proceed to Upload Documents</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
         </div>
       ) : (
         <div className="space-y-4">
@@ -272,8 +479,10 @@ export default function Step5MediaUploads({
 
                 {isConsentVideoCard && (
                   <LiveVideoKycRecorder
-                    applicantName={applicantName}
-                    businessType={businessType}
+                    applicantName={effectiveName}
+                    aadhaarMasked={effectiveAadhaar}
+                    panNumber={effectivePan}
+                    panMasked={effectivePanMasked}
                     uploadedMedia={assetState}
                     onCaptureComplete={(file) => uploadSingleAsset(MEDIA_ASSET_TYPES.CONSENT_VIDEO, file)}
                   />
@@ -284,7 +493,7 @@ export default function Step5MediaUploads({
         </div>
       )}
 
-      {/* Step 5 Internal Footer */}
+      {/* Step 5 Footer */}
       <div
         className="flex items-center justify-between pt-4 border-t"
         style={{ borderColor: 'var(--nyro-border)' }}
@@ -301,7 +510,7 @@ export default function Step5MediaUploads({
           }}
         >
           <ArrowLeft className="w-3.5 h-3.5" />
-          <span>Previous</span>
+          <span>Previous Step</span>
         </button>
 
         <button
@@ -312,7 +521,7 @@ export default function Step5MediaUploads({
             onNext?.()
           }}
           className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-white text-xs font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-          style={{ backgroundColor: 'var(--nyro-primary)' }}
+          style={{ backgroundColor: '#0ea5e9' }}
         >
           <span>Continue to Step 6</span>
           <ArrowRight className="w-3.5 h-3.5" />

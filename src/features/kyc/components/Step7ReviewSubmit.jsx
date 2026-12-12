@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import { CheckCircle2, Edit3, Loader2, Lock } from 'lucide-react'
 import { kycApi, parseApiError } from '../api/kycApi'
+import { resolveActualPersonName } from '../utils/consentScripts'
 
 /**
  * Step 7: Review & Final Submission with Edit Jump Links (respects lockedBeforeStep).
@@ -20,7 +21,7 @@ export default function Step7ReviewSubmit({
       step: 1,
       title: 'Step 1 · Basic Details (OTP Verified)',
       lines: [
-        `Applicant: ${formData.aadhaarVerifiedName || formData.fullName || '—'}`,
+        `Applicant: ${resolveActualPersonName(formData.aadhaarVerifiedName, formData.fullName) || '—'}`,
         `Mobile: +91 ${formData.phone || '—'} · Email: ${formData.email || '—'}`,
         `Business: ${formData.businessType || 'Sole Proprietorship'}`,
         `Address: ${formData.shopAddress || '—'}`,

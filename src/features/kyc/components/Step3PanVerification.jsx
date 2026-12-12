@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import { AlertTriangle, CheckCircle2, CreditCard, Loader2 } from 'lucide-react'
 import { kycApi, parseApiError } from '../api/kycApi'
+import { resolveActualPersonName } from '../utils/consentScripts'
 
 const PAN_REGEX = /^[A-Z]{5}[0-9]{4}[A-Z]{1}$/
 
@@ -11,7 +12,7 @@ const PAN_REGEX = /^[A-Z]{5}[0-9]{4}[A-Z]{1}$/
 export default function Step3PanVerification({ formData, onChange, onStepComplete }) {
   const [isVerifying, setIsVerifying] = useState(false)
   const [error, setError] = useState('')
-  const expectedAadhaarName = formData.aadhaarVerifiedName || formData.fullName || ''
+  const expectedAadhaarName = resolveActualPersonName(formData.aadhaarVerifiedName, formData.fullName)
 
   const handleVerifyPan = async (e) => {
     e.preventDefault()

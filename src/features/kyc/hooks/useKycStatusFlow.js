@@ -89,7 +89,9 @@ export function useKycStatusFlow() {
             ? {
                 aadhaarVerified: true,
                 aadhaarVerifiedName,
-                fullName: aadhaarVerifiedName,
+                ...(!/\bsynthetic\b|aquapay\s+person/i.test(aadhaarVerifiedName)
+                  ? { fullName: aadhaarVerifiedName }
+                  : {}),
               }
             : {}),
           ...(aadhaarMasked ? { aadhaarMasked } : {}),

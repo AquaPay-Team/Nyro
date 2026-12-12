@@ -1,5 +1,6 @@
 import { ArrowRight, CheckCircle2, Clock, RefreshCw } from 'lucide-react'
 import { isKycApproved } from '../model/kycStatus'
+import { resolveActualPersonName } from '../utils/consentScripts'
 
 /**
  * Submitted / Under Review KYC view displaying complete submitted summary,
@@ -19,7 +20,7 @@ export default function KycSuccessView({
   const summaryItems = [
     {
       label: 'Verified Name',
-      value: formData.aadhaarVerifiedName || formData.fullName || '—',
+      value: resolveActualPersonName(formData.aadhaarVerifiedName, formData.fullName) || '—',
     },
     {
       label: 'Mobile & Email',
