@@ -35,9 +35,12 @@ describe('Admin Master & Fund Modules', () => {
     expect(screen.getByText('AEPS Wallet')).toBeTruthy()
     expect(screen.getByText('RUPAYUPI')).toBeTruthy()
     expect(screen.getByText('SETTLEMENTTRANSFER')).toBeTruthy()
+    expect(screen.queryByText('Relative Volume Distribution Matrix')).toBeNull()
+    expect(screen.queryByRole('tab', { name: 'All Rails (8)' })).toBeNull()
     expect(screen.queryByText(/Review Pending KYC/i)).toBeNull()
     expect(screen.queryByText(/Manage Users/i)).toBeNull()
     expect(screen.queryByText('8-Tier Role Hierarchy Matrix')).toBeNull()
+    expect(screen.queryByText(/Selected view:/i)).toBeNull()
 
     const toggleStatsBtn = screen.getByRole('button', { name: 'Toggle Business Stats' })
     expect(toggleStatsBtn.getAttribute('aria-expanded')).toBe('true')

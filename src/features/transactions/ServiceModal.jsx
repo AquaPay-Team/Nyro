@@ -60,7 +60,6 @@ export default function ServiceModal({ isOpen, serviceName, onClose, onSubmitEnt
       >
         <div className="flex items-center justify-between pb-3 border-b border-borderSubtle">
           <div className="flex items-center gap-2.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#E6552B]"></span>
             <h3 id="service-modal-title" className="text-[15px] font-semibold text-inkPrimary">
               {serviceName}
             </h3>

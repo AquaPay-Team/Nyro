@@ -195,10 +195,13 @@ export default function Sidebar({
                   }}
                   style={
                     isActive
-                      ? { background: 'var(--nav-active-bg)', color: 'var(--nav-active-text)' }
+                      ? {
+                          background: portalMode === 'admin' ? '#081B4B' : 'var(--nav-active-bg)',
+                          color: 'var(--nav-active-text)',
+                        }
                       : undefined
                   }
-                  className={`nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm font-medium transition-all cursor-pointer ${
+                  className={`nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all cursor-pointer ${
                     isActive
                       ? 'active shadow-sm'
                       : 'text-inkSecondary hover:bg-subtle hover:text-inkPrimary'

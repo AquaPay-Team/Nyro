@@ -46,6 +46,7 @@ export default function AppLayout({
       {/* Main content column */}
       <div className="flex-1 flex flex-col min-w-0">
         <Header
+          portalMode={portalMode}
           onToggleSidebar={onToggleSidebar}
           searchQuery={searchQuery}
           onSearchChange={onSearchChange}
