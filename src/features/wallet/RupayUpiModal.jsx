@@ -1,18 +1,14 @@
-import { useContext, useEffect, useState } from 'react'
-import { AuthContext } from '../../core/auth/AuthProvider'
-import { tokenStorage } from '../../core/http/apiClient'
+import { useEffect, useState } from 'react'
 import { walletService } from '../../services/wallet/walletService'
 import { sanitizeErrorMessage } from '../../utils/errorHandler'
 import AdminQrCard from './components/AdminQrCard'
 import { readPaymentSlipFile } from './rupayLoadStore'
 
 export default function RupayUpiModal({ isOpen, onClose, onShowToast }) {
-  const authContext = useContext(AuthContext)
-  const activeUser = authContext?.user || tokenStorage.getUser()
-
   const [formData, setFormData] = useState({
     amount: '',
     utr: '',
+    slipFile: null,
     slipFileName: '',
     slipDataUrl: '',
   })
@@ -41,12 +37,12 @@ export default function RupayUpiModal({ isOpen, onClose, onShowToast }) {
     e.target.value = ''
     setFormError('')
     if (!file) {
-      setFormData((prev) => ({ ...prev, slipFileName: '', slipDataUrl: '' }))
+      setFormData((prev) => ({ ...prev, slipFile: null, slipFileName: '', slipDataUrl: '' }))
       return
     }
     try {
       const { slipFileName, slipDataUrl } = await readPaymentSlipFile(file)
-      setFormData((prev) => ({ ...prev, slipFileName, slipDataUrl }))
+      setFormData((prev) => ({ ...prev, slipFile: file, slipFileName, slipDataUrl }))
     } catch (err) {
       setFormError(err?.message || 'Unable to load payment slip image.')
     }
@@ -74,14 +70,13 @@ export default function RupayUpiModal({ isOpen, onClose, onShowToast }) {
       await walletService.submitRupayLoad({
         amount: amt.toFixed(2),
         utr: formData.utr.trim(),
+        slipFile: formData.slipFile,
         slipFileName: formData.slipFileName,
-        slipDataUrl: formData.slipDataUrl,
-        user: activeUser,
       })
       onShowToast?.(
         `Rupay UPI Load Request of ₹${amt.toFixed(2)} submitted for Admin verification. Main wallet will update once approved.`,
       )
-      setFormData({ amount: '', utr: '', slipFileName: '', slipDataUrl: '' })
+      setFormData({ amount: '', utr: '', slipFile: null, slipFileName: '', slipDataUrl: '' })
       onClose?.()
     } catch (err) {
       const msg = sanitizeErrorMessage(err, 'Failed to submit request. Please try again.')

@@ -1,19 +1,15 @@
-import { useContext, useState } from 'react'
+import { useState } from 'react'
 import ErrorBoundary from '../../components/common/ErrorBoundary'
-import { AuthContext } from '../../core/auth/AuthProvider'
-import { tokenStorage } from '../../core/http/apiClient'
 import { sanitizeErrorMessage } from '../../utils/errorHandler'
 import { walletService } from '../../services/wallet/walletService'
 import AdminQrCard from './components/AdminQrCard'
 import { readPaymentSlipFile } from './rupayLoadStore'
 
 export default function RupayUpiView({ onBackToDashboard, onSubmitEntry, onShowToast }) {
-  const authContext = useContext(AuthContext)
-  const activeUser = authContext?.user || tokenStorage.getUser()
-
   const [formData, setFormData] = useState({
     amount: '',
     utr: '',
+    slipFile: null,
     slipFileName: '',
     slipDataUrl: '',
   })
@@ -31,12 +27,12 @@ export default function RupayUpiView({ onBackToDashboard, onSubmitEntry, onShowT
     e.target.value = ''
     setFormError('')
     if (!file) {
-      setFormData((prev) => ({ ...prev, slipFileName: '', slipDataUrl: '' }))
+      setFormData((prev) => ({ ...prev, slipFile: null, slipFileName: '', slipDataUrl: '' }))
       return
     }
     try {
       const { slipFileName, slipDataUrl } = await readPaymentSlipFile(file)
-      setFormData((prev) => ({ ...prev, slipFileName, slipDataUrl }))
+      setFormData((prev) => ({ ...prev, slipFile: file, slipFileName, slipDataUrl }))
     } catch (err) {
       setFormError(err?.message || 'Unable to load payment slip screenshot.')
     }
@@ -66,9 +62,8 @@ export default function RupayUpiView({ onBackToDashboard, onSubmitEntry, onShowT
       await walletService.submitRupayLoad({
         amount: amt.toFixed(2),
         utr: formData.utr.trim(),
+        slipFile: formData.slipFile,
         slipFileName: formData.slipFileName,
-        slipDataUrl: formData.slipDataUrl,
-        user: activeUser,
       })
       await onSubmitEntry?.({
         amount: amt.toFixed(2),
@@ -83,6 +78,7 @@ export default function RupayUpiView({ onBackToDashboard, onSubmitEntry, onShowT
       setFormData({
         amount: '',
         utr: '',
+        slipFile: null,
         slipFileName: '',
         slipDataUrl: '',
       })

@@ -1,60 +1,38 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { ChevronLeft, ChevronRight, Plus, RefreshCw, Search, Settings, X } from 'lucide-react'
 import { useToast } from '../../../hooks/useToast'
-
-const INITIAL_SCHEMES = [
-  { id: 1, name: 'Default Scheme', active: true },
-  { id: 20, name: 'Special Offer', active: true },
-  { id: 21, name: 'testing', active: true },
-  { id: 22, name: 'Nyro Special', active: true },
-  { id: 23, name: 'POS', active: true },
-  { id: 24, name: 'Super Special', active: true },
-  { id: 25, name: 'Rupay new', active: true },
-  { id: 26, name: 'DS ALL', active: true },
-]
-
-const SCHEME_PRODUCTS = [
-  'Silver 1 (Nixa Silver 1)',
-  'Diamond 3 (Nixa Silver 2)',
-  'Silver 3 (Nixa Silver 3)',
-  'Silver 4 (Nixa Silver 4)',
-  'DYNAMICQR',
-  'RUPAYUPI',
-  'Payout',
-  'MTB',
-  'QRMTB',
-  'UPIPAYOUT',
-  'CREDITCARD',
-  'BBPS',
-  'PREPAID',
-  'POSTPAID',
-  'DTH',
-  'BBPS1',
-  'POSFUNDREQUEST',
-  'NIXAPOS',
-  'NIXACFPG5',
-  'NIXAPREMIUM2',
-  'Premium 2',
-  'Diamond 4 (Nixa Premium 3)',
-  'Premium 5 (Nixa Premium 4)',
-  'Silver 5 (Nixa Silver 5)',
-  'Premium 6 (Nixa Premium 5)',
-  'Premium 4',
-  'Silver 2',
-  'Diamond 2',
-  'Platinum 2 (Pinlab Yana Grocery)',
-  'NIXAFIN_V3',
-]
+import { adminPortalService } from '../../../services/admin/adminPortalService'
+import { sanitizeErrorMessage } from '../../../utils/errorHandler'
 
 /**
  * Admin Scheme Manager (/admin/master/scheme-manager).
  */
 export default function AdminSchemeManagerPage() {
   const { showToast } = useToast()
-  const [schemes, setSchemes] = useState(INITIAL_SCHEMES)
+  const [schemes, setSchemes] = useState([])
+  const [products, setProducts] = useState([])
+  const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
   const [rowsPerPage, setRowsPerPage] = useState(25)
   const [page, setPage] = useState(1)
+
+  const loadSchemes = async () => {
+    setLoading(true)
+    try {
+      const res = await adminPortalService.getSchemes()
+      setSchemes(Array.isArray(res?.schemes) ? res.schemes : [])
+      setProducts(Array.isArray(res?.products) ? res.products : [])
+    } catch {
+      setSchemes([])
+      setProducts([])
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    loadSchemes()
+  }, [])
 
   const [isAddOpen, setIsAddOpen] = useState(false)
   const [schemeNameInput, setSchemeNameInput] = useState('')
@@ -84,38 +62,54 @@ export default function AdminSchemeManagerPage() {
 
   const filteredProducts = useMemo(() => {
     const q = productSearch.trim().toLowerCase()
-    if (!q) return SCHEME_PRODUCTS
-    return SCHEME_PRODUCTS.filter((p) => p.toLowerCase().includes(q))
-  }, [productSearch])
+    if (!q) return products
+    return products.filter((p) => String(p).toLowerCase().includes(q))
+  }, [products, productSearch])
 
-  const handleToggleScheme = (scheme) => {
+  const handleToggleScheme = async (scheme) => {
     const next = !scheme.active
-    setSchemes((prev) =>
-      prev.map((item) => (item.id === scheme.id ? { ...item, active: next } : item)),
-    )
-    showToast(`${scheme.name} (${scheme.id}) ${next ? 'enabled' : 'disabled'}.`)
+    try {
+      await adminPortalService.toggleMasterRegistryItem('schemes', scheme.id, next)
+      setSchemes((prev) =>
+        prev.map((item) => (item.id === scheme.id ? { ...item, active: next } : item)),
+      )
+      showToast(`${scheme.name} (${scheme.id}) ${next ? 'enabled' : 'disabled'}.`)
+    } catch (err) {
+      showToast(sanitizeErrorMessage(err, `Failed to update ${scheme.name}.`))
+    }
   }
 
-  const handleAddScheme = (e) => {
+  const handleAddScheme = async (e) => {
     e.preventDefault()
     const cleanName = schemeNameInput.trim()
     if (!cleanName) {
       showToast('Enter a scheme name.')
       return
     }
-    const maxId = schemes.reduce((acc, s) => Math.max(acc, s.id), 20)
-    const created = { id: maxId + 1, name: cleanName, active: true }
-    setSchemes((prev) => [...prev, created])
-    setSchemeNameInput('')
-    setIsAddOpen(false)
-    showToast(`Added scheme ${created.name} (${created.id}).`)
+    try {
+      const res = await adminPortalService.createScheme({ name: cleanName })
+      const created = res?.scheme || res || { id: Date.now(), name: cleanName, active: true }
+      setSchemes((prev) => [...prev, { id: created.id ?? Date.now(), name: created.name || cleanName, active: created.active ?? true }])
+      setSchemeNameInput('')
+      setIsAddOpen(false)
+      showToast(`Added scheme ${created.name || cleanName}.`)
+    } catch (err) {
+      showToast(sanitizeErrorMessage(err, 'Failed to create scheme.'))
+    }
   }
 
-  const handleSaveSlab = (e) => {
+  const handleSaveSlab = async (e) => {
     e.preventDefault()
     if (!activeScheme || !selectedProduct) return
-    showToast(`Saved ${selectedProduct} slab for ${activeScheme.name} (${activeScheme.id}).`)
-    setSelectedProduct('')
+    try {
+      await adminPortalService.updateSchemeCommissions(activeScheme.id, [
+        { product: selectedProduct, ...slabValues },
+      ])
+      showToast(`Saved ${selectedProduct} slab for ${activeScheme.name} (${activeScheme.id}).`)
+      setSelectedProduct('')
+    } catch (err) {
+      showToast(sanitizeErrorMessage(err, 'Failed to save commission slab.'))
+    }
   }
 
   return (
@@ -152,7 +146,7 @@ export default function AdminSchemeManagerPage() {
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => showToast(`Synced ${schemes.length} schemes.`)}
+              onClick={loadSchemes}
               className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg border border-borderDefault bg-surface hover:bg-subtle text-xs font-semibold text-inkPrimary cursor-pointer"
             >
               <RefreshCw className="w-3.5 h-3.5" />
@@ -224,10 +218,18 @@ export default function AdminSchemeManagerPage() {
                 </tr>
               ))}
 
-              {visibleRows.length === 0 && (
+              {loading && (
                 <tr>
                   <td colSpan={3} className="py-10 text-center text-xs text-inkMuted">
-                    No schemes match your search.
+                    Loading schemes...
+                  </td>
+                </tr>
+              )}
+
+              {!loading && visibleRows.length === 0 && (
+                <tr>
+                  <td colSpan={3} className="py-10 text-center text-xs text-inkMuted">
+                    {schemes.length === 0 ? 'No schemes configured on backend yet.' : 'No schemes match your search.'}
                   </td>
                 </tr>
               )}

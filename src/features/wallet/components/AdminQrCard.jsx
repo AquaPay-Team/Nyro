@@ -35,9 +35,8 @@ export default function AdminQrCard({ compact = false }) {
 
       {/* White QR Plate */}
       <div
-        className={`mt-5 bg-white text-slate-900 rounded-2xl shadow-2xl text-center ${
-          compact ? 'p-4' : 'p-5 sm:p-6'
-        }`}
+        className={`mt-5 bg-white text-slate-900 rounded-2xl shadow-2xl text-center ${compact ? 'p-4' : 'p-5 sm:p-6'
+          }`}
       >
         <h3 className="text-[15px] sm:text-[16px] font-black text-slate-800">Scan and Pay</h3>
         <p className="text-[13px] sm:text-[14px] font-bold text-slate-900 mt-1">
@@ -65,9 +64,8 @@ export default function AdminQrCard({ compact = false }) {
             <img
               src={adminQrImage}
               alt={`Admin UPI QR Code for ${ADMIN_UPI_CONFIG.payeeName} (${ADMIN_UPI_CONFIG.upiId})`}
-              className={`${
-                compact ? 'w-44 h-44' : 'w-52 h-52 sm:w-56 sm:h-56'
-              } object-contain rounded-lg`}
+              className={`${compact ? 'w-44 h-44' : 'w-52 h-52 sm:w-56 sm:h-56'
+                } object-contain rounded-lg`}
             />
           </div>
         </div>

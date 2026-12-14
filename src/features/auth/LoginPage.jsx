@@ -5,7 +5,6 @@ import { z } from 'zod'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useAuth } from '../../hooks/useAuth'
 import { useTenant } from '../../tenants/TenantProvider'
-import { isBackendConfigured } from '../../core/http/apiClient'
 import { isAdminRole, isNormalUserRole } from '../../constants/roles'
 import { authService } from '../../services/auth/authService'
 import { sanitizeErrorMessage } from '../../utils/errorHandler'
@@ -30,7 +29,6 @@ export default function LoginPage({ onLoginSuccess, initialMode = 'credentials' 
   // Mode: 'credentials' | 'forgot' | 'forgot-otp'
   const [mode, setMode] = useState(initialMode)
 
-  const demoPrefillEnabled = !isBackendConfigured() && import.meta.env.DEV
   const {
     register,
     handleSubmit,
@@ -40,8 +38,8 @@ export default function LoginPage({ onLoginSuccess, initialMode = 'credentials' 
   } = useForm({
     resolver: zodResolver(loginSchema),
     defaultValues: {
-      identifier: demoPrefillEnabled ? 'demo.partner@example.test' : '',
-      password: demoPrefillEnabled ? 'DemoPass@123' : '',
+      identifier: '',
+      password: '',
     },
   })
 
@@ -89,7 +87,7 @@ export default function LoginPage({ onLoginSuccess, initialMode = 'credentials' 
         return
       }
 
-      if (isBackendConfigured() && !verifiedSession?.requiresOtp) {
+      if (!verifiedSession?.requiresOtp) {
         login({ token: verifiedSession.token, user: verifiedSession.user, rememberMe })
         pendingAuthRef.current = null
         onLoginSuccess?.(verifiedSession.user)
@@ -97,14 +95,10 @@ export default function LoginPage({ onLoginSuccess, initialMode = 'credentials' 
       }
 
       pendingAuthRef.current = verifiedSession
-      try {
-        await authService.requestOtp({
-          mobile: verifiedSession.user?.phone || '',
-          email: identifier.trim(),
-        })
-      } catch {
-        // Proceed cleanly to OTP modal when demo/dev OTP delivery is bypassed
-      }
+      await authService.requestOtp({
+        mobile: verifiedSession.user?.phone || '',
+        email: identifier.trim(),
+      })
       setIsOtpModalOpen(true)
     } catch (err) {
       setFormError(
@@ -134,20 +128,17 @@ export default function LoginPage({ onLoginSuccess, initialMode = 'credentials' 
       let finalToken = pending?.token
       let finalUser = pending?.user
 
-      try {
-        const otpUser = await verifyOtp({
-          mobile: finalUser?.phone || '',
-          otp: fullOtp,
-        })
-        if (otpUser && !finalUser) {
-          finalUser = otpUser
-        }
-      } catch (err) {
-        if (isBackendConfigured() || !pending?.user) throw err
-        if (err?.status && err.status !== 404) throw err
-        if (fullOtp !== '482910') {
-          throw new Error('Invalid verification code. Please check and try again.')
-        }
+      const otpRes = await verifyOtp({
+        mobile: finalUser?.phone || '',
+        otp: fullOtp,
+      })
+      if (otpRes?.user) {
+        finalUser = otpRes.user
+      } else if (otpRes && !finalUser) {
+        finalUser = otpRes
+      }
+      if (otpRes?.token || otpRes?.accessToken) {
+        finalToken = otpRes.accessToken || otpRes.token
       }
 
       if (!finalUser || (!isAdminRole(finalUser) && !isNormalUserRole(finalUser))) {
@@ -173,6 +164,7 @@ export default function LoginPage({ onLoginSuccess, initialMode = 'credentials' 
     const cleanTarget = String(identifierValue || '').trim()
     if (!cleanTarget) return
     setFormError('')
+    setIsSubmitting(true)
     setOtpError('')
     const isTenDigitMobile = /^\d{10}$/.test(cleanTarget)
     try {
@@ -180,11 +172,13 @@ export default function LoginPage({ onLoginSuccess, initialMode = 'credentials' 
         mobile: isTenDigitMobile ? cleanTarget : undefined,
         email: isTenDigitMobile ? undefined : cleanTarget,
       })
-    } catch {
-      // Proceed to recovery OTP step
+      setRecoveryOtp(['', '', '', '', '', ''])
+      setMode('forgot-otp')
+    } catch (err) {
+      setFormError(sanitizeErrorMessage(err, 'Failed to send recovery OTP.'))
+    } finally {
+      setIsSubmitting(false)
     }
-    setRecoveryOtp(['', '', '', '', '', ''])
-    setMode('forgot-otp')
   }
 
   const handleRecoveryOtpChange = (index, value) => {

@@ -1,1 +1,1 @@
-export { kycApi, parseApiError, resetMockKycCase } from '../features/kyc/api/kycApi'
+export { kycApi, parseApiError } from '../features/kyc/api/kycApi'

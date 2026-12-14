@@ -1,48 +1,39 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { ChevronLeft, ChevronRight, Search, Settings2 } from 'lucide-react'
 import { useToast } from '../../../hooks/useToast'
-
-const INITIAL_SERVICES = [
-  { id: 1, name: 'Payout', category: 'Disbursement', enabled: true },
-  { id: 2, name: 'Upi Payout', category: 'Disbursement', enabled: true },
-  { id: 3, name: 'Qr Collection', category: 'Collection', enabled: true },
-  { id: 4, name: 'Silver 1 (Nixa silver 1)', category: 'Payment Gateway', enabled: false },
-  { id: 5, name: 'Silver 3 (Nixa silver 3)', category: 'Payment Gateway', enabled: false },
-  { id: 6, name: 'Gold 1 (Nixa gold 1)', category: 'Payment Gateway', enabled: false },
-  { id: 7, name: 'Platinum 1 (Nixa plat 1)', category: 'Payment Gateway', enabled: false },
-  { id: 8, name: 'RuPay UPI', category: 'UPI Collection', enabled: true },
-  { id: 9, name: 'DMT Express', category: 'Remittance', enabled: true },
-  { id: 10, name: 'AEPS Cash Withdrawal', category: 'Banking', enabled: true },
-  { id: 11, name: 'AEPS Balance Enquiry', category: 'Banking', enabled: true },
-  { id: 12, name: 'Micro ATM', category: 'Banking', enabled: false },
-  { id: 13, name: 'Mobile Recharge', category: 'Utility', enabled: true },
-  { id: 14, name: 'DTH Recharge', category: 'Utility', enabled: true },
-  { id: 15, name: 'FASTag Recharge', category: 'Utility', enabled: true },
-  { id: 16, name: 'PAN Verification API', category: 'Verification', enabled: true },
-  { id: 17, name: 'Instant Bank Verify', category: 'Verification', enabled: true },
-  { id: 18, name: 'MTB', category: 'Merchant PG', enabled: false },
-  { id: 19, name: 'Add Money', category: 'Wallet', enabled: true },
-  { id: 20, name: 'QRMTB', category: 'Collection', enabled: false },
-  { id: 21, name: 'Silver 4 (Nixa silver 4)', category: 'Payment Gateway', enabled: false },
-  { id: 22, name: 'BBPS', category: 'Utility', enabled: true },
-  { id: 23, name: 'CF PG 5', category: 'Payment Gateway', enabled: false },
-  { id: 24, name: 'Premium PG 6', category: 'Payment Gateway', enabled: false },
-  { id: 25, name: 'Premium 2 (Yana Cashfree pg 2)', category: 'Payment Gateway', enabled: false },
-  { id: 26, name: 'FL Commission', category: 'Commission', enabled: false },
-  { id: 27, name: 'Premium 4 (Yana Razorpay pg 3)', category: 'Payment Gateway', enabled: false },
-  { id: 28, name: 'Silver 2 (Yanedu smartpg4 razorpay)', category: 'Payment Gateway', enabled: false },
-  { id: 29, name: 'Diamond 2 (cruyana diamondpg1 razorpay)', category: 'Payment Gateway', enabled: false },
-]
+import { adminPortalService } from '../../../services/admin/adminPortalService'
+import { sanitizeErrorMessage } from '../../../utils/errorHandler'
 
 /**
  * Admin Service Manager (/admin/master/service-manager).
  */
 export default function AdminServiceManagerPage() {
   const { showToast } = useToast()
-  const [services, setServices] = useState(INITIAL_SERVICES)
+  const [services, setServices] = useState([])
+  const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
   const [rowsPerPage, setRowsPerPage] = useState(20)
   const [page, setPage] = useState(1)
+
+  useEffect(() => {
+    let active = true
+    setLoading(true)
+    adminPortalService
+      .getServices()
+      .then((list) => {
+        if (!active) return
+        setServices(Array.isArray(list) ? list : [])
+      })
+      .catch(() => {
+        if (active) setServices([])
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [])
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase()
@@ -59,12 +50,17 @@ export default function AdminServiceManagerPage() {
   const rangeStart = filtered.length === 0 ? 0 : startIndex + 1
   const rangeEnd = Math.min(startIndex + rowsPerPage, filtered.length)
 
-  const handleToggle = (service) => {
+  const handleToggle = async (service) => {
     const nextState = !service.enabled
-    setServices((prev) =>
-      prev.map((item) => (item.id === service.id ? { ...item, enabled: nextState } : item)),
-    )
-    showToast(`${service.name} ${nextState ? 'enabled' : 'disabled'}.`)
+    try {
+      await adminPortalService.toggleService(service.id, nextState)
+      setServices((prev) =>
+        prev.map((item) => (item.id === service.id ? { ...item, enabled: nextState } : item)),
+      )
+      showToast(`${service.name} ${nextState ? 'enabled' : 'disabled'}.`)
+    } catch (err) {
+      showToast(sanitizeErrorMessage(err, `Failed to update ${service.name}.`))
+    }
   }
 
   return (
@@ -148,10 +144,20 @@ export default function AdminServiceManagerPage() {
                   </td>
                 </tr>
               ))}
-              {visibleRows.length === 0 && (
+              {loading && (
                 <tr>
                   <td colSpan={3} className="py-10 text-center text-xs text-inkMuted">
-                    No services match your search filter.
+                    Loading platform services...
+                  </td>
+                </tr>
+              )}
+
+              {!loading && visibleRows.length === 0 && (
+                <tr>
+                  <td colSpan={3} className="py-10 text-center text-xs text-inkMuted">
+                    {services.length === 0
+                      ? 'No services configured on backend yet.'
+                      : 'No services match your search filter.'}
                   </td>
                 </tr>
               )}

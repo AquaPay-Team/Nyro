@@ -1,122 +1,108 @@
-import { apiClient, isBackendConfigured, tokenStorage } from '../../core/http/apiClient'
-import {
-  defaultBalances,
-  defaultStats,
-  defaultCommissionData,
-} from '../../data/dashboardData'
-import {
-  createRupayLoadRequest,
-  formatInrCurrency,
-  getApprovedMainWalletCredit,
-  parseInrValue,
-} from '../../features/wallet/rupayLoadStore'
-
-function applyMainWalletCredit(cards = []) {
-  const user = tokenStorage.getUser()
-  const extraCredit = getApprovedMainWalletCredit(user)
-  if (!extraCredit || !Array.isArray(cards)) return cards
-  return cards.map((card) => {
-    if (card?.id !== 'main') return card
-    const baseAmount = parseInrValue(card.value)
-    return {
-      ...card,
-      value: formatInrCurrency(baseAmount + extraCredit),
-    }
-  })
-}
+import { apiClient } from '../../core/http/apiClient'
 
 /**
  * Production Wallet & Financial Reports Service
- * Communicates with backend endpoints and falls back cleanly when wallet routes are offline/not yet deployed.
+ * All balances, QR config, settlement plans, and reports come from backend APIs.
  */
 export const walletService = {
   async getBalances() {
-    if (isBackendConfigured()) {
-      try {
-        const res = await apiClient.get('/wallet/balances')
-        const data = res?.data || res
-        const cards = Array.isArray(data) ? data : data?.items || []
-        return applyMainWalletCredit(cards)
-      } catch (err) {
-        if (err?.status !== 404 && import.meta.env.PROD) {
-          throw err
-        }
-      }
+    try {
+      const res = await apiClient.get('/wallet/balances')
+      const data = res?.data || res
+      return Array.isArray(data) ? data : data?.items || []
+    } catch (err) {
+      if (err?.status === 404) return []
+      throw err
     }
-    return applyMainWalletCredit(defaultBalances)
   },
 
-  async submitRupayLoad(payload) {
-    const activeUser = payload?.user || tokenStorage.getUser()
-    const createdRequest = createRupayLoadRequest({
-      amount: payload?.amount,
-      utr: payload?.utr,
-      slipFileName: payload?.slipFileName,
-      slipDataUrl: payload?.slipDataUrl,
-      user: activeUser,
+  async getRupayQr() {
+    try {
+      const res = await apiClient.get('/wallet/rupay-qr')
+      return res?.data || res
+    } catch (err) {
+      if (err?.status === 404) return null
+      throw err
+    }
+  },
+
+  async submitRupayLoad({ amount, utr, slipFile, slipFileName }) {
+    if (slipFile instanceof File || slipFile instanceof Blob) {
+      const formData = new FormData()
+      formData.append('amount', String(amount))
+      formData.append('utr', String(utr || '').trim())
+      formData.append('slip', slipFile, slipFileName || slipFile.name || 'payment-slip.png')
+      const res = await apiClient.post('/wallet/rupay-load', formData, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      })
+      return res?.data || res
+    }
+
+    const res = await apiClient.post('/wallet/rupay-load', {
+      amount: String(amount),
+      utr: String(utr || '').trim(),
+      slipFileName: slipFileName || '',
     })
+    return res?.data || res
+  },
 
-    if (isBackendConfigured()) {
-      try {
-        const res = await apiClient.post('/wallet/rupay-load', {
-          amount: payload?.amount,
-          utr: payload?.utr,
-          slipFileName: payload?.slipFileName,
-        })
-        return { ...(res?.data || res), localRequest: createdRequest }
-      } catch (err) {
-        if (err?.status === 404 || !err?.status) {
-          return {
-            success: true,
-            status: 'Pending',
-            request: createdRequest,
-            message: 'Request submitted for manual Admin verification.',
-          }
-        }
-        throw err
+  async getSettlementPlans() {
+    try {
+      const res = await apiClient.get('/wallet/settlement-plans')
+      const data = res?.data || res
+      return {
+        categories: Array.isArray(data?.categories) ? data.categories : [],
+        plans: Array.isArray(data?.plans) ? data.plans : Array.isArray(data) ? data : [],
       }
+    } catch (err) {
+      if (err?.status === 404) return { categories: [], plans: [] }
+      throw err
     }
+  },
 
-    return {
-      success: true,
-      status: 'Pending',
-      request: createdRequest,
-      message: 'Request submitted for manual Admin verification.',
-    }
+  async initiateAddMoney(payload) {
+    const res = await apiClient.post('/wallet/add-money', payload)
+    return res?.data || res
   },
 
   async getTransferReturns({ page = 1, limit = 10, search = '' } = {}) {
-    if (!isBackendConfigured()) {
-      return { items: [], total: 0, page, limit }
-    }
-    const res = await apiClient.get('/reports/transfer-returns', {
-      params: { page, limit, search: search || undefined },
-    })
-    const data = res?.data || res
-    const items = Array.isArray(data) ? data : data?.items || data?.data || []
-    return {
-      items,
-      total: data?.total ?? items.length,
-      page,
-      limit,
+    try {
+      const res = await apiClient.get('/reports/transfer-returns', {
+        params: { page, limit, search: search || undefined },
+      })
+      const data = res?.data || res
+      const items = Array.isArray(data) ? data : data?.items || data?.data || []
+      return {
+        items,
+        total: data?.total ?? items.length,
+        page,
+        limit,
+      }
+    } catch (err) {
+      if (err?.status === 404) return { items: [], total: 0, page, limit }
+      throw err
     }
   },
 
   async getMetrics() {
-    if (isBackendConfigured()) {
+    try {
       const res = await apiClient.get('/reports/metrics')
       const data = res?.data || res
-      return Array.isArray(data) ? data : data?.items || []
+      return Array.isArray(data) ? data : data?.items || data || []
+    } catch (err) {
+      if (err?.status === 404) return []
+      throw err
     }
-    return import.meta.env.DEV ? defaultStats : []
   },
 
   async getCommissions() {
-    if (isBackendConfigured()) {
+    try {
       const res = await apiClient.get('/reports/commissions')
       const data = res?.data || res
       return data || { metrics: [], slabs: [] }
+    } catch (err) {
+      if (err?.status === 404) return { metrics: [], slabs: [] }
+      throw err
     }
-    return import.meta.env.DEV ? defaultCommissionData : { metrics: [], slabs: [] }
   },
 }

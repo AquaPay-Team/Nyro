@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { CloudUpload, Image as ImageIcon, Trash2 } from 'lucide-react'
 import { useToast } from '../../../hooks/useToast'
+import { adminPortalService } from '../../../services/admin/adminPortalService'
+import { sanitizeErrorMessage } from '../../../utils/errorHandler'
 
 /**
  * Admin Slider Master (/admin/master/slider-master).
@@ -11,6 +13,21 @@ export default function AdminSliderMasterPage() {
   const slidesRef = useRef([])
   const [isDragging, setIsDragging] = useState(false)
   const [slides, setSlides] = useState([])
+
+  useEffect(() => {
+    let active = true
+    adminPortalService
+      .getSliders()
+      .then((list) => {
+        if (active && Array.isArray(list)) {
+          setSlides(list)
+        }
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [])
 
   useEffect(() => {
     slidesRef.current = slides
@@ -25,7 +42,7 @@ export default function AdminSliderMasterPage() {
     }
   }, [])
 
-  const handleFiles = (fileList) => {
+  const handleFiles = async (fileList) => {
     const accepted = Array.from(fileList || []).filter((f) =>
       ['image/png', 'image/jpeg', 'image/webp'].includes(f.type) ||
       /\.(png|jpe?g|webp)$/i.test(f.name),
@@ -34,29 +51,51 @@ export default function AdminSliderMasterPage() {
       showToast('Please select valid PNG, JPG, or WEBP slider images.')
       return
     }
-    const created = accepted.map((file, idx) => ({
-      id: `${Date.now()}-${idx}`,
-      name: file.name,
-      sizeKb: Math.max(1, Math.round(file.size / 1024)),
-      previewUrl: typeof URL.createObjectURL === 'function' ? URL.createObjectURL(file) : '',
-      active: true,
-    }))
-    setSlides((prev) => [...prev, ...created])
-    showToast(`Added ${created.length} slider image${created.length > 1 ? 's' : ''}.`)
-  }
-
-  const handleRemove = (slide) => {
-    if (slide.previewUrl && typeof URL.revokeObjectURL === 'function') {
-      URL.revokeObjectURL(slide.previewUrl)
+    try {
+      const res = await adminPortalService.uploadSliders(accepted)
+      const remoteSlides = Array.isArray(res?.items) ? res.items : Array.isArray(res) ? res : []
+      const created =
+        remoteSlides.length > 0
+          ? remoteSlides
+          : accepted.map((file, idx) => ({
+              id: `${Date.now()}-${idx}`,
+              name: file.name,
+              sizeKb: Math.max(1, Math.round(file.size / 1024)),
+              previewUrl: typeof URL.createObjectURL === 'function' ? URL.createObjectURL(file) : '',
+              active: true,
+            }))
+      setSlides((prev) => [...prev, ...created])
+      showToast(`Added ${created.length} slider image${created.length > 1 ? 's' : ''}.`)
+    } catch (err) {
+      showToast(sanitizeErrorMessage(err, 'Failed to upload slider images.'))
     }
-    setSlides((prev) => prev.filter((item) => item.id !== slide.id))
-    showToast(`Removed ${slide.name}.`)
   }
 
-  const handleToggleSlide = (id) => {
-    setSlides((prev) =>
-      prev.map((item) => (item.id === id ? { ...item, active: !item.active } : item)),
-    )
+  const handleRemove = async (slide) => {
+    try {
+      await adminPortalService.deleteSlider(slide.id)
+      if (slide.previewUrl && typeof URL.revokeObjectURL === 'function') {
+        URL.revokeObjectURL(slide.previewUrl)
+      }
+      setSlides((prev) => prev.filter((item) => item.id !== slide.id))
+      showToast(`Removed ${slide.name}.`)
+    } catch (err) {
+      showToast(sanitizeErrorMessage(err, `Failed to remove ${slide.name}.`))
+    }
+  }
+
+  const handleToggleSlide = async (id) => {
+    const target = slides.find((item) => item.id === id)
+    if (!target) return
+    const nextActive = !target.active
+    try {
+      await adminPortalService.toggleMasterRegistryItem('sliders', id, nextActive)
+      setSlides((prev) =>
+        prev.map((item) => (item.id === id ? { ...item, active: nextActive } : item)),
+      )
+    } catch (err) {
+      showToast(sanitizeErrorMessage(err, 'Failed to update slider status.'))
+    }
   }
 
   return (

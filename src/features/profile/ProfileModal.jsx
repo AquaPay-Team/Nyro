@@ -8,17 +8,17 @@ import ProfileEditForm from './components/ProfileEditForm'
 import ProfilePasswordForm from './components/ProfilePasswordForm'
 
 const mapUserToForm = (u = {}) => ({
-  fullName: u?.name || 'Karan Gehlot',
-  email: u?.email || 'KaranGehlot2002@gmail.com',
-  phone: u?.phone || '9104202120',
-  dob: u?.dob || '2002-05-15',
-  address: u?.street || 'Station Road, Opp. Axis Bank',
-  shopName: u?.shop || 'NYRO Pay Point #132',
-  panNumber: u?.pan || 'ABCDE1234F',
-  aadhaarNumber: u?.aadhaar || '987654321098',
-  state: u?.state || 'Rajasthan',
-  city: u?.city || 'Jodhpur',
-  pincode: u?.pincode || '342001',
+  fullName: u?.name || '',
+  email: u?.email || '',
+  phone: u?.phone || u?.mobile || '',
+  dob: u?.dob || '',
+  address: u?.street || u?.address || '',
+  shopName: u?.shop || u?.shopname || '',
+  panNumber: u?.pan || '',
+  aadhaarNumber: u?.aadhaar || '',
+  state: u?.state || '',
+  city: u?.city || '',
+  pincode: u?.pincode || '',
 })
 
 export default function ProfileModal({ isOpen, onClose, onSave, onShowToast }) {

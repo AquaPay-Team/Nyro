@@ -10,55 +10,21 @@ import {
   resolvePermissionsForUser,
 } from '../../constants/roles'
 import { KYC_STATUSES, isKycUnlocked, normalizeKycStatus } from '../../constants/kycStatus'
-import { tokenStorage, setUnauthorizedCallback, isBackendConfigured } from '../http/apiClient'
+import { tokenStorage, setUnauthorizedCallback } from '../http/apiClient'
 import { authService } from '../../services/auth/authService'
 
 export const AuthContext = createContext(null)
 
-const DEFAULT_DEV_USER = {
-  id: '132',
-  name: 'Demo Partner',
-  role: ROLES.MD,
-  email: 'demo.partner@example.test',
-  phone: '9000000000',
-  dob: '1995-01-01',
-  shop: 'Demo Merchant Point #132',
-  street: '100 Demo Commercial Street',
-  city: 'Jaipur',
-  state: 'Rajasthan',
-  pincode: '302001',
-  pan: 'DEMOP0000D',
-  aadhaar: '000000000000',
-  kycPercent: 100,
-  dailyLimit: 500000,
-  kyc: {
-    status: KYC_STATUSES.APPROVED,
-    rejectionReason: '',
-  },
-}
-
 const FOCUS_SYNC_THROTTLE_MS = 15000
 
 export function AuthProvider({ children }) {
-  const backendEnabled = isBackendConfigured()
-
   const [user, setUser] = useState(() => {
     const stored = tokenStorage.getUser()
-    if (backendEnabled) {
-      return tokenStorage.getToken() && stored ? stored : null
-    }
-    if (stored) return stored
-    if (import.meta.env.DEV) {
-      return DEFAULT_DEV_USER
-    }
-    return null
+    return tokenStorage.getToken() && stored ? stored : null
   })
 
   const [isAuthenticated, setIsAuthenticated] = useState(() => {
-    if (backendEnabled) {
-      return Boolean(tokenStorage.getToken() && tokenStorage.getUser())
-    }
-    return Boolean(tokenStorage.getToken()) || Boolean(import.meta.env.DEV && (tokenStorage.getUser() || DEFAULT_DEV_USER))
+    return Boolean(tokenStorage.getToken() && tokenStorage.getUser())
   })
 
   const lastVerifyRef = useRef(0)
@@ -71,7 +37,7 @@ export function AuthProvider({ children }) {
 
   const verifySession = useCallback(async (force = false) => {
     const token = tokenStorage.getToken()
-    if (!token || !isBackendConfigured()) return null
+    if (!token) return null
 
     const now = Date.now()
     if (!force && now - lastVerifyRef.current < FOCUS_SYNC_THROTTLE_MS) {
@@ -128,15 +94,11 @@ export function AuthProvider({ children }) {
     () =>
       normalizeKycStatus(
         user?.kyc?.status ||
-          user?.kyc_status ||
-          user?.kycStatus ||
-          (backendEnabled
-            ? KYC_STATUSES.NOT_SUBMITTED
-            : import.meta.env.DEV
-              ? KYC_STATUSES.APPROVED
-              : KYC_STATUSES.NOT_SUBMITTED)
+        user?.kyc_status ||
+        user?.kycStatus ||
+        KYC_STATUSES.NOT_SUBMITTED
       ),
-    [backendEnabled, user?.kyc?.status, user?.kyc_status, user?.kycStatus]
+    [user?.kyc?.status, user?.kyc_status, user?.kycStatus]
   )
   const kycVerified = useMemo(
     () => isAdminRole(currentRole) || isKycUnlocked(kycStatus),
@@ -279,14 +241,14 @@ const fallbackAuthContext = {
   hasPermission: () => false,
   hasRole: () => false,
   canManageRole: () => false,
-  login: () => {},
+  login: () => { },
   loginWithPassword: async () => null,
   verifyOtp: async () => null,
-  logout: async () => {},
-  clearSession: () => {},
+  logout: async () => { },
+  clearSession: () => { },
   verifySession: async () => null,
-  updateUser: () => {},
-  updateKycStatus: () => {},
+  updateUser: () => { },
+  updateKycStatus: () => { },
 }
 
 export function useAuth() {

@@ -3,26 +3,27 @@ import ErrorBoundary from '../../components/common/ErrorBoundary'
 import TransactionVolumeChart, { PERIODS } from './components/TransactionVolumeChart'
 import CycleBenchmarksPanel from './components/CycleBenchmarksPanel'
 import MetricDetailsModal from './components/MetricDetailsModal'
+import { useMetricsQuery } from '../../hooks/queries/useTransactionsQuery'
 
-const PRIMARY_METRIC = {
+const EMPTY_PRIMARY_METRIC = {
   title: 'MTD',
   subtitle: 'Month to Date Volume',
-  amount: '₹ 8,45,000',
-  growth: '11.3%',
-  target: '₹ 10,00,000',
-  progress: 84.5,
+  amount: '₹ 0.00',
+  growth: '0%',
+  target: '₹ 0.00',
+  progress: 0,
   color: '#10B981',
   light: '#E4F8F1',
   icon: 'calendar',
   description: 'Total business volume recorded during the current month.',
 }
 
-const BENCHMARK_CARDS = [
+const EMPTY_BENCHMARK_CARDS = [
   {
     title: 'FTP',
     subtitle: '1st Payout',
-    amount: '₹ 1,25,000',
-    growth: '8.2%',
+    amount: '₹ 0.00',
+    growth: '0%',
     color: '#2878EA',
     light: '#E8F1FF',
     icon: 'wallet',
@@ -31,8 +32,8 @@ const BENCHMARK_CARDS = [
   {
     title: 'LMTD',
     subtitle: 'Last Month',
-    amount: '₹ 7,80,000',
-    growth: '6.7%',
+    amount: '₹ 0.00',
+    growth: '0%',
     color: '#8B5CF6',
     light: '#F0E9FF',
     icon: 'calendar-clock',
@@ -41,8 +42,8 @@ const BENCHMARK_CARDS = [
   {
     title: 'YTD',
     subtitle: 'Year to Date',
-    amount: '₹ 45,20,000',
-    growth: '14.8%',
+    amount: '₹ 0.00',
+    growth: '0%',
     color: '#F59E0B',
     light: '#FFF1D9',
     icon: 'trending',
@@ -51,8 +52,8 @@ const BENCHMARK_CARDS = [
   {
     title: 'AVG TXN',
     subtitle: 'Per Batch',
-    amount: '₹ 18,420',
-    growth: '4.1%',
+    amount: '₹ 0.00',
+    growth: '0%',
     color: '#10B981',
     light: '#E4F8F1',
     icon: 'currency',
@@ -60,10 +61,10 @@ const BENCHMARK_CARDS = [
   },
 ]
 
-const TRANSACTION_STATUS = [
-  { label: 'Successful', amount: '₹ 6,80,000', percentage: '68%', color: '#2878EA' },
-  { label: 'Failed', amount: '₹ 1,45,000', percentage: '14%', color: '#8B5CF6' },
-  { label: 'Pending', amount: '₹ 1,10,000', percentage: '18%', color: '#43C6A7' },
+const EMPTY_TRANSACTION_STATUS = [
+  { label: 'Successful', amount: '₹ 0.00', percentage: '0%', color: '#2878EA' },
+  { label: 'Failed', amount: '₹ 0.00', percentage: '0%', color: '#8B5CF6' },
+  { label: 'Pending', amount: '₹ 0.00', percentage: '0%', color: '#43C6A7' },
 ]
 
 function DashboardIcon(type, size = 20, color = 'currentColor') {
@@ -134,7 +135,14 @@ function DashboardIcon(type, size = 20, color = 'currentColor') {
   }
 }
 
-function TransactionStatusStrip() {
+function TransactionStatusStrip({ statusRows = EMPTY_TRANSACTION_STATUS, successRate = '0%', growthDelta = '0%' }) {
+  const successPct = parseFloat(String(statusRows[0]?.percentage || '0')) || 0
+  const failedPct = parseFloat(String(statusRows[1]?.percentage || '0')) || 0
+  const hasAny = successPct > 0 || failedPct > 0 || (parseFloat(String(statusRows[2]?.percentage || '0')) || 0) > 0
+  const ringBackground = hasAny
+    ? `conic-gradient(#2878EA 0% ${successPct}%, #8B5CF6 ${successPct}% ${successPct + failedPct}%, #43C6A7 ${successPct + failedPct}% 100%)`
+    : 'conic-gradient(#E2E8F0 0% 100%)'
+
   return (
     <div className="grid grid-cols-1 items-center gap-3 border-t border-slate-100 dark:border-borderSubtle pt-3 sm:grid-cols-[112px_minmax(0,1fr)_112px] sm:gap-3">
       {/* Donut Ring matching original colors (#2878EA, #8B5CF6, #43C6A7) */}
@@ -142,13 +150,12 @@ function TransactionStatusStrip() {
         <div
           className="relative h-[96px] w-[96px] shrink-0 rounded-full"
           style={{
-            background:
-              'conic-gradient(#2878EA 0% 68%, #8B5CF6 68% 82%, #43C6A7 82% 100%)',
+            background: ringBackground,
           }}
         >
           <div className="absolute inset-[11px] flex flex-col items-center justify-center rounded-full bg-white dark:bg-surface">
             <span className="text-[20px] font-bold leading-6 text-slate-800 dark:text-inkPrimary tabular-nums">
-              68%
+              {successRate}
             </span>
             <span className="text-[9px] font-medium text-slate-500 dark:text-inkMuted">
               Success Rate
@@ -159,7 +166,7 @@ function TransactionStatusStrip() {
 
       {/* Status Breakdown Rows */}
       <div className="space-y-2">
-        {TRANSACTION_STATUS.map((item) => (
+        {statusRows.map((item) => (
           <div
             key={item.label}
             className="grid grid-cols-[10px_minmax(0,1fr)_auto_auto] items-center gap-1.5"
@@ -179,13 +186,13 @@ function TransactionStatusStrip() {
         ))}
       </div>
 
-      {/* Growth Delta + Mini Bars matching original colors */}
+      {/* Growth Delta + Mini Bars */}
       <div className="flex items-center justify-center gap-2 border-t border-slate-200 dark:border-borderSubtle pt-2 sm:h-full sm:flex-col sm:items-start sm:justify-center sm:border-l sm:border-t-0 sm:pl-3 sm:pt-0">
         <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-50">
           {DashboardIcon('trending', 17, '#10A878')}
         </div>
         <div>
-          <p className="text-[19px] font-bold leading-5 text-green-700">+12.5%</p>
+          <p className="text-[19px] font-bold leading-5 text-green-700">{growthDelta}</p>
           <p className="mt-0.5 whitespace-nowrap text-[9px] text-slate-500 dark:text-inkMuted">
             vs previous period
           </p>
@@ -207,6 +214,18 @@ function TransactionStatusStrip() {
 function SummaryContent() {
   const [period, setPeriod] = useState('30 Days')
   const [selectedMetric, setSelectedMetric] = useState(null)
+  const { data: metricsData } = useMetricsQuery()
+
+  const primaryMetric = metricsData?.primaryMetric || EMPTY_PRIMARY_METRIC
+  const benchmarkCards = Array.isArray(metricsData?.benchmarks) && metricsData.benchmarks.length > 0
+    ? metricsData.benchmarks
+    : EMPTY_BENCHMARK_CARDS
+  const statusRows = Array.isArray(metricsData?.transactionStatus) && metricsData.transactionStatus.length > 0
+    ? metricsData.transactionStatus
+    : EMPTY_TRANSACTION_STATUS
+  const chartData = metricsData?.chartData || {}
+  const successRate = metricsData?.successRate || '0%'
+  const growthDelta = metricsData?.growthDelta || '0%'
 
   return (
     <section
@@ -269,18 +288,22 @@ function SummaryContent() {
               </div>
             </div>
 
-            <TransactionVolumeChart period={period} />
+            <TransactionVolumeChart period={period} chartData={chartData} />
           </div>
 
           <div className="mt-2.5">
-            <TransactionStatusStrip />
+            <TransactionStatusStrip
+              statusRows={statusRows}
+              successRate={successRate}
+              growthDelta={growthDelta}
+            />
           </div>
         </div>
 
         {/* Right Panel: Cycle Benchmarks */}
         <CycleBenchmarksPanel
-          primaryMetric={PRIMARY_METRIC}
-          benchmarks={BENCHMARK_CARDS}
+          primaryMetric={primaryMetric}
+          benchmarks={benchmarkCards}
           onSelectMetric={setSelectedMetric}
           renderIcon={DashboardIcon}
         />

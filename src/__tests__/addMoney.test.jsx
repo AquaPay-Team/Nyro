@@ -1,13 +1,36 @@
-import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen, fireEvent, cleanup } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react'
 import AddMoneyView from '../features/services/AddMoneyView'
+import { walletService } from '../services/wallet/walletService'
+
+vi.mock('../services/wallet/walletService', () => ({
+  walletService: {
+    getSettlementPlans: vi.fn(),
+  },
+}))
 
 afterEach(() => {
   cleanup()
+  vi.clearAllMocks()
 })
 
 describe('AddMoneyView', () => {
-  it('renders all 6 settlement plans and invokes callbacks on Select Plan', () => {
+  it('fetches dynamic settlement plans and invokes callbacks on Select Plan', async () => {
+    walletService.getSettlementPlans.mockResolvedValue({
+      categories: [
+        { label: 'Debit Card', tPlusOne: '1.70%', instantExtra: '0.10%' },
+        { label: 'Credit Card', tPlusOne: '1.88%', instantExtra: '0.17%' },
+      ],
+      plans: [
+        { id: 'silver-1', name: 'Silver 1', subtitle: 'Settlement Plan' },
+        { id: 'diamond-3', name: 'Diamond 3', subtitle: 'Settlement Plan' },
+        { id: 'silver-2', name: 'Silver 2', subtitle: 'Settlement Plan' },
+        { id: 'diamond-4', name: 'Diamond 4', subtitle: 'Settlement Plan' },
+        { id: 'silver-5', name: 'Silver 5', subtitle: 'T+1 Settlement' },
+        { id: 'silver-4', name: 'Silver 4', subtitle: 'Settlement Plan' },
+      ],
+    })
+
     const onSelectPlanModal = vi.fn()
     const onShowToast = vi.fn()
     const onBackToDashboard = vi.fn()
@@ -17,10 +40,10 @@ describe('AddMoneyView', () => {
         onBackToDashboard={onBackToDashboard}
         onSelectPlanModal={onSelectPlanModal}
         onShowToast={onShowToast}
-      />
+      />,
     )
 
-    expect(screen.getByText('Silver 1')).toBeTruthy()
+    expect(await screen.findByText('Silver 1')).toBeTruthy()
     expect(screen.getByText('Diamond 3')).toBeTruthy()
     expect(screen.getByText('Silver 2')).toBeTruthy()
     expect(screen.getByText('Diamond 4')).toBeTruthy()
@@ -30,11 +53,18 @@ describe('AddMoneyView', () => {
     const selectButtons = screen.getAllByRole('button', { name: 'Select Plan' })
     expect(selectButtons).toHaveLength(6)
 
-    // Select second card (Diamond 3)
     fireEvent.click(selectButtons[1])
 
     expect(onShowToast).toHaveBeenCalledWith('Diamond 3 settlement plan selected')
     expect(onSelectPlanModal).toHaveBeenCalledWith('Add Money (Diamond 3)')
     expect(screen.getByRole('button', { name: 'Selected — Diamond 3' })).toBeTruthy()
+  })
+
+  it('renders clean empty state when backend returns no settlement plans', async () => {
+    walletService.getSettlementPlans.mockResolvedValue({ categories: [], plans: [] })
+    render(<AddMoneyView onBackToDashboard={vi.fn()} onSelectPlanModal={vi.fn()} onShowToast={vi.fn()} />)
+    await waitFor(() => {
+      expect(screen.getByText('No Settlement Plans Configured')).toBeTruthy()
+    })
   })
 })

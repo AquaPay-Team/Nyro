@@ -1,6 +1,8 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Plus, Search, X } from 'lucide-react'
 import { useToast } from '../../../hooks/useToast'
+import { adminPortalService } from '../../../services/admin/adminPortalService'
+import { sanitizeErrorMessage } from '../../../utils/errorHandler'
 
 const REGISTRY_CONFIGS = {
   'api-manager': {
@@ -8,54 +10,30 @@ const REGISTRY_CONFIGS = {
     subtitle: 'Manage upstream payout, collection, and KYC verification endpoints.',
     itemLabel: 'API Endpoint',
     columns: ['Integration Name', 'Base Endpoint', 'Mode'],
-    initialRows: [
-      { id: 1, col1: 'Nyro Payout Rail v2', col2: 'https://api.nyropay.in/v2/payout', col3: 'LIVE', active: true },
-      { id: 2, col1: 'RuPay UPI Collect', col2: 'https://api.nyropay.in/v1/rupay-qr', col3: 'LIVE', active: true },
-      { id: 3, col1: 'DigiLocker KYC Sandbox', col2: 'https://kyc.nyropay.in/digilocker', col3: 'ACTIVE', active: true },
-    ],
   },
   'sms-master': {
     title: 'SMS Master',
     subtitle: 'Configure OTP and transactional DLT SMS templates & sender IDs.',
     itemLabel: 'SMS Template',
     columns: ['Template Name', 'Sender ID', 'DLT Template ID'],
-    initialRows: [
-      { id: 1, col1: 'KYC Login OTP', col2: 'NYROPY', col3: '110716982001428', active: true },
-      { id: 2, col1: 'Wallet Credit Alert', col2: 'NYROTX', col3: '110716982009911', active: true },
-      { id: 3, col1: 'Settlement Disbursed', col2: 'NYROPY', col3: '110716982012450', active: false },
-    ],
   },
   'bank-account': {
     title: 'Bank Account',
     subtitle: 'Company pool and settlement collection bank accounts.',
     itemLabel: 'Bank Account',
     columns: ['Bank & Branch', 'Account Number', 'IFSC Code'],
-    initialRows: [
-      { id: 1, col1: 'HDFC Bank · Corporate Pool', col2: '50200084719201', col3: 'HDFC0000240', active: true },
-      { id: 2, col1: 'ICICI Bank · Nodal T+1', col2: '00040519283741', col3: 'ICIC0000004', active: true },
-      { id: 3, col1: 'Yes Bank · UPI Escrow', col2: '018281400009122', col3: 'YESB0000182', active: true },
-    ],
   },
   'provider-master': {
     title: 'Provider Master',
     subtitle: 'Control active banking aggregators and biller service providers.',
     itemLabel: 'Provider',
     columns: ['Provider Name', 'Service Line', 'Routing Priority'],
-    initialRows: [
-      { id: 1, col1: 'YesBank Payout Switch', col2: 'IMPS / NEFT', col3: 'Primary (P1)', active: true },
-      { id: 2, col1: 'Cashfree Collect Switch', col2: 'UPI / PG', col3: 'Primary (P1)', active: true },
-      { id: 3, col1: 'Razorpay SmartPG', col2: 'UPI Intent', col3: 'Failover (P2)', active: false },
-    ],
   },
   'portal-master': {
     title: 'Portal Master',
     subtitle: 'White-label portal domains, tenant configurations, and maintenance flags.',
     itemLabel: 'Portal Tenant',
     columns: ['Portal Name', 'Tenant Domain', 'Environment'],
-    initialRows: [
-      { id: 1, col1: 'Nyro Main Portal', col2: 'portal.nyropay.in', col3: 'Production', active: true },
-      { id: 2, col1: 'Nyro Partner Sandbox', col2: 'uat.nyropay.in', col3: 'Staging', active: true },
-    ],
   },
 }
 
@@ -66,14 +44,36 @@ export default function AdminMasterRegistryPage({ kind = 'api-manager' }) {
   const { showToast } = useToast()
   const config = REGISTRY_CONFIGS[kind] || REGISTRY_CONFIGS['api-manager']
 
-  const [rowsByKind, setRowsByKind] = useState(() =>
-    Object.fromEntries(
-      Object.entries(REGISTRY_CONFIGS).map(([k, v]) => [k, v.initialRows]),
-    ),
-  )
+  const [rowsByKind, setRowsByKind] = useState({})
+  const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
   const [isAddOpen, setIsAddOpen] = useState(false)
   const [formState, setFormState] = useState({ col1: '', col2: '', col3: '' })
+
+  useEffect(() => {
+    let active = true
+    setLoading(true)
+    adminPortalService
+      .getMasterRegistry(kind)
+      .then((list) => {
+        if (!active) return
+        setRowsByKind((prev) => ({
+          ...prev,
+          [kind]: Array.isArray(list) ? list : [],
+        }))
+      })
+      .catch(() => {
+        if (active) {
+          setRowsByKind((prev) => ({ ...prev, [kind]: [] }))
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [kind])
 
   const rows = rowsByKind[kind] || []
 
@@ -85,36 +85,54 @@ export default function AdminMasterRegistryPage({ kind = 'api-manager' }) {
     )
   }, [rows, search])
 
-  const toggleStatus = (id) => {
-    setRowsByKind((prev) => ({
-      ...prev,
-      [kind]: (prev[kind] || []).map((row) =>
-        row.id === id ? { ...row, active: !row.active } : row,
-      ),
-    }))
-    showToast(`${config.itemLabel} status updated.`)
+  const toggleStatus = async (id) => {
+    const target = rows.find((r) => r.id === id)
+    if (!target) return
+    const nextActive = !target.active
+    try {
+      await adminPortalService.toggleMasterRegistryItem(kind, id, nextActive)
+      setRowsByKind((prev) => ({
+        ...prev,
+        [kind]: (prev[kind] || []).map((row) =>
+          row.id === id ? { ...row, active: nextActive } : row,
+        ),
+      }))
+      showToast(`${config.itemLabel} status updated.`)
+    } catch (err) {
+      showToast(sanitizeErrorMessage(err, `Failed to update ${config.itemLabel} status.`))
+    }
   }
 
-  const handleAddSubmit = (e) => {
+  const handleAddSubmit = async (e) => {
     e.preventDefault()
     if (!formState.col1.trim()) {
       showToast(`Enter ${config.columns[0]}.`)
       return
     }
-    const newRow = {
-      id: Date.now(),
+    const payload = {
       col1: formState.col1.trim(),
       col2: formState.col2.trim() || 'Standard',
       col3: formState.col3.trim() || 'Active',
-      active: true,
     }
-    setRowsByKind((prev) => ({
-      ...prev,
-      [kind]: [newRow, ...(prev[kind] || [])],
-    }))
-    setFormState({ col1: '', col2: '', col3: '' })
-    setIsAddOpen(false)
-    showToast(`${config.itemLabel} created successfully.`)
+    try {
+      const created = await adminPortalService.createMasterRegistryItem(kind, payload)
+      const newRow = {
+        id: created?.id ?? Date.now(),
+        col1: created?.col1 ?? payload.col1,
+        col2: created?.col2 ?? payload.col2,
+        col3: created?.col3 ?? payload.col3,
+        active: created?.active ?? true,
+      }
+      setRowsByKind((prev) => ({
+        ...prev,
+        [kind]: [newRow, ...(prev[kind] || [])],
+      }))
+      setFormState({ col1: '', col2: '', col3: '' })
+      setIsAddOpen(false)
+      showToast(`${config.itemLabel} created successfully.`)
+    } catch (err) {
+      showToast(sanitizeErrorMessage(err, `Failed to create ${config.itemLabel}.`))
+    }
   }
 
   return (
@@ -168,7 +186,23 @@ export default function AdminMasterRegistryPage({ kind = 'api-manager' }) {
               </tr>
             </thead>
             <tbody className="divide-y divide-borderSubtle text-[13px]">
-              {filtered.map((row) => (
+              {loading && (
+                <tr>
+                  <td colSpan={4} className="py-10 text-center text-xs text-inkMuted">
+                    Loading {config.title.toLowerCase()} records...
+                  </td>
+                </tr>
+              )}
+
+              {!loading && filtered.length === 0 && (
+                <tr>
+                  <td colSpan={4} className="py-10 text-center text-xs text-inkMuted">
+                    No {config.title.toLowerCase()} records configured on backend yet.
+                  </td>
+                </tr>
+              )}
+
+              {!loading && filtered.map((row) => (
                 <tr key={row.id} className="hover:bg-subtle/40 transition-colors">
                   <td className="py-3.5 px-6">
                     <button
