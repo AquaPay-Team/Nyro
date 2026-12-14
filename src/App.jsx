@@ -97,19 +97,30 @@ export default function App() {
     return <FullAppSkeleton />
   }
 
+  const currentHour = new Date().getHours()
+  const greetingLabel =
+    currentHour < 12 ? 'Good morning' : currentHour < 17 ? 'Good afternoon' : 'Good evening'
+  const firstName = activeUser.name?.trim()?.split(/\s+/)[0] || 'Merchant'
+  const formattedToday = new Date().toLocaleDateString('en-IN', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  })
+
   const dashboardContent = (
     <>
       {/* Dashboard Greeting Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-[1.625rem] font-bold tracking-tight leading-[1.25] text-inkPrimary">
-            Good morning, {activeUser.name ? activeUser.name.split(' ')[0] : 'Karan'}
+            {greetingLabel}, {firstName}
           </h1>
         </div>
 
         <div className="flex items-center">
           <span className="text-[13px] font-medium text-inkMuted tabular-nums">
-            Fri, 27 Nov, 2026
+            {formattedToday}
           </span>
         </div>
       </div>
