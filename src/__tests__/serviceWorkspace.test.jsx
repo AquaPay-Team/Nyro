@@ -118,25 +118,25 @@ describe('ServiceWorkspaceView', () => {
     expect(screen.queryByText('Transaction Details')).toBeNull()
     expect(screen.queryByRole('dialog')).toBeNull()
 
-    const axisBtn = await screen.findByRole('button', { name: 'Axis Bank Credit Card' })
+    const axisBtn = await screen.findByRole('button', { name: /Axis Bank Credit Card/i })
     fireEvent.click(axisBtn)
     expect(screen.getByRole('dialog')).toBeTruthy()
 
-    fireEvent.change(screen.getByLabelText('Mobile Number'), {
+    fireEvent.change(screen.getByPlaceholderText('10-digit mobile number'), {
       target: { value: '7412932564' },
     })
-    fireEvent.change(screen.getByLabelText('Card Last 4 Digits'), {
+    fireEvent.change(screen.getByPlaceholderText('e.g. 4821'), {
       target: { value: '2002' },
     })
     fireEvent.click(screen.getByRole('button', { name: 'Fetch Bill' }))
 
-    expect(await screen.findByText('Successfully')).toBeTruthy()
+    expect(await screen.findByText('Live Bill Details Verified')).toBeTruthy()
     expect(screen.getByText(/₹ 1,311\.32/)).toBeTruthy()
 
-    const payButton = screen.getByRole('button', { name: 'Pay' })
+    const payButton = screen.getByRole('button', { name: /Pay ₹1,311\.32/i })
     expect(payButton.disabled).toBe(true)
 
-    fireEvent.change(screen.getByPlaceholderText('Enter PAN CARD NUMBER'), {
+    fireEvent.change(screen.getByPlaceholderText('ABCDE1234F'), {
       target: { value: 'ABCDE1234F' },
     })
     expect(payButton.disabled).toBe(false)
@@ -158,6 +158,8 @@ describe('ServiceWorkspaceView', () => {
         product: 'BBPS · Axis Bank Credit Card',
       })
     })
+    expect(await screen.findByText(/Transaction SUCCESS/i)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }))
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).toBeNull()
     })
