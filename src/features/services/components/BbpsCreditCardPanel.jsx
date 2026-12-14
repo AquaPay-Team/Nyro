@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { ChevronDown, ChevronUp, CreditCard, Loader2, RefreshCw, X } from 'lucide-react'
 import { bbpsService } from '../../../services/services/bbpsService'
 import { sanitizeErrorMessage } from '../../../utils/errorHandler'
@@ -26,7 +26,10 @@ export default function BbpsCreditCardPanel({ onSubmitEntry, onShowToast }) {
   const [payAmount, setPayAmount] = useState('')
   const [formError, setFormError] = useState('')
 
-  const loadBillers = async () => {
+  const fetchLockRef = useRef(false)
+  const payLockRef = useRef(false)
+
+  const loadBillers = useCallback(async () => {
     setLoadingBillers(true)
     setBillersError('')
     try {
@@ -51,29 +54,32 @@ export default function BbpsCreditCardPanel({ onSubmitEntry, onShowToast }) {
     } finally {
       setLoadingBillers(false)
     }
-  }
+  }, [])
 
   useEffect(() => {
     loadBillers()
-  }, [])
+  }, [loadBillers])
 
   const handleCloseModal = () => {
+    if (isFetching || isPaying) return
     setIsModalOpen(false)
     setIsFetching(false)
     setIsPaying(false)
+    fetchLockRef.current = false
+    payLockRef.current = false
     setFormError('')
   }
 
   useEffect(() => {
     if (!isModalOpen) return undefined
     const handleKeyDown = (e) => {
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && !isFetching && !isPaying) {
         handleCloseModal()
       }
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [isModalOpen])
+  }, [isModalOpen, isFetching, isPaying])
 
   const handleSelectBiller = (biller) => {
     if (!selectedCard || biller.id !== selectedCard.id) {
@@ -83,6 +89,8 @@ export default function BbpsCreditCardPanel({ onSubmitEntry, onShowToast }) {
       setFetchedBill(null)
       setPanNumber('')
       setPayAmount('')
+      fetchLockRef.current = false
+      payLockRef.current = false
     }
     setFormError('')
     setIsModalOpen(true)
@@ -95,10 +103,13 @@ export default function BbpsCreditCardPanel({ onSubmitEntry, onShowToast }) {
     setPanNumber('')
     setPayAmount('')
     setFormError('')
+    fetchLockRef.current = false
+    payLockRef.current = false
   }
 
   const handleFetchBill = async (e) => {
     e.preventDefault()
+    if (fetchLockRef.current || isFetching) return
     if (!/^\d{10}$/.test(mobile.trim())) {
       setFormError('Enter a valid 10-digit mobile number.')
       return
@@ -108,7 +119,9 @@ export default function BbpsCreditCardPanel({ onSubmitEntry, onShowToast }) {
       return
     }
 
+    fetchLockRef.current = true
     setFormError('')
+    setFetchedBill(null)
     setIsFetching(true)
     try {
       const res = await bbpsService.fetchCreditCardBill({
@@ -141,11 +154,13 @@ export default function BbpsCreditCardPanel({ onSubmitEntry, onShowToast }) {
       onShowToast?.(msg)
     } finally {
       setIsFetching(false)
+      fetchLockRef.current = false
     }
   }
 
   const handlePayBill = async (e) => {
     e.preventDefault()
+    if (payLockRef.current || isPaying) return
     if (!fetchedBill) {
       setFormError('Fetch the credit card bill before paying.')
       return
@@ -165,6 +180,7 @@ export default function BbpsCreditCardPanel({ onSubmitEntry, onShowToast }) {
       return
     }
 
+    payLockRef.current = true
     setFormError('')
     setIsPaying(true)
     try {
@@ -193,6 +209,7 @@ export default function BbpsCreditCardPanel({ onSubmitEntry, onShowToast }) {
       onShowToast?.(msg)
     } finally {
       setIsPaying(false)
+      payLockRef.current = false
     }
   }
 
