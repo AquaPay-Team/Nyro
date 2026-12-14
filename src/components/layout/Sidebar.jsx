@@ -4,6 +4,7 @@ import Logo from '../common/Logo'
 import RoleNavigationSection from './RoleNavigationSection'
 import { adminNavigationConfig, userNavigationConfig } from '../../config/roleNavigation'
 import { useTenant } from '../../tenants/TenantProvider'
+import { useNotifications } from '../../hooks/useNotifications'
 import { PATHS } from '../../routes/paths'
 
 export default function Sidebar({
@@ -38,7 +39,10 @@ export default function Sidebar({
   }, [portalMode, isFeatureEnabled])
 
   const [openSubmenu, setOpenSubmenu] = useState('sub-fund')
-  const [notifExpanded, setNotifExpanded] = useState(false)
+  const { unreadCount } = useNotifications()
+  const notificationsPath =
+    portalMode === 'admin' ? PATHS.ADMIN_NOTIFICATIONS : PATHS.USER_NOTIFICATIONS
+  const isNotificationsActive = location.pathname === notificationsPath
 
   useEffect(() => {
     if (location.pathname.startsWith('/admin/master')) {
@@ -300,50 +304,58 @@ export default function Sidebar({
           <div className="pt-2 mt-auto border-t border-borderSubtle space-y-1">
             <button
               type="button"
-              onClick={() => setNotifExpanded((prev) => !prev)}
-              className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-[13px] font-medium text-inkSecondary hover:bg-subtle hover:text-inkPrimary transition-colors cursor-pointer"
+              onClick={() => {
+                navigate(notificationsPath)
+                onCloseSidebar?.()
+              }}
+              style={
+                isNotificationsActive
+                  ? {
+                      background: portalMode === 'admin' ? '#081B4B' : 'var(--nav-active-bg)',
+                      color: 'var(--nav-active-text)',
+                    }
+                  : undefined
+              }
+              className={`nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-[13px] font-medium transition-all cursor-pointer ${
+                isNotificationsActive
+                  ? 'active shadow-sm'
+                  : 'text-inkSecondary hover:bg-subtle hover:text-inkPrimary'
+              }`}
             >
               <span className="flex items-center gap-2.5">
                 <span className="relative">
-                  <svg className="w-[18px] h-[18px] text-inkMuted" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                  <svg
+                    className={`w-[18px] h-[18px] ${
+                      isNotificationsActive ? 'text-current' : 'text-inkMuted'
+                    }`}
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
                     <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
                     <path d="M13.73 21a2 2 0 0 1-3.46 0" />
                   </svg>
-                  <span className="w-2 h-2 rounded-full bg-[#E6552B] absolute -top-0.5 -right-0.5 ring-2 ring-surface" />
+                  {unreadCount > 0 && (
+                    <span className="w-2 h-2 rounded-full bg-[#E6552B] absolute -top-0.5 -right-0.5 ring-2 ring-surface" />
+                  )}
                 </span>
                 <span>Notifications</span>
               </span>
-              <span className="text-[10.5px] font-semibold text-[#E6552B] bg-[#E6552B]/10 px-2 py-0.5 rounded-full">
-                2 New
-              </span>
+              {unreadCount > 0 && (
+                <span
+                  className={`text-[10.5px] font-semibold px-2 py-0.5 rounded-full ${
+                    isNotificationsActive
+                      ? 'bg-white/20 text-white'
+                      : 'text-[#E6552B] bg-[#E6552B]/10'
+                  }`}
+                >
+                  {unreadCount} New
+                </span>
+              )}
             </button>
-
-            {notifExpanded && (
-              <div className="p-2 rounded-lg bg-subtle border border-borderSubtle space-y-2 text-left">
-                <div
-                  className="p-1.5 rounded-md hover:bg-surface cursor-pointer transition-colors"
-                  onClick={() => onShowToast?.('Alert: UPI Load Credited (+101.35)')}
-                >
-                  <p className="text-[11.5px] font-semibold text-inkPrimary leading-tight">
-                    UPI Load Credited (+101.35)
-                  </p>
-                  <p className="text-[10px] text-inkMuted mt-0.5">
-                    TXN T1321795673866128 · 11:47 AM
-                  </p>
-                </div>
-                <div
-                  className="p-1.5 rounded-md hover:bg-surface cursor-pointer transition-colors"
-                  onClick={() => onShowToast?.('Alert: 4 Pending Load Requests awaiting confirmation')}
-                >
-                  <p className="text-[11.5px] font-semibold text-inkPrimary leading-tight">
-                    4 Pending Load Requests
-                  </p>
-                  <p className="text-[10px] text-inkMuted mt-0.5">
-                    Awaiting bank gateway confirmation
-                  </p>
-                </div>
-              </div>
-            )}
 
             <button
               type="button"

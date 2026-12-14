@@ -1,5 +1,8 @@
 import { useState, useRef, useEffect } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../../hooks/useAuth'
+import { useNotifications } from '../../hooks/useNotifications'
+import { PATHS } from '../../routes/paths'
 import { getInitials } from '../../utils/formatters'
 
 export default function Header({
@@ -14,22 +17,32 @@ export default function Header({
   onShowToast,
   onLogout,
 }) {
+  const navigate = useNavigate()
   const { user: authUser } = useAuth()
+  const { notifications, unreadCount, markAsRead, markAllAsRead } = useNotifications()
   const activeUser = authUser || { name: 'User', role: 'user', id: '' }
   const initials = getInitials(activeUser?.name, portalMode === 'admin' ? 'AD' : 'NY')
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false)
+  const [notifDropdownOpen, setNotifDropdownOpen] = useState(false)
   const profileRef = useRef(null)
+  const notifRef = useRef(null)
+  const notificationsPath =
+    portalMode === 'admin' ? PATHS.ADMIN_NOTIFICATIONS : PATHS.USER_NOTIFICATIONS
 
   useEffect(() => {
     const handleClickOutside = (e) => {
       if (profileRef.current && !profileRef.current.contains(e.target)) {
         setProfileDropdownOpen(false)
       }
+      if (notifRef.current && !notifRef.current.contains(e.target)) {
+        setNotifDropdownOpen(false)
+      }
     }
     const handleKeyDown = (e) => {
-      if (e.key === 'Escape' && profileDropdownOpen) {
-        setProfileDropdownOpen(false)
-        return
+      if (e.key === 'Escape') {
+        if (profileDropdownOpen) setProfileDropdownOpen(false)
+        if (notifDropdownOpen) setNotifDropdownOpen(false)
+        if (profileDropdownOpen || notifDropdownOpen) return
       }
       if (
         portalMode !== 'admin' &&
@@ -47,7 +60,7 @@ export default function Header({
       document.removeEventListener('mousedown', handleClickOutside)
       window.removeEventListener('keydown', handleKeyDown)
     }
-  }, [profileDropdownOpen, portalMode])
+  }, [profileDropdownOpen, notifDropdownOpen, portalMode])
 
   return (
     <header className="h-16 bg-surface border-b border-borderDefault/70 px-4 sm:px-6 flex items-center justify-between gap-4 sticky top-0 z-20">
@@ -113,6 +126,117 @@ export default function Header({
 
       {/* Right: Controls */}
       <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+        {/* Notification Bell Dropdown */}
+        <div className="relative" ref={notifRef}>
+          <button
+            type="button"
+            onClick={() => {
+              setProfileDropdownOpen(false)
+              setNotifDropdownOpen((prev) => !prev)
+            }}
+            title="Notifications"
+            aria-label="Notifications"
+            aria-expanded={notifDropdownOpen}
+            aria-haspopup="menu"
+            className="relative p-1.5 text-inkSecondary hover:text-inkPrimary transition-colors cursor-pointer flex items-center justify-center rounded-lg hover:bg-subtle"
+          >
+            <svg className="w-5 h-5 text-inkPrimary" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+              <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+            </svg>
+            {unreadCount > 0 && (
+              <span className="w-2 h-2 rounded-full bg-[#E6552B] absolute top-1 right-1 ring-2 ring-surface" />
+            )}
+          </button>
+
+          {notifDropdownOpen && (
+            <div className="absolute right-0 mt-2 w-80 bg-surface border border-borderDefault rounded-2xl shadow-2xl p-3 z-30 animate-fade-in">
+              <div className="flex items-center justify-between px-1 pb-2.5 border-b border-borderSubtle">
+                <div className="flex items-center gap-2">
+                  <h4 className="text-[13.5px] font-bold text-inkPrimary">Notifications</h4>
+                  {unreadCount > 0 && (
+                    <span className="text-[10.5px] font-bold text-[#E6552B] bg-[#E6552B]/10 px-2 py-0.5 rounded-full">
+                      {unreadCount} New
+                    </span>
+                  )}
+                </div>
+                {unreadCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      try {
+                        await markAllAsRead()
+                        onShowToast?.('All notifications marked as read')
+                      } catch {
+                        onShowToast?.('Failed to mark notifications as read')
+                      }
+                    }}
+                    className="text-[11px] font-semibold text-brand hover:underline cursor-pointer"
+                  >
+                    Mark all read
+                  </button>
+                )}
+              </div>
+
+              <div className="py-2 space-y-1 max-h-64 overflow-y-auto">
+                {notifications.slice(0, 4).map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={async () => {
+                      if (item.unread) {
+                        try {
+                          await markAsRead(item.id)
+                        } catch {
+                          // ignore transient error when navigating
+                        }
+                      }
+                      setNotifDropdownOpen(false)
+                      navigate(notificationsPath)
+                    }}
+                    className={`w-full text-left p-2.5 rounded-xl transition-colors cursor-pointer flex items-start gap-2.5 ${
+                      item.unread
+                        ? 'bg-[#EEF2FB]/55 dark:bg-[#1A2D5A]/40 hover:bg-[#EEF2FB]'
+                        : 'hover:bg-subtle'
+                    }`}
+                  >
+                    <span
+                      className={`mt-1.5 w-2 h-2 rounded-full shrink-0 ${
+                        item.unread ? 'bg-[#E6552B]' : 'bg-borderDefault'
+                      }`}
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-semibold text-inkPrimary truncate">
+                        {item.title}
+                      </p>
+                      <p className="text-[11px] text-inkMuted truncate mt-0.5">
+                        {item.reference || item.message}
+                      </p>
+                      <p className="text-[10px] text-inkMuted mt-0.5">{item.timestamp}</p>
+                    </div>
+                  </button>
+                ))}
+                {notifications.length === 0 && (
+                  <p className="text-xs text-inkMuted text-center py-4">
+                    No notifications yet
+                  </p>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setNotifDropdownOpen(false)
+                  navigate(notificationsPath)
+                }}
+                className="w-full mt-1 py-2 rounded-xl bg-[#243C88] hover:bg-[#1E3A8A] text-white text-xs font-semibold transition-colors cursor-pointer"
+              >
+                View All Notifications
+              </button>
+            </div>
+          )}
+        </div>
+
         {/* Theme Toggle Button */}
         <button
           type="button"
@@ -137,7 +261,10 @@ export default function Header({
         <div className="relative" ref={profileRef}>
           <button
             type="button"
-            onClick={() => setProfileDropdownOpen((prev) => !prev)}
+            onClick={() => {
+              setNotifDropdownOpen(false)
+              setProfileDropdownOpen((prev) => !prev)
+            }}
             aria-label="User Profile Menu"
             aria-expanded={profileDropdownOpen}
             aria-haspopup="menu"

@@ -30,6 +30,7 @@ export const PATHS = Object.freeze({
   ADMIN_FUND_RUPAY_PENDING: '/admin/fund/rupay-upi-pending',
   ADMIN_REPORTS: '/admin/reports',
   ADMIN_STATEMENT: '/admin/statement',
+  ADMIN_NOTIFICATIONS: '/admin/notifications',
 
   // User Portal (SA .. RT)
   KYC: '/kyc',
@@ -47,4 +48,5 @@ export const PATHS = Object.freeze({
   USER_SERVICE_DETAIL: '/user/services/:serviceSlug',
   USER_REPORTS: '/user/reports',
   USER_STATEMENT: '/user/statement',
+  USER_NOTIFICATIONS: '/user/notifications',
 })
