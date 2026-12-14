@@ -230,7 +230,7 @@ export default function ServiceWorkspaceView({ onSubmitEntry, onShowToast }) {
                     key={preset}
                     type="button"
                     onClick={() => setAmount(preset)}
-                    className={`px-3 py-1 rounded-lg text-xs font-semibold border cursor-pointer transition-colors ${String(amount) === preset
+origi                    className={`px-3 py-1 rounded-lg text-xs font-semibold border cursor-pointer transition-colors ${String(amount) === preset
                         ? 'bg-brandTint text-brand border-brand'
                         : 'bg-subtle text-inkSecondary border-borderDefault hover:text-inkPrimary'
                       }`}

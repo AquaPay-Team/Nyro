@@ -255,9 +255,7 @@ export default function RupayUpiView({ onBackToDashboard, onSubmitEntry, onShowT
               </div>
             }
           >
-            <div className="bg-gradient-to-b from-[#111c2e] via-[#0d1626] to-[#070d18] p-6 sm:p-7 rounded-2xl shadow-xl text-white border border-slate-800">
-              <AdminQrCard />
-            </div>
+            <AdminQrCard />
           </ErrorBoundary>
         </div>
       </div>

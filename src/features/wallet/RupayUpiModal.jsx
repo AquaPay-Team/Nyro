@@ -222,8 +222,8 @@ export default function RupayUpiModal({ isOpen, onClose, onShowToast }) {
             </form>
           </div>
 
-          {/* Right Column: Admin Scan & Pay QR Card */}
-          <div className="md:col-span-6 bg-gradient-to-b from-[#111c2e] to-[#0a1220] p-6 flex flex-col justify-between text-white">
+          {/* Right Column: Full Admin QR Code Screenshot */}
+          <div className="md:col-span-6 p-3 sm:p-4 bg-[#f4f6fa] dark:bg-slate-900 flex items-center justify-center">
             <AdminQrCard compact />
           </div>
         </div>

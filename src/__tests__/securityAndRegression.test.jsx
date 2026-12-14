@@ -154,8 +154,8 @@ describe('Frontend Audit Security & Regression Suite', () => {
     expect(document.querySelector('input[name="mobile"]')).toBeNull()
     expect(screen.queryByText(/QR Vendor/i)).toBeNull()
 
-    expect(screen.getByText('Karan Gehlot')).toBeTruthy()
-    expect(screen.getByText('karangehlot5686-1@okicici')).toBeTruthy()
+    expect(screen.queryByText('Scan and Pay')).toBeNull()
+    expect(screen.queryByText('PhonePe')).toBeNull()
     const qrImg = screen.getByRole('img', {
       name: /Admin UPI QR Code for Karan Gehlot \(karangehlot5686-1@okicici\)/i,
     })
