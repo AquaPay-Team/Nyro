@@ -1,9 +1,12 @@
-import { describe, it, expect, afterEach } from 'vitest'
+import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, fireEvent, cleanup } from '@testing-library/react'
 import TransactionsTable from '../features/transactions/TransactionsTable'
+import TransactionReportView from '../features/transactions/TransactionReportView'
+import { transactionService } from '../services/transactions/transactionService'
 
 afterEach(() => {
   cleanup()
+  vi.restoreAllMocks()
 })
 
 const SAMPLE_TXS = [
@@ -58,5 +61,22 @@ describe('TransactionsTable search & filter', () => {
 
     expect(screen.getByText('Rahul Sharma')).toBeTruthy()
     expect(screen.queryByText('Chirag Bambhaniya')).toBeNull()
+  })
+
+  it('renders empty All Transaction Report without infinite loop or stuck spinner', async () => {
+    vi.spyOn(transactionService, 'listReports').mockResolvedValue({ items: [], total: 0 })
+
+    render(
+      <TransactionReportView
+        reportConfig={{ id: 'rep-all', reportType: 'all', title: 'All Transaction Report' }}
+        transactions={[]}
+        onBackToDashboard={() => {}}
+        onShowToast={() => {}}
+      />,
+    )
+
+    expect(await screen.findByText('No transactions found')).toBeTruthy()
+    expect(screen.getByText('0 total records')).toBeTruthy()
+    expect(screen.getByText('0 results')).toBeTruthy()
   })
 })

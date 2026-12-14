@@ -2,8 +2,8 @@ import React from 'react'
 
 export default function ReportPagination({
   currentPage = 1,
-  totalPages = 37,
-  totalCount = 1811,
+  totalPages = 1,
+  totalCount = 0,
   pageSize = 50,
   onPageChange,
 }) {

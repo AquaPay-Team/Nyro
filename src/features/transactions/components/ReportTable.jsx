@@ -47,12 +47,12 @@ export default function ReportTable({
     return (
       <div className="py-20 flex flex-col items-center justify-center text-center px-4">
         <div className="w-12 h-12 rounded-full bg-subtle border border-borderDefault flex items-center justify-center text-inkMuted mb-3">
-          <svg className="w-6 h-6 animate-spin text-brand" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <circle cx="12" cy="12" r="10" strokeOpacity="0.25" />
-            <path d="M12 2a10 10 0 0 1 10 10" strokeLinecap="round" />
+          <svg className="w-6 h-6 text-inkMuted" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <rect x="2" y="4" width="20" height="16" rx="2" />
+            <path d="M7 15h0M2 9.5h20" />
           </svg>
         </div>
-        <p className="text-[14px] font-semibold text-inkPrimary">Loading transactions...</p>
+        <p className="text-[14px] font-semibold text-inkPrimary">No transactions found</p>
         <p className="text-xs text-inkMuted mt-1">{emptyMessage}</p>
       </div>
     )

@@ -5,7 +5,7 @@ export default function ReportToolbar({
   onPageSizeChange,
   search,
   onSearchChange,
-  resultCount = 1811,
+  resultCount = 0,
   onResetFilters,
   onExportCsv,
   showFilterDropdown,

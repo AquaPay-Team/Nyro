@@ -335,43 +335,16 @@ export default function TransactionReportView({
     search,
   ])
 
-  // Total results display count
-  const isDefaultView =
-    !search.trim() &&
-    (!statusFilter || statusFilter === 'All Statuses' || statusFilter === 'All') &&
-    (!productFilter || productFilter === 'All' || productFilter === 'All Products') &&
-    !txnIdFilter.trim() &&
-    !userIdFilter.trim() &&
-    (!userDetailsFilter || userDetailsFilter === 'All') &&
-    (!referenceDetailsFilter || referenceDetailsFilter === 'All') &&
-    !fromDate &&
-    !toDate
-
-  const displayTotalResults = isDefaultView && isAllReport ? 1811 : filteredTransactions.length
+  const displayTotalResults = filteredTransactions.length
 
   // Pagination calculation
   const limit = parseInt(pageSize, 10) || 50
   const totalPages = Math.ceil(displayTotalResults / limit) || 1
 
   const paginatedTransactions = useMemo(() => {
-    if (isDefaultView && isAllReport && filteredTransactions.length < limit) {
-      const expanded = []
-      while (expanded.length < Math.min(limit, displayTotalResults)) {
-        for (const item of filteredTransactions) {
-          if (expanded.length >= Math.min(limit, displayTotalResults)) break
-          expanded.push({
-            ...item,
-            id: `${item.id}-${expanded.length}`,
-            idNumber: String(Number(item.idNumber || '378000') - expanded.length),
-          })
-        }
-      }
-      return expanded
-    }
-
     const start = (currentPage - 1) * limit
     return filteredTransactions.slice(start, start + limit)
-  }, [filteredTransactions, currentPage, limit, isDefaultView, isAllReport, displayTotalResults])
+  }, [filteredTransactions, currentPage, limit])
 
   const handleResetFilters = () => {
     setSearch('')
