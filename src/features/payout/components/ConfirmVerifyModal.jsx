@@ -88,7 +88,7 @@ export default function ConfirmVerifyModal({
             type="button"
             disabled={isVerifying}
             onClick={handleConfirm}
-            className="py-2.5 px-4 rounded-lg bg-[#243C88] hover:bg-[#1E3A8A] text-white text-[13px] font-semibold transition-colors shadow-xs cursor-pointer disabled:opacity-80 flex items-center justify-center gap-2"
+            className="py-2.5 px-4 rounded-lg text-white text-[13px] font-semibold transition-colors shadow-xs cursor-pointer disabled:opacity-80 flex items-center justify-center gap-2 btn-brand"
           >
             {isVerifying && (
               <svg

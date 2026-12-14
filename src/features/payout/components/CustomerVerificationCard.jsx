@@ -195,7 +195,7 @@ export default function CustomerVerificationCard({
 
         <button
           type="submit"
-          className="w-full mt-2 py-2.5 px-4 rounded-lg bg-[#243C88] hover:bg-[#1E3A8A] text-white text-[13px] font-semibold transition-colors shadow-xs cursor-pointer"
+          className="w-full mt-2 py-2.5 px-4 rounded-lg text-white text-[13px] font-semibold transition-colors shadow-xs cursor-pointer btn-brand"
         >
           Verify Customer
         </button>

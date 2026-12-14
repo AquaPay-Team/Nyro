@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useEffect } from 'react'
 import Icon from '../../../components/common/Icon'
 
 export default function TransactionDetailModal({
@@ -6,6 +6,15 @@ export default function TransactionDetailModal({
   onClose,
   onCopy,
 }) {
+  useEffect(() => {
+    if (!transaction) return undefined
+    const handleEsc = (e) => {
+      if (e.key === 'Escape') onClose?.()
+    }
+    window.addEventListener('keydown', handleEsc)
+    return () => window.removeEventListener('keydown', handleEsc)
+  }, [transaction, onClose])
+
   if (!transaction) return null
 
   return (
@@ -14,6 +23,9 @@ export default function TransactionDetailModal({
       onClick={onClose}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="txn-detail-modal-title"
         className="w-full max-w-md rounded-2xl border border-slate-200 dark:border-white/15 bg-white dark:bg-[#0F1E3D] p-6 shadow-2xl relative overflow-hidden animate-in zoom-in-95 duration-200"
         onClick={(e) => e.stopPropagation()}
         style={{
@@ -29,8 +41,8 @@ export default function TransactionDetailModal({
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
               Transaction Receipt
             </span>
-            <h3 className="text-lg font-bold text-slate-900 dark:text-white mt-0.5">
-              {transaction.name}
+            <h3 id="txn-detail-modal-title" className="text-lg font-bold text-slate-900 dark:text-white mt-0.5">
+              {transaction.name || '—'}
             </h3>
             {transaction.refNote && (
               <p className="text-xs text-slate-500 dark:text-slate-400">{transaction.refNote}</p>

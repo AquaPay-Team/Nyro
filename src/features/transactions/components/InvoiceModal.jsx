@@ -1,7 +1,16 @@
-import React, { useRef } from 'react'
+import React, { useEffect, useRef } from 'react'
 
 export default function InvoiceModal({ transaction, onClose }) {
   const invoiceRef = useRef(null)
+
+  useEffect(() => {
+    if (!transaction) return undefined
+    const handleEsc = (e) => {
+      if (e.key === 'Escape') onClose?.()
+    }
+    window.addEventListener('keydown', handleEsc)
+    return () => window.removeEventListener('keydown', handleEsc)
+  }, [transaction, onClose])
 
   if (!transaction) return null
 
@@ -16,15 +25,15 @@ export default function InvoiceModal({ transaction, onClose }) {
            NYRO TECHNOLOGIES
                INVOICE
 ========================================
-Date: ${transaction.date || '29/11/26'} ${transaction.time || '22:46'}
+Date: ${transaction.date || '—'} ${transaction.time || ''}
 
 AGENT DETAILS:
-Name  : ${transaction.userName ? transaction.userName.replace(/\s*\(\d+\)/, '') : 'Chirag Bambhaniya'}
-Shop  : chiragartist
-Phone : ${transaction.phone || '9104202120'}
+Name  : ${transaction.userName ? transaction.userName.replace(/\s*\(\d+\)/, '') : transaction.name || 'Merchant'}
+Shop  : ${transaction.shopName || transaction.shop || '—'}
+Phone : ${transaction.phone || '—'}
 
 CONSUMER DETAILS:
-Operator Name: ${transaction.operatorName || (typeof transaction.txnDetails === 'string' ? transaction.txnDetails : transaction.product) || 'SETTLEMENTTRANSFER'}
+Operator Name: ${transaction.operatorName || (typeof transaction.txnDetails === 'string' ? transaction.txnDetails : transaction.product) || 'TRANSACTION'}
 
 TRANSACTION DETAILS:
 TXN ID  : ${transaction.txnId}
@@ -38,7 +47,6 @@ Total Amount: Rs. ${transaction.amount}
 
 Thank you for your business!
 ========================================
-Support: 7777978257
 `.trim()
 
     const blob = new Blob([receiptContent], { type: 'text/plain;charset=utf-8' })
@@ -52,11 +60,16 @@ Support: 7777978257
     URL.revokeObjectURL(url)
   }
 
-  const agentName = transaction.userName ? transaction.userName.replace(/\s*\(\d+\)/, '') : 'Chirag Bambhaniya'
-  const consumerOperator = transaction.operatorName || (typeof transaction.txnDetails === 'string' ? transaction.txnDetails : transaction.product) || 'SETTLEMENTTRANSFER'
+  const agentName = transaction.userName ? transaction.userName.replace(/\s*\(\d+\)/, '') : transaction.name || 'Merchant'
+  const consumerOperator = transaction.operatorName || (typeof transaction.txnDetails === 'string' ? transaction.txnDetails : transaction.product) || 'TRANSACTION'
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex flex-col items-center justify-start py-6 px-4 sm:px-6">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Transaction Invoice"
+      className="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex flex-col items-center justify-start py-6 px-4 sm:px-6"
+    >
       {/* Top Bar matching reference */}
       <div className="w-full max-w-4xl bg-surface border border-borderDefault rounded-xl px-5 py-3 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-3 mb-6 print:hidden">
         {/* Home Button on Left */}
@@ -164,11 +177,11 @@ Support: 7777978257
             </div>
             <div className="flex items-center gap-2">
               <span className="text-slate-500 w-16">Shop :</span>
-              <span className="font-semibold text-slate-800">chiragartist</span>
+              <span className="font-semibold text-slate-800">{transaction.shopName || transaction.shop || '—'}</span>
             </div>
             <div className="flex items-center gap-2">
               <span className="text-slate-500 w-16">Phone:</span>
-              <span className="font-semibold text-slate-800">{transaction.phone || '9104202120'}</span>
+              <span className="font-semibold text-slate-800">{transaction.phone || '—'}</span>
             </div>
           </div>
 

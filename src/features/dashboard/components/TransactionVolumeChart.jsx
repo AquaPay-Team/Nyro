@@ -2,75 +2,12 @@ import { useState, useRef, useEffect } from 'react'
 
 export const PERIODS = ['7 Days', '30 Days', '90 Days', '1 Year']
 
-export const CHART_DATA = {
-  '7 Days': {
-    points: [
-      { value: 32, amount: '32,400', label: '24 Apr' },
-      { value: 42, amount: '42,180', label: '25 Apr' },
-      { value: 38, amount: '38,650', label: '25 Apr PM' },
-      { value: 51, amount: '51,420', label: '26 Apr' },
-      { value: 43, amount: '43,900', label: '27 Apr' },
-      { value: 58, amount: '58,300', label: '27 Apr PM' },
-      { value: 53, amount: '53,750', label: '28 Apr' },
-      { value: 69, amount: '69,480', label: '29 Apr' },
-      { value: 62, amount: '75,250', label: '29 Apr PM' },
-      { value: 82, amount: '82,910', label: '30 Apr' },
-    ],
-    xLabels: ['24 Apr', '25 Apr', '26 Apr', '27 Apr', '28 Apr', '29 Apr', '30 Apr'],
-  },
-  '30 Days': {
-    points: [
-      { value: 33, amount: '33,200', label: '1 Apr' },
-      { value: 42, amount: '42,640', label: '4 Apr' },
-      { value: 38, amount: '38,150', label: '7 Apr' },
-      { value: 50, amount: '50,490', label: '11 Apr' },
-      { value: 42, amount: '42,880', label: '14 Apr' },
-      { value: 53, amount: '53,920', label: '18 Apr' },
-      { value: 47, amount: '47,310', label: '21 Apr' },
-      { value: 59, amount: '59,840', label: '25 Apr' },
-      { value: 54, amount: '75,250', label: '28 Apr' },
-      { value: 75, amount: '79,400', label: '30 Apr' },
-    ],
-    xLabels: ['1 Apr', '7 Apr', '14 Apr', '21 Apr', '30 Apr'],
-  },
-  '90 Days': {
-    points: [
-      { value: 28, amount: '28,500', label: 'Feb W1' },
-      { value: 35, amount: '35,200', label: 'Feb W3' },
-      { value: 42, amount: '42,760', label: 'Mar W1' },
-      { value: 38, amount: '38,910', label: 'Mar W2' },
-      { value: 49, amount: '49,640', label: 'Mar W4' },
-      { value: 56, amount: '56,380', label: 'Apr W1' },
-      { value: 51, amount: '51,920', label: 'Apr W2' },
-      { value: 66, amount: '66,450', label: 'Apr W3' },
-      { value: 72, amount: '75,250', label: 'Apr W4' },
-      { value: 85, amount: '85,120', label: '30 Apr' },
-    ],
-    xLabels: ['Feb', 'Mar', 'Apr'],
-  },
-  '1 Year': {
-    points: [
-      { value: 25, amount: '25,800', label: 'Jan' },
-      { value: 32, amount: '32,450', label: 'Feb' },
-      { value: 40, amount: '40,910', label: 'Mar' },
-      { value: 36, amount: '36,700', label: 'Apr' },
-      { value: 48, amount: '48,320', label: 'May' },
-      { value: 55, amount: '55,900', label: 'Jul' },
-      { value: 50, amount: '50,480', label: 'Sep' },
-      { value: 64, amount: '64,750', label: 'Oct' },
-      { value: 72, amount: '75,250', label: 'Nov' },
-      { value: 85, amount: '85,640', label: 'Dec' },
-    ],
-    xLabels: ['Jan', 'Mar', 'May', 'Jul', 'Sep', 'Nov', 'Dec'],
-  },
-}
+export default function TransactionVolumeChart({ period, chartData = {} }) {
+  const dataset = chartData?.[period] || { points: [], xLabels: [] }
+  const dataPoints = Array.isArray(dataset.points) ? dataset.points : []
+  const labels = Array.isArray(dataset.xLabels) ? dataset.xLabels : []
 
-export default function TransactionVolumeChart({ period }) {
-  const dataset = CHART_DATA[period] || CHART_DATA['30 Days']
-  const dataPoints = dataset.points
-  const labels = dataset.xLabels
-
-  const defaultIndex = Math.max(dataPoints.length - 2, 0)
+  const defaultIndex = Math.max(dataPoints.length - 1, 0)
   const [hoveredIndex, setHoveredIndex] = useState(null)
   const [pinnedIndex, setPinnedIndex] = useState(null)
   const svgRef = useRef(null)
@@ -79,8 +16,6 @@ export default function TransactionVolumeChart({ period }) {
     setHoveredIndex(null)
     setPinnedIndex(null)
   }, [period])
-
-  const activeIndex = hoveredIndex ?? pinnedIndex ?? defaultIndex
 
   const width = 660
   const height = 225
@@ -91,12 +26,29 @@ export default function TransactionVolumeChart({ period }) {
 
   const chartWidth = width - left - right
   const chartHeight = height - top - bottom
-  const maxValue = 100
+  const yLabels = ['100K', '75K', '50K', '25K', '0']
+
+  if (dataPoints.length === 0) {
+    return (
+      <div className="w-full h-[215px] flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 dark:border-borderDefault bg-slate-50/60 dark:bg-subtle/30 text-center px-4">
+        <p className="text-[12.5px] font-semibold text-slate-600 dark:text-inkSecondary">
+          No telemetry volume recorded for {period}
+        </p>
+        <p className="text-[11px] text-slate-400 dark:text-inkMuted mt-1">
+          Daily settlement points will appear automatically once transactions are processed.
+        </p>
+      </div>
+    )
+  }
+
+  const maxValue = Math.max(...dataPoints.map((d) => Number(d.value) || 0), 100)
+  const activeIndex = hoveredIndex ?? pinnedIndex ?? defaultIndex
+  const divisor = Math.max(dataPoints.length - 1, 1)
 
   const points = dataPoints.map((item, index) => ({
     ...item,
-    x: left + (index / (dataPoints.length - 1)) * chartWidth,
-    y: top + ((maxValue - item.value) / maxValue) * chartHeight,
+    x: left + (index / divisor) * chartWidth,
+    y: top + ((maxValue - (Number(item.value) || 0)) / maxValue) * chartHeight,
   }))
 
   const linePath = points
@@ -110,7 +62,6 @@ export default function TransactionVolumeChart({ period }) {
 
   const areaPath = `${linePath} L ${points[points.length - 1].x} ${top + chartHeight} L ${left} ${top + chartHeight} Z`
   const activePoint = points[Math.min(activeIndex, points.length - 1)]
-  const yLabels = ['100K', '75K', '50K', '25K', '0']
 
   const updateHoveredFromPointer = (clientX) => {
     if (!svgRef.current) return null
@@ -130,7 +81,6 @@ export default function TransactionVolumeChart({ period }) {
     return nearestIdx
   }
 
-  // Tooltip geometry keeping pill inside SVG bounds
   const tooltipW = 104
   const tooltipH = 30
   const tooltipX = Math.min(Math.max(activePoint.x - tooltipW / 2, left), width - right - tooltipW)
@@ -165,17 +115,11 @@ export default function TransactionVolumeChart({ period }) {
           </filter>
         </defs>
 
-        {/* Horizontal Y Grid Lines */}
         {yLabels.map((label, index) => {
           const y = top + (index / 4) * chartHeight
           return (
             <g key={label}>
-              <text
-                x="2"
-                y={y + 4}
-                fill="#64748B"
-                fontSize="12"
-              >
+              <text x="2" y={y + 4} fill="#64748B" fontSize="12">
                 {label}
               </text>
               <line
@@ -190,9 +134,8 @@ export default function TransactionVolumeChart({ period }) {
           )
         })}
 
-        {/* Vertical Grid Lines */}
         {labels.map((label, index) => {
-          const x = left + (index / (labels.length - 1)) * chartWidth
+          const x = left + (index / Math.max(labels.length - 1, 1)) * chartWidth
           return (
             <line
               key={label}
@@ -206,7 +149,6 @@ export default function TransactionVolumeChart({ period }) {
           )
         })}
 
-        {/* Area Fill & Curve */}
         <path d={areaPath} fill="url(#nyroChartGradient)" />
 
         <path
@@ -218,7 +160,6 @@ export default function TransactionVolumeChart({ period }) {
           strokeLinejoin="round"
         />
 
-        {/* Dynamic Vertical Crosshair Line */}
         <line
           x1={activePoint.x}
           y1={activePoint.y}
@@ -229,7 +170,6 @@ export default function TransactionVolumeChart({ period }) {
           strokeOpacity="0.55"
         />
 
-        {/* Data Point Nodes */}
         {points.map((point, index) => {
           const isActive = index === activeIndex
           return (
@@ -244,13 +184,7 @@ export default function TransactionVolumeChart({ period }) {
               }}
             >
               {isActive && (
-                <circle
-                  cx={point.x}
-                  cy={point.y}
-                  r="10"
-                  fill="#2878EA"
-                  fillOpacity="0.14"
-                />
+                <circle cx={point.x} cy={point.y} r="10" fill="#2878EA" fillOpacity="0.14" />
               )}
               <circle
                 cx={point.x}
@@ -260,13 +194,11 @@ export default function TransactionVolumeChart({ period }) {
                 stroke="#2878EA"
                 strokeWidth={isActive ? 3 : 1}
               />
-              {/* Invisible wider hit target for responsive pointer capture */}
               <circle cx={point.x} cy={point.y} r="14" fill="transparent" />
             </g>
           )
         })}
 
-        {/* Dynamic Floating Tooltip Pill matching original #1559C8 */}
         <g filter="url(#nyroTooltipShadow)" className="pointer-events-none">
           <rect
             x={tooltipX}
@@ -304,9 +236,8 @@ export default function TransactionVolumeChart({ period }) {
           </text>
         </g>
 
-        {/* X Axis Labels */}
         {labels.map((label, index) => {
-          const x = left + (index / (labels.length - 1)) * chartWidth
+          const x = left + (index / Math.max(labels.length - 1, 1)) * chartWidth
           const isFirst = index === 0
           const isLast = index === labels.length - 1
           return (

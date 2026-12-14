@@ -170,7 +170,7 @@ export default function TransferPayoutModal({
             </button>
             <button
               type="submit"
-              className="px-4 py-2 rounded-lg bg-[#243C88] hover:bg-[#1E3A8A] text-white text-[13px] font-semibold transition-colors shadow-xs cursor-pointer"
+              className="px-4 py-2 rounded-lg text-white text-[13px] font-semibold transition-colors shadow-xs cursor-pointer btn-brand"
             >
               Process Payout
             </button>

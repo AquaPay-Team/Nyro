@@ -1,7 +1,5 @@
 /**
  * Static registry of tenant configurations and fallback defaults.
- * Each tenant defines branding (name, logo, favicon, document title),
- * dynamic CSS theme variables, and feature flags.
  */
 export const TENANT_REGISTRY = {
   default: {
@@ -10,21 +8,58 @@ export const TENANT_REGISTRY = {
     name: 'NYRO Technologies',
     shortName: 'NYRO',
     title: 'NYRO Technologies — Institutional B2B Fintech Portal',
-    favicon: '/favicon.ico',
+    favicon: '/tenants/default/favicon.svg',
+    faviconUrl: '/tenants/default/favicon.svg',
+    logoUrl: '/tenants/default/logo.svg',
     logo: {
-      type: 'svg', // 'svg' or 'image'
-      url: '/nyro-logo.png',
-      markColor: '#2E489E',
+      type: 'svg',
+      url: '/tenants/default/logo.svg',
+      markColor: '#243C88',
       accentColor: '#E6552B',
+      subtext: 'TECHNOLOGIES',
     },
     theme: {
-      colorPrimary: '#2E489E',
-      colorPrimaryHover: '#233A7C',
+      colorPrimary: '#243C88',
+      colorPrimaryHover: '#1E3A8A',
       colorSecondary: '#E6552B',
       colorSecondaryHover: '#D1441B',
       colorBrandNavy: '#0F1E3D',
       colorBrandTint: '#EEF2FB',
       radiusBase: '1rem',
+    },
+    features: {
+      enableKyc: true,
+      enableBilling: true,
+      enableRupayUpi: true,
+      enableReports: true,
+      enableCommissionSlabs: true,
+      enableSettlementLedger: true,
+    },
+  },
+  'client-a': {
+    id: 'client-a',
+    slug: 'client-a',
+    name: 'ApexPay Merchant Desk',
+    shortName: 'ApexPay',
+    title: 'ApexPay — White-Label B2B Portal',
+    favicon: '/tenants/client-a/favicon.svg',
+    faviconUrl: '/tenants/client-a/favicon.svg',
+    logoUrl: '/tenants/client-a/logo.svg',
+    logo: {
+      type: 'text',
+      text: 'AP',
+      subtext: 'MERCHANT DESK',
+      markColor: '#0F766E',
+      accentColor: '#14B8A6',
+    },
+    theme: {
+      colorPrimary: '#0F766E',
+      colorPrimaryHover: '#115E59',
+      colorSecondary: '#14B8A6',
+      colorSecondaryHover: '#0D9488',
+      colorBrandNavy: '#042F2E',
+      colorBrandTint: '#F0FDFA',
+      radiusBase: '0.875rem',
     },
     features: {
       enableKyc: true,
@@ -41,7 +76,9 @@ export const TENANT_REGISTRY = {
     name: 'Acme Payments',
     shortName: 'Acme',
     title: 'Acme Payments Portal',
-    favicon: '/favicon.ico',
+    favicon: '/tenants/default/favicon.svg',
+    faviconUrl: '/tenants/default/favicon.svg',
+    logoUrl: '/tenants/default/logo.svg',
     logo: {
       type: 'text',
       text: 'ACME',
@@ -73,7 +110,9 @@ export const TENANT_REGISTRY = {
     name: 'Globex Financial',
     shortName: 'Globex',
     title: 'Globex Financial B2B Platform',
-    favicon: '/favicon.ico',
+    favicon: '/tenants/default/favicon.svg',
+    faviconUrl: '/tenants/default/favicon.svg',
+    logoUrl: '/tenants/default/logo.svg',
     logo: {
       type: 'text',
       text: 'GLOBEX',

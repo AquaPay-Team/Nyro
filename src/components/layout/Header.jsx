@@ -3,6 +3,7 @@ import { useAuth } from '../../hooks/useAuth'
 import { getInitials } from '../../utils/formatters'
 
 export default function Header({
+  portalMode = 'user',
   onToggleSidebar,
   searchQuery,
   onSearchChange,
@@ -15,7 +16,7 @@ export default function Header({
 }) {
   const { user: authUser } = useAuth()
   const activeUser = authUser || { name: 'User', role: 'user', id: '' }
-  const initials = getInitials(activeUser?.name, 'NY')
+  const initials = getInitials(activeUser?.name, portalMode === 'admin' ? 'AD' : 'NY')
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false)
   const profileRef = useRef(null)
 
@@ -26,7 +27,16 @@ export default function Header({
       }
     }
     const handleKeyDown = (e) => {
-      if (e.key === '/' && document.activeElement?.tagName !== 'INPUT' && document.activeElement?.tagName !== 'TEXTAREA') {
+      if (e.key === 'Escape' && profileDropdownOpen) {
+        setProfileDropdownOpen(false)
+        return
+      }
+      if (
+        portalMode !== 'admin' &&
+        e.key === '/' &&
+        document.activeElement?.tagName !== 'INPUT' &&
+        document.activeElement?.tagName !== 'TEXTAREA'
+      ) {
         e.preventDefault()
         document.getElementById('header-search-input')?.focus()
       }
@@ -37,17 +47,21 @@ export default function Header({
       document.removeEventListener('mousedown', handleClickOutside)
       window.removeEventListener('keydown', handleKeyDown)
     }
-  }, [])
+  }, [profileDropdownOpen, portalMode])
 
   return (
-    <header className="h-16 bg-surface px-4 sm:px-6 flex items-center justify-between gap-4 sticky top-0 z-20">
-      {/* Left: Bare 3-Bar Hamburger Menu Toggle (matching user screenshot) */}
-      <div className="flex items-center shrink-0">
+    <header className="h-16 bg-surface border-b border-borderDefault/70 px-4 sm:px-6 flex items-center justify-between gap-4 sticky top-0 z-20">
+      {/* Left: Hamburger Menu Toggle + Admin Network Volume Pill */}
+      <div className="flex items-center gap-3 shrink-0">
         <button
           type="button"
           onClick={onToggleSidebar}
           aria-label="Toggle Sidebar"
-          className="p-1.5 text-inkSecondary hover:text-inkPrimary transition-colors cursor-pointer flex items-center justify-center"
+          className={`p-1.5 text-inkSecondary hover:text-inkPrimary transition-colors cursor-pointer flex items-center justify-center ${
+            portalMode === 'admin'
+              ? 'w-9 h-9 rounded-xl border border-borderDefault bg-subtle/40 hover:bg-subtle'
+              : ''
+          }`}
         >
           <svg className="w-5 h-5 text-inkPrimary" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
             <line x1="3" y1="6" x2="21" y2="6" />
@@ -55,42 +69,56 @@ export default function Header({
             <line x1="3" y1="18" x2="21" y2="18" />
           </svg>
         </button>
+
+        {portalMode === 'admin' && (
+          <div className="hidden lg:inline-flex items-center gap-1.5 text-xs">
+            <span className="text-inkMuted font-medium">Total Network Volume:</span>
+            <span className="font-bold text-[#081B4B] dark:text-white tabular-nums">
+              ₹4,86,93,977.34
+            </span>
+          </div>
+        )}
       </div>
 
-      {/* Center: Search Bar with '/' keyboard shortcut */}
-      <div className="flex-1 max-w-xl mx-auto px-4 flex justify-center">
-        <div className="relative w-full max-w-lg">
-          <svg
-            className="w-4 h-4 text-inkMuted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-          >
-            <circle cx="11" cy="11" r="8" />
-            <line x1="21" y1="21" x2="16.65" y2="16.65" />
-          </svg>
-          <input
-            id="header-search-input"
-            type="text"
-            value={searchQuery}
-            onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Search bills, billers, transactions..."
-            className="w-full h-10 pl-10 pr-10 rounded-xl bg-[#F0F4FA] dark:bg-[#14264B]/60 border border-[#DCE4F0] dark:border-[#1E335E] text-[13.5px] text-inkPrimary placeholder:text-inkMuted/80 focus:outline-none focus:bg-surface focus:border-brand focus:ring-2 focus:ring-brand/15 transition-all shadow-2xs"
-          />
-          <kbd className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center justify-center size-5 text-xs text-inkMuted font-mono bg-surface dark:bg-panel rounded border border-borderDefault shadow-2xs">
-            /
-          </kbd>
+      {/* Center: Search Bar with '/' keyboard shortcut (User portal only) */}
+      {portalMode !== 'admin' ? (
+        <div className="flex-1 max-w-xl mx-auto px-4 flex justify-center">
+          <div className="relative w-full max-w-lg">
+            <svg
+              className="w-4 h-4 text-inkMuted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+            >
+              <circle cx="11" cy="11" r="8" />
+              <line x1="21" y1="21" x2="16.65" y2="16.65" />
+            </svg>
+            <input
+              id="header-search-input"
+              type="text"
+              value={searchQuery}
+              onChange={(e) => onSearchChange(e.target.value)}
+              placeholder="Search bills, billers, transactions..."
+              className="w-full h-10 pl-10 pr-10 rounded-xl bg-[#F0F4FA] dark:bg-[#14264B]/60 border border-[#DCE4F0] dark:border-[#1E335E] text-[13.5px] text-inkPrimary placeholder:text-inkMuted/80 focus:outline-none focus:bg-surface focus:border-brand focus:ring-2 focus:ring-brand/15 transition-all shadow-2xs"
+            />
+            <kbd className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center justify-center size-5 text-xs text-inkMuted font-mono bg-surface dark:bg-panel rounded border border-borderDefault shadow-2xs">
+              /
+            </kbd>
+          </div>
         </div>
-      </div>
+      ) : (
+        <div className="flex-1" />
+      )}
 
-      {/* Right: Controls (Theme Moon Icon, Notification Bell with Blue Dot, Circular Profile Avatar + Chevron) */}
-      <div className="flex items-center gap-3.5 shrink-0">
-        {/* Theme Toggle Button (Bare icon, no border box) */}
+      {/* Right: Controls */}
+      <div className="flex items-center gap-2.5 sm:gap-3 shrink-0">
+        {/* Theme Toggle Button */}
         <button
           type="button"
           onClick={onToggleTheme}
           title="Switch Theme"
+          aria-label="Switch Theme"
           className="p-1.5 text-inkSecondary hover:text-inkPrimary transition-colors cursor-pointer flex items-center justify-center"
         >
           {isDark ? (
@@ -105,20 +133,41 @@ export default function Header({
           )}
         </button>
 
-        {/* Circular Avatar + Down Chevron (No outer pill border) */}
+        {/* Avatar + Down Chevron */}
         <div className="relative" ref={profileRef}>
           <button
             type="button"
             onClick={() => setProfileDropdownOpen((prev) => !prev)}
             aria-label="User Profile Menu"
-            className="flex items-center gap-1.5 p-0.5 cursor-pointer group"
+            aria-expanded={profileDropdownOpen}
+            aria-haspopup="menu"
+            className={`flex items-center gap-1.5 cursor-pointer group ${
+              portalMode === 'admin'
+                ? 'px-1.5 py-1 rounded-xl border border-borderDefault bg-surface hover:border-brand/40 shadow-2xs'
+                : 'p-0.5'
+            }`}
           >
-            <span
-              className="size-8 rounded-full text-white text-xs font-bold flex items-center justify-center shrink-0 shadow-xs ring-1 ring-borderDefault"
-              style={{ background: 'linear-gradient(135deg, #0F1E3D 0%, #2E489E 100%)' }}
-            >
-              {initials}
-            </span>
+            {portalMode === 'admin' ? (
+              <>
+                <span className="relative size-7 rounded-lg bg-[#081B4B] text-white text-[11px] font-bold flex items-center justify-center shrink-0">
+                  {activeUser?.role || 'AD'}
+                  <span
+                    className="w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-surface absolute -bottom-0.5 -right-0.5"
+                    aria-hidden="true"
+                  />
+                </span>
+                <span className="hidden sm:inline text-xs font-bold text-inkPrimary px-0.5">
+                  {activeUser?.role || 'AD'}
+                </span>
+              </>
+            ) : (
+              <span
+                className="size-8 rounded-full text-white text-xs font-bold flex items-center justify-center shrink-0 shadow-xs ring-1 ring-borderDefault"
+                style={{ background: 'linear-gradient(135deg, #0F1E3D 0%, #2E489E 100%)' }}
+              >
+                {initials}
+              </span>
+            )}
             <svg className={`w-3.5 h-3.5 text-inkMuted group-hover:text-inkPrimary transition-transform duration-200 ${profileDropdownOpen ? 'rotate-180' : ''}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
               <path d="M6 9l6 6 6-6" />
             </svg>

@@ -29,11 +29,13 @@ export default function LoginOtpModal({
   ]
 
   useEffect(() => {
-    if (!isOpen) return
-    setOtp(['', '', '', '', '', ''])
-    setLocalError('')
-    setCountdown(30)
-    setCanResend(false)
+    if (!isOpen) {
+      setOtp(['', '', '', '', '', ''])
+      setLocalError('')
+      setCountdown(30)
+      setCanResend(false)
+      return undefined
+    }
     const timer = setTimeout(() => {
       inputRefs[0]?.current?.focus()
     }, 80)
@@ -53,6 +55,17 @@ export default function LoginOtpModal({
     }, 1000)
     return () => clearInterval(interval)
   }, [isOpen, countdown])
+
+  useEffect(() => {
+    if (!isOpen) return undefined
+    const handleEscape = (e) => {
+      if (e.key === 'Escape' && !isSubmitting) {
+        onClose?.()
+      }
+    }
+    window.addEventListener('keydown', handleEscape)
+    return () => window.removeEventListener('keydown', handleEscape)
+  }, [isOpen, isSubmitting, onClose])
 
   if (!isOpen) return null
 
@@ -117,13 +130,6 @@ export default function LoginOtpModal({
     onResend?.()
   }
 
-  const handleQuickFill = () => {
-    setOtp(['4', '8', '2', '9', '1', '0'])
-    setLocalError('')
-    onClearError?.()
-    inputRefs[5]?.current?.focus()
-  }
-
   const handleSubmit = (e) => {
     e.preventDefault()
     const code = otp.join('')
@@ -136,12 +142,24 @@ export default function LoginOtpModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#091328]/70 backdrop-blur-[2px] p-4">
-      <div className="bg-surface border border-borderDefault rounded-2xl max-w-md w-full p-6 shadow-2xl">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#091328]/70 backdrop-blur-[2px] p-4"
+      onClick={() => !isSubmitting && onClose?.()}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="login-otp-modal-title"
+        onClick={(e) => e.stopPropagation()}
+        className="bg-surface border border-borderDefault rounded-2xl max-w-md w-full p-6 shadow-2xl"
+      >
         {/* Header */}
         <div className="flex items-start justify-between gap-3 pb-4 border-b border-borderSubtle">
           <div>
-            <h2 className="text-[18px] font-bold text-inkPrimary leading-snug">
+            <h2
+              id="login-otp-modal-title"
+              className="text-[18px] font-bold text-inkPrimary leading-snug"
+            >
               Verify One-Time Password
             </h2>
             <p className="text-[12.5px] text-inkMuted mt-1">
@@ -222,14 +240,6 @@ export default function LoginOtpModal({
                 Resend OTP
               </button>
             )}
-
-            <button
-              type="button"
-              onClick={handleQuickFill}
-              className="text-xs font-semibold text-[#243C88] dark:text-[#8BAFF7] hover:underline cursor-pointer"
-            >
-              Use Demo OTP (482910)
-            </button>
           </div>
 
           <div className="grid grid-cols-2 gap-3 pt-2">
@@ -244,7 +254,7 @@ export default function LoginOtpModal({
             <button
               type="submit"
               disabled={isSubmitting || otp.join('').length < 6}
-              className="py-2.5 px-4 rounded-xl bg-[#243C88] hover:bg-[#1E3A8A] text-white text-[13px] font-semibold transition-colors shadow-xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+              className="py-2.5 px-4 rounded-xl text-white text-[13px] font-semibold transition-colors shadow-xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 btn-brand"
             >
               {isSubmitting && (
                 <svg className="animate-spin h-4 w-4 text-white" viewBox="0 0 24 24">

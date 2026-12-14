@@ -1,0 +1,8 @@
+export { default as UserProfileHeader } from './UserProfileHeader'
+export { default as ProfileDetailsTab } from './ProfileDetailsTab'
+export { default as SchemesTab } from './SchemesTab'
+export { default as SecurityTab, PasswordUpdateForm } from './SecurityTab'
+export { default as KycUploadTab } from './KycUploadTab'
+export { default as WalletLockTab } from './WalletLockTab'
+export { default as ParentMappingTab } from './ParentMappingTab'
+export { default as DeviceMappingTab } from './DeviceMappingTab'

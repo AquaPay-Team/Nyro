@@ -1,94 +1,105 @@
-import { apiClient, tokenStorage } from '../../core/http/apiClient'
+import { apiClient, tokenStorage, isBackendConfigured } from '../../core/http/apiClient'
+import { isAdminRole, isNormalUserRole } from '../../constants/roles'
 
 /**
  * Production Auth Service
- * Communicates directly with backend authentication endpoints.
- * In local development, provides an automatic fallback session if the backend API is offline.
+ * Communicates strictly with /auth/* backend endpoints.
  */
 export const authService = {
-  async loginWithPassword({ email, password }) {
-    try {
-      const res = await apiClient.post('/auth/login', { email, password })
-      const data = res?.data || res
-      if (data?.token) tokenStorage.setToken(data.token)
-      if (data?.user) tokenStorage.setUser(data.user)
-      return data
-    } catch (err) {
-      // In local dev without live backend, gracefully grant a dev session so developers are not locked out
-      if (import.meta.env.DEV && (!err.response || err.response?.status === 404 || err.code === 'ERR_NETWORK')) {
-        const devUser = {
-          id: '101',
-          name: email && email.includes('@') ? email.split('@')[0] : 'Karan Gehlot',
-          email: email || 'KaranGehlot2002@gmail.com',
-          role: 'admin',
-          phone: '9104202120',
-          shop: 'NYRO Technologies HQ',
-        }
-        const devToken = 'dev_bearer_token_' + Date.now()
-        tokenStorage.setToken(devToken)
-        tokenStorage.setUser(devUser)
-        return { token: devToken, user: devUser }
-      }
-      throw err
+  /**
+   * Phase 1 two-step credential verification:
+   * 1) POST /auth/login -> accessToken
+   * 2) GET /auth/me (with Bearer accessToken) -> authoritative role & kyc.status
+   */
+  async authenticateWithMe({ identifier, password }) {
+    const cleanId = String(identifier || '').trim()
+    const loginRes = await apiClient.post('/auth/login', {
+      identifier: cleanId,
+      password,
+    })
+    const loginData = loginRes?.data || loginRes
+    const accessToken = loginData?.accessToken || loginData?.token
+
+    if (!accessToken) {
+      throw new Error('Authentication failed: Missing access token.')
     }
+
+    const meRes = await apiClient.get('/auth/me', {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    })
+    const meData = meRes?.data || meRes
+    const meUser = meData?.user || meData || loginData?.user
+
+    if (!meUser || (!isAdminRole(meUser) && !isNormalUserRole(meUser))) {
+      const denied = new Error('Access Denied: Unrecognized account role.')
+      denied.status = 403
+      throw denied
+    }
+
+    return { token: accessToken, user: meUser }
+  },
+
+  async loginWithPassword({ identifier, email, password }) {
+    const cleanId = String(identifier || email || '').trim()
+    const res = await apiClient.post('/auth/login', { identifier: cleanId, password })
+    const data = res?.data || res
+    const token = data?.accessToken || data?.token
+    if (token) tokenStorage.setToken(token)
+    if (data?.user) tokenStorage.setUser(data.user)
+    return data
+  },
+
+  async forgotPassword({ identifier }) {
+    const res = await apiClient.post('/auth/forgot-password', {
+      identifier: String(identifier || '').trim(),
+    })
+    return res?.data || res
   },
 
   async requestOtp({ mobile, email }) {
-    try {
-      return await apiClient.post('/auth/otp/request', { mobile, email })
-    } catch (err) {
-      if (import.meta.env.DEV) return { success: true, message: 'OTP sent (Dev mode)' }
-      throw err
-    }
+    return apiClient.post('/auth/otp/request', { mobile, email })
   },
 
   async verifyOtp({ mobile, otp }) {
-    try {
-      const res = await apiClient.post('/auth/otp/verify', { mobile, otp })
-      const data = res?.data || res
-      if (data?.token) tokenStorage.setToken(data.token)
-      if (data?.user) tokenStorage.setUser(data.user)
-      return data
-    } catch (err) {
-      if (import.meta.env.DEV && (!err.response || err.response?.status === 404 || err.code === 'ERR_NETWORK')) {
-        const devUser = {
-          id: '101',
-          name: 'Karan Gehlot',
-          email: 'KaranGehlot2002@gmail.com',
-          role: 'admin',
-          phone: mobile || '9104202120',
-          shop: 'NYRO Technologies HQ',
-        }
-        const devToken = 'dev_bearer_token_' + Date.now()
-        tokenStorage.setToken(devToken)
-        tokenStorage.setUser(devUser)
-        return { token: devToken, user: devUser }
-      }
-      throw err
-    }
+    const res = await apiClient.post('/auth/otp/verify', { mobile, otp })
+    const data = res?.data || res
+    const token = data?.accessToken || data?.token
+    if (token) tokenStorage.setToken(token)
+    if (data?.user) tokenStorage.setUser(data.user)
+    return data
   },
 
-  async resetPassword({ mobile, otp, newPassword }) {
-    try {
-      return await apiClient.post('/auth/password/reset', { mobile, otp, newPassword })
-    } catch (err) {
-      if (import.meta.env.DEV) return { success: true }
-      throw err
+  async getMe() {
+    const res = await apiClient.get('/auth/me')
+    const data = res?.data || res
+    const user = data?.user || data
+    if (user) {
+      tokenStorage.setUser(user)
     }
+    return user
   },
 
-  async changePassword({ currentPassword, newPassword }) {
-    try {
-      return await apiClient.post('/auth/password/change', { currentPassword, newPassword })
-    } catch (err) {
-      if (import.meta.env.DEV) return { success: true }
-      throw err
-    }
+  async resetPassword({ token, mobile, otp, newPassword, password }) {
+    const nextPassword = password || newPassword
+    return apiClient.post('/auth/reset-password', {
+      ...(token ? { token } : {}),
+      ...(mobile && !token ? { mobile } : {}),
+      otp,
+      password: nextPassword,
+    })
+  },
+
+  async changePassword({ currentPassword, newPassword, confirmPassword }) {
+    return apiClient.post('/auth/change-password', {
+      currentPassword,
+      newPassword,
+      confirmPassword: confirmPassword ?? newPassword,
+    })
   },
 
   async logout() {
     try {
-      if (tokenStorage.getToken()) {
+      if (tokenStorage.getToken() && isBackendConfigured()) {
         await apiClient.post('/auth/logout').catch(() => {})
       }
     } finally {

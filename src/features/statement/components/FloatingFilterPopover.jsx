@@ -24,10 +24,9 @@ export default function FloatingFilterPopover({
 
   return (
     <div className="absolute right-0 top-10 sm:top-10.5 z-40 w-[320px] sm:w-[360px] bg-surface rounded-2xl border border-borderDefault shadow-2xl p-4 sm:p-5 space-y-4 animate-in fade-in zoom-in-95 duration-150">
-      {/* Floating Header: Orange dot + Filters + Close */}
+      {/* Floating Header */}
       <div className="flex items-center justify-between pb-3 border-b border-borderSubtle">
         <div className="flex items-center gap-2">
-          <span className="size-2 rounded-full bg-[#E6552B]" />
           <h4 className="text-[13px] font-bold text-inkPrimary">Transaction Filters</h4>
         </div>
         <button

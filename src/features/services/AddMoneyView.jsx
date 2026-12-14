@@ -1,23 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { Loader2, RefreshCw } from 'lucide-react'
+import { walletService } from '../../services/wallet/walletService'
 
-const PAYMENT_CATEGORIES = [
-  { label: 'Debit Card', tPlusOne: '1.70%', instantExtra: '0.10%' },
-  { label: 'Credit Card', tPlusOne: '1.88%', instantExtra: '0.17%' },
-  { label: 'UPI Credit Card', tPlusOne: '1.82%', instantExtra: '0.12%' },
-  { label: 'UPI', tPlusOne: '1.95%', instantExtra: '0.20%' },
-  { label: 'Corporate', tPlusOne: '1.85%', instantExtra: '0.15%' },
-]
+function SettlementPlanCard({ plan, categories = [], isSelected, onSelectPlan }) {
+  const planRows = Array.isArray(plan.categories) ? plan.categories : categories
 
-const SETTLEMENT_PLANS = [
-  { id: 'silver-1', name: 'Silver 1', subtitle: 'Settlement Plan' },
-  { id: 'diamond-3', name: 'Diamond 3', subtitle: 'Settlement Plan' },
-  { id: 'silver-2', name: 'Silver 2', subtitle: 'Settlement Plan' },
-  { id: 'diamond-4', name: 'Diamond 4', subtitle: 'Settlement Plan' },
-  { id: 'silver-5', name: 'Silver 5', subtitle: 'T+1 Settlement' },
-  { id: 'silver-4', name: 'Silver 4', subtitle: 'Settlement Plan' },
-]
-
-function SettlementPlanCard({ plan, isSelected, onSelectPlan }) {
   return (
     <div
       className={`bg-surface rounded-2xl border p-5 flex flex-col justify-between transition-all ${
@@ -31,7 +18,7 @@ function SettlementPlanCard({ plan, isSelected, onSelectPlan }) {
           <h3 className="text-[15.5px] font-bold text-inkPrimary leading-snug">
             {plan.name}
           </h3>
-          <p className="text-[12px] text-inkMuted mt-0.5">{plan.subtitle}</p>
+          <p className="text-[12px] text-inkMuted mt-0.5">{plan.subtitle || 'Settlement Plan'}</p>
         </div>
 
         <div className="mb-5">
@@ -42,7 +29,7 @@ function SettlementPlanCard({ plan, isSelected, onSelectPlan }) {
           </div>
 
           <div className="divide-y divide-borderSubtle/60">
-            {PAYMENT_CATEGORIES.map((row) => (
+            {planRows.map((row) => (
               <div
                 key={row.label}
                 className="grid grid-cols-[1.4fr_1fr_0.9fr] gap-2 py-2.5 text-[12.5px] items-center"
@@ -68,7 +55,7 @@ function SettlementPlanCard({ plan, isSelected, onSelectPlan }) {
         className={`w-full py-2.5 px-4 rounded-lg text-[13px] font-semibold text-white transition-colors shadow-xs cursor-pointer ${
           isSelected
             ? 'bg-[#0F1E3D] hover:bg-[#1A2E5A]'
-            : 'bg-[#243C88] hover:bg-[#1E3A8A]'
+            : 'btn-brand'
         }`}
       >
         {isSelected ? `Selected — ${plan.name}` : 'Select Plan'}
@@ -78,10 +65,33 @@ function SettlementPlanCard({ plan, isSelected, onSelectPlan }) {
 }
 
 /**
- * Dedicated Services -> Add Money view displaying settlement plans and fee schedules.
+ * Dedicated Services -> Add Money view fetching dynamic settlement plans from backend.
  */
 export default function AddMoneyView({ onBackToDashboard, onSelectPlanModal, onShowToast }) {
   const [selectedPlanId, setSelectedPlanId] = useState(null)
+  const [plans, setPlans] = useState([])
+  const [categories, setCategories] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState('')
+
+  const loadPlans = async () => {
+    setLoading(true)
+    setLoadError('')
+    try {
+      const data = await walletService.getSettlementPlans()
+      setPlans(Array.isArray(data?.plans) ? data.plans : [])
+      setCategories(Array.isArray(data?.categories) ? data.categories : [])
+    } catch (err) {
+      setPlans([])
+      setLoadError(err?.message || 'Unable to load settlement plans from backend.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    loadPlans()
+  }, [])
 
   const handleSelectPlan = (plan) => {
     setSelectedPlanId(plan.id)
@@ -145,17 +155,42 @@ export default function AddMoneyView({ onBackToDashboard, onSelectPlanModal, onS
         )}
       </div>
 
-      {/* Plans Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-        {SETTLEMENT_PLANS.map((plan) => (
-          <SettlementPlanCard
-            key={plan.id}
-            plan={plan}
-            isSelected={selectedPlanId === plan.id}
-            onSelectPlan={handleSelectPlan}
-          />
-        ))}
-      </div>
+      {loading ? (
+        <div className="bg-surface border border-borderDefault rounded-2xl p-10 flex items-center justify-center gap-2 text-xs text-inkMuted">
+          <Loader2 className="w-4 h-4 animate-spin text-brand" />
+          <span>Loading settlement plans...</span>
+        </div>
+      ) : loadError ? (
+        <div className="bg-surface border border-rose-200 dark:border-rose-500/30 rounded-2xl p-8 text-center space-y-3">
+          <p className="text-sm font-semibold text-rose-600">{loadError}</p>
+          <button
+            type="button"
+            onClick={loadPlans}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-borderDefault text-xs font-semibold text-inkPrimary hover:bg-subtle cursor-pointer"
+          >
+            <RefreshCw className="w-3.5 h-3.5" /> Retry
+          </button>
+        </div>
+      ) : plans.length === 0 ? (
+        <div className="bg-surface border border-borderDefault rounded-2xl p-10 text-center space-y-2">
+          <p className="text-sm font-bold text-inkPrimary">No Settlement Plans Configured</p>
+          <p className="text-xs text-inkMuted">
+            Add Money settlement plans and MDR schedules will appear once provisioned by Admin / Backend.
+          </p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+          {plans.map((plan) => (
+            <SettlementPlanCard
+              key={plan.id}
+              plan={plan}
+              categories={categories}
+              isSelected={selectedPlanId === plan.id}
+              onSelectPlan={handleSelectPlan}
+            />
+          ))}
+        </div>
+      )}
     </section>
   )
 }

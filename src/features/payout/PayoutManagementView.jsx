@@ -5,42 +5,19 @@ import BeneficiaryListCard from './components/BeneficiaryListCard'
 import AddBankAccountModal from './components/AddBankAccountModal'
 import ConfirmVerifyModal from './components/ConfirmVerifyModal'
 import TransferPayoutModal from './components/TransferPayoutModal'
+import {
+  useAddBeneficiaryMutation,
+  useBeneficiariesQuery,
+  useLookupCustomerMutation,
+  useVerifyBeneficiaryMutation,
+  useVerifyCustomerKycMutation,
+} from '../../hooks/queries/usePayoutQuery'
 
 const MAX_BANK_ACCOUNTS = 10
 
-const DEFAULT_BENEFICIARIES = [
-  {
-    id: 1,
-    name: 'Rahul Sharma',
-    bank: 'HDFC Bank',
-    accountNumber: 'XXXX XXXX 1234',
-    ifsc: 'HDFC0001234',
-    transferType: 'IMPS',
-    verified: false,
-  },
-  {
-    id: 2,
-    name: 'Rahul Sharma',
-    bank: 'ICICI Bank',
-    accountNumber: 'XXXX XXXX 5678',
-    ifsc: 'ICIC0005678',
-    transferType: 'IMPS',
-    verified: true,
-  },
-  {
-    id: 3,
-    name: 'Rahul Sharma',
-    bank: 'State Bank of India',
-    accountNumber: 'XXXX XXXX 9012',
-    ifsc: 'SBIN0009012',
-    transferType: 'NEFT',
-    verified: false,
-  },
-]
-
 /**
- * Dedicated Services -> Payout view implementing simulated customer lookup,
- * KYC verification, and beneficiary management + payout initiation.
+ * Dedicated Services -> Payout view implementing simulated/API customer lookup,
+ * KYC verification, and beneficiary management + payout initiation via React Query.
  */
 export default function PayoutManagementView({
   onBackToDashboard,
@@ -49,24 +26,31 @@ export default function PayoutManagementView({
 }) {
   const [mobile, setMobile] = useState('')
   const [isFetched, setIsFetched] = useState(false)
-  const [customerStore, setCustomerStore] = useState({})
-  const [beneficiaryStore, setBeneficiaryStore] = useState({})
+  const [verifiedCustomer, setVerifiedCustomer] = useState(null)
   const [isAddBankOpen, setIsAddBankOpen] = useState(false)
   const [pendingCustomerKyc, setPendingCustomerKyc] = useState(null)
   const [verifyTarget, setVerifyTarget] = useState(null)
   const [payoutTarget, setPayoutTarget] = useState(null)
 
-  const verifiedCustomer = isFetched ? customerStore[mobile] || null : null
-  const beneficiaries = isFetched
-    ? beneficiaryStore[mobile] || DEFAULT_BENEFICIARIES
-    : []
+  const lookupMutation = useLookupCustomerMutation()
+  const verifyCustomerMutation = useVerifyCustomerKycMutation()
+  const addBeneficiaryMutation = useAddBeneficiaryMutation()
+  const verifyBeneficiaryMutation = useVerifyBeneficiaryMutation()
 
-  const handleFetchCustomer = () => {
+  const { data: beneficiaries = [] } = useBeneficiariesQuery(
+    mobile,
+    Boolean(isFetched && verifiedCustomer)
+  )
+
+  const handleFetchCustomer = async () => {
     if (mobile.length !== 10) return
+    const result = await lookupMutation.mutateAsync(mobile)
     setIsFetched(true)
-    if (customerStore[mobile]) {
-      onShowToast?.(`Customer ${customerStore[mobile].fullName} loaded`)
+    if (result?.customer) {
+      setVerifiedCustomer(result.customer)
+      onShowToast?.(`Customer ${result.customer.fullName} loaded`)
     } else {
+      setVerifiedCustomer(null)
       onShowToast?.(`Mobile +91 ${mobile} fetched. Complete customer verification.`)
     }
   }
@@ -74,6 +58,7 @@ export default function PayoutManagementView({
   const handleClear = () => {
     setMobile('')
     setIsFetched(false)
+    setVerifiedCustomer(null)
     setIsAddBankOpen(false)
     setPendingCustomerKyc(null)
     setVerifyTarget(null)
@@ -84,17 +69,11 @@ export default function PayoutManagementView({
     setPendingCustomerKyc(details)
   }
 
-  const handleConfirmVerifyCustomer = () => {
+  const handleConfirmVerifyCustomer = async () => {
     if (!pendingCustomerKyc) return
     const details = pendingCustomerKyc
-    setCustomerStore((prev) => ({
-      ...prev,
-      [mobile]: details,
-    }))
-    setBeneficiaryStore((prev) => ({
-      ...prev,
-      [mobile]: prev[mobile] || DEFAULT_BENEFICIARIES.map((item) => ({ ...item })),
-    }))
+    await verifyCustomerMutation.mutateAsync(details)
+    setVerifiedCustomer(details)
     setPendingCustomerKyc(null)
     onShowToast?.(`Customer ${details.fullName} verified successfully`)
   }
@@ -106,40 +85,19 @@ export default function PayoutManagementView({
     }
   }
 
-  const handleConfirmVerifyBank = () => {
+  const handleConfirmVerifyBank = async () => {
     if (!verifyTarget) return
-    const targetId = verifyTarget.id
-    setBeneficiaryStore((prev) => {
-      const list = prev[mobile] || DEFAULT_BENEFICIARIES
-      return {
-        ...prev,
-        [mobile]: list.map((item) =>
-          item.id === targetId ? { ...item, verified: true } : item
-        ),
-      }
-    })
+    await verifyBeneficiaryMutation.mutateAsync({ mobile, bankId: verifyTarget.id })
     setVerifyTarget(null)
     onShowToast?.('Bank account verified. Ready for payout.')
   }
 
-  const handleAddAccount = (newAccount) => {
-    const currentList = beneficiaryStore[mobile] || DEFAULT_BENEFICIARIES
-    if (currentList.length >= MAX_BANK_ACCOUNTS) return
-    const nextId =
-      currentList.length > 0
-        ? Math.max(...currentList.map((item) => item.id)) + 1
-        : 1
-
-    const createdAccount = {
-      id: nextId,
-      ...newAccount,
-      verified: false,
-    }
-
-    setBeneficiaryStore((prev) => ({
-      ...prev,
-      [mobile]: [...(prev[mobile] || DEFAULT_BENEFICIARIES), createdAccount],
-    }))
+  const handleAddAccount = async (newAccount) => {
+    if (beneficiaries.length >= MAX_BANK_ACCOUNTS) return
+    const createdAccount = await addBeneficiaryMutation.mutateAsync({
+      mobile,
+      account: newAccount,
+    })
     setVerifyTarget(createdAccount)
   }
 
@@ -147,8 +105,8 @@ export default function PayoutManagementView({
     setPayoutTarget(beneficiary)
   }
 
-  const handleSubmitPayout = ({ beneficiary, transferType, amount }) => {
-    onSubmitEntry?.({
+  const handleSubmitPayout = async ({ beneficiary, transferType, amount }) => {
+    await onSubmitEntry?.({
       amount,
       product: `Payout (${transferType} · ${beneficiary.bank})`,
     })
@@ -196,7 +154,7 @@ export default function PayoutManagementView({
       </div>
 
       {/* Demo Mode Notice Banner */}
-      <div className="rounded-xl bg-[#EFF6FF] dark:bg-blue-500/10 border border-[#BFDBFE] dark:border-blue-500/30 px-4 py-3 text-[12.5px] font-medium text-[#1D4ED8] dark:text-blue-300">
+      <div className="rounded-xl bg-brandTint border border-brand/20 px-4 py-3 text-[12.5px] font-medium text-brand">
         Demo mode: Customer lookup and bank verification are simulated. Do not enter
         real customer or bank details.
       </div>

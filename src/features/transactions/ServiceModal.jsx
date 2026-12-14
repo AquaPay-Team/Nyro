@@ -17,20 +17,23 @@ export default function ServiceModal({ isOpen, serviceName, onClose, onSubmitEnt
       setProduct(serviceName)
     } else if (serviceName === 'Add Money') {
       setProduct('Add Money (Silver 2)')
-    } else if (serviceName === 'T360') {
-      setProduct('T360 Instant Settlement')
-    } else if (serviceName === 'UPI Request') {
-      setProduct('UPI 2.0 Payment Request')
     } else if (serviceName === 'CMS') {
       setProduct('Bank CMS Cash Collection')
     } else if (serviceName === 'ABPS') {
       setProduct('Aadhaar Payment Bridge (ABPS)')
-    } else if (serviceName === 'DMT') {
-      setProduct('Domestic Money Transfer (DMT)')
     } else {
       setProduct('NYRO Instant Settlement')
     }
   }, [serviceName])
+
+  useEffect(() => {
+    if (!isOpen) return undefined
+    const handleEsc = (e) => {
+      if (e.key === 'Escape') onClose?.()
+    }
+    window.addEventListener('keydown', handleEsc)
+    return () => window.removeEventListener('keydown', handleEsc)
+  }, [isOpen, onClose])
 
   if (!isOpen) return null
 
@@ -44,12 +47,22 @@ export default function ServiceModal({ isOpen, serviceName, onClose, onSubmitEnt
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F1E3D]/50 backdrop-blur-[2px] p-4">
-      <div className="bg-surface border border-borderDefault rounded-xl max-w-md w-full p-5 shadow-2xl">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F1E3D]/50 backdrop-blur-[2px] p-4"
+      onClick={onClose}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="service-modal-title"
+        onClick={(e) => e.stopPropagation()}
+        className="bg-surface border border-borderDefault rounded-xl max-w-md w-full p-5 shadow-2xl"
+      >
         <div className="flex items-center justify-between pb-3 border-b border-borderSubtle">
           <div className="flex items-center gap-2.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#E6552B]"></span>
-            <h3 className="text-[15px] font-semibold text-inkPrimary">{serviceName}</h3>
+            <h3 id="service-modal-title" className="text-[15px] font-semibold text-inkPrimary">
+              {serviceName}
+            </h3>
           </div>
           <button
             type="button"
@@ -87,17 +100,14 @@ export default function ServiceModal({ isOpen, serviceName, onClose, onSubmitEnt
               onChange={(e) => setProduct(e.target.value)}
               className="w-full h-10 px-3 rounded-lg bg-subtle border border-borderDefault text-sm text-inkPrimary focus:outline-none focus:bg-surface focus:border-brand"
             >
-              <option value="T360 Instant Settlement">T360 Instant Settlement</option>
               <option value="Payout (Instant IMPS)">Payout (Instant IMPS)</option>
               <option value="Payout (NEFT Batch)">Payout (NEFT Batch)</option>
               <option value="Add Money (Silver 2)">Add Money (Silver 2)</option>
               <option value="Add Money (Silver 4)">Add Money (Silver 4)</option>
-              <option value="BBPS Electricity / Utility">BBPS Electricity / Utility</option>
+              <option value="BBPS Credit Card Bill Payment">BBPS Credit Card Bill Payment</option>
               <option value="Offline Credit Card Bill Pay">Offline Credit Card Bill Pay</option>
-              <option value="UPI 2.0 Payment Request">UPI 2.0 Payment Request</option>
               <option value="Bank CMS Cash Collection">Bank CMS Cash Collection</option>
               <option value="Aadhaar Payment Bridge (ABPS)">Aadhaar Payment Bridge (ABPS)</option>
-              <option value="Domestic Money Transfer (DMT)">Domestic Money Transfer (DMT)</option>
               <option value="NYRO Instant Settlement">NYRO Instant Settlement</option>
             </select>
           </div>

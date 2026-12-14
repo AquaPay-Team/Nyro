@@ -1,4 +1,5 @@
 import React from 'react'
+import { getInitials } from '../../../utils/formatters'
 
 export default function ProfileEditForm({
   formData,
@@ -23,7 +24,7 @@ export default function ProfileEditForm({
             />
           ) : (
             <div className="w-16 h-16 rounded-full bg-gradient-to-tr from-[#0F1E3D] to-[#2E489E] flex items-center justify-center text-white text-lg font-bold shadow-xs">
-              CB
+              {getInitials(formData?.fullName, 'NY')}
             </div>
           )}
         </div>
@@ -31,14 +32,14 @@ export default function ProfileEditForm({
         <div className="flex-1 min-w-0">
           <h4 className="text-[13.5px] font-bold text-inkPrimary">Profile Avatar</h4>
           <p className="text-[11.5px] text-inkMuted mb-2.5">
-            Recommended 400×400px. Supports PNG, JPG, or SVG under 2MB.
+            Recommended 400×400px. Supports PNG, JPG, or WEBP under 2MB.
           </p>
 
           <div className="flex items-center gap-2.5">
             <input
               ref={fileInputRef}
               type="file"
-              accept="image/*"
+              accept="image/png,image/jpeg,image/webp"
               onChange={onImageUpload}
               className="hidden"
               id="avatar-upload-input"

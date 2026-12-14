@@ -1,4 +1,6 @@
+import { BrowserRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { Toaster } from 'sonner'
 import { TenantProvider } from '../../tenants/TenantProvider'
 import { AuthProvider } from '../../core/auth/AuthProvider'
 import { ThemeProvider } from '../../context/ThemeContext'
@@ -16,22 +18,28 @@ const queryClient = new QueryClient({
 
 /**
  * AppProviders:
+ * - BrowserRouter (URL-driven routing)
  * - QueryClientProvider (@tanstack/react-query)
  * - TenantProvider (white-label dynamic theming & resolution)
- * - AuthProvider (unified RBAC & session management)
  * - ThemeProvider (Light / Dark mode)
  * - ToastProvider (centralized alerts)
+ * - AuthProvider (8-tier RBAC, KYC status & session hydration)
  */
 export default function AppProviders({ children }) {
   return (
-    <QueryClientProvider client={queryClient}>
-      <TenantProvider>
-        <ThemeProvider>
-          <ToastProvider>
-            <AuthProvider>{children}</AuthProvider>
-          </ToastProvider>
-        </ThemeProvider>
-      </TenantProvider>
-    </QueryClientProvider>
+    <BrowserRouter>
+      <QueryClientProvider client={queryClient}>
+        <TenantProvider>
+          <ThemeProvider>
+            <ToastProvider>
+              <AuthProvider>
+                {children}
+                <Toaster position="top-right" richColors />
+              </AuthProvider>
+            </ToastProvider>
+          </ThemeProvider>
+        </TenantProvider>
+      </QueryClientProvider>
+    </BrowserRouter>
   )
 }

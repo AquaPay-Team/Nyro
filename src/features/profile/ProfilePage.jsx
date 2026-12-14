@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import Icon from '../../components/common/Icon'
 import ErrorBoundary from '../../components/common/ErrorBoundary'
 import ProfileSummary from './ProfileSummary'
@@ -7,15 +8,20 @@ import SecurityTab from './SecurityTab'
 import FormFooter from '../../components/forms/FormFooter'
 import { sanitizeErrorMessage } from '../../utils/errorHandler'
 import { useAuth } from '../../hooks/useAuth'
+import { isBackendConfigured } from '../../core/http/apiClient'
+import { getRoleMeta, isAdminRole } from '../../constants/roles'
+import { KYC_STATUSES, isKycApproved, isKycRejected, normalizeKycStatus } from '../../constants/kycStatus'
+import { PATHS } from '../../routes/paths'
 import { userService } from '../../services/users/userService'
+import { fetchBackendUserById, getCurrentUser, updateBackendUser } from '../users/api/usersApi'
 
 const buildInitial = (u = {}) => ({
   name: u?.name || '',
   email: u?.email || '',
-  phone: u?.phone || '',
+  phone: u?.phone || u?.mobile || '',
   dob: u?.dob || '',
-  shop: u?.shop || '',
-  street: u?.street || '',
+  shop: u?.shop || u?.shopname || '',
+  street: u?.street || u?.address || '',
   city: u?.city || '',
   state: u?.state || '',
   pincode: u?.pincode || '',
@@ -40,8 +46,23 @@ const nowLabel = () =>
   'Today, ' + new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }).toUpperCase()
 
 export default function ProfilePage({ onBack }) {
+  const params = useParams()
+  const [searchParams] = useSearchParams()
+  const navigate = useNavigate()
   const { user: authUser, updateUser } = useAuth()
-  const user = authUser || {}
+
+  const inspectedId = params.id
+  const isInspectingOther = Boolean(inspectedId && String(inspectedId) !== String(authUser?.id))
+
+  const [inspectedUser, setInspectedUser] = useState(null)
+  const [liveOwnUser, setLiveOwnUser] = useState(null)
+  const [inspectLoading, setInspectLoading] = useState(Boolean(inspectedId))
+  const [inspectError, setInspectError] = useState('')
+
+  const user = inspectedId ? inspectedUser || {} : liveOwnUser || authUser || {}
+  const adminAccount = isAdminRole(user)
+  const isReadOnlyProfile = isInspectingOther || !isAdminRole(authUser)
+
   const [tab, setTab] = useState('general')
   const [saved, setSaved] = useState(() => buildInitial(user))
   const [form, setForm] = useState(() => buildInitial(user))
@@ -49,7 +70,65 @@ export default function ProfilePage({ onBack }) {
   const [updated, setUpdated] = useState('Today, 09:30 AM')
   const [notice, setNotice] = useState('')
 
-  const dirty = JSON.stringify(form) !== JSON.stringify(saved)
+  // Hydrate own profile directly from GET /auth/me when backend is configured
+  useEffect(() => {
+    if (inspectedId || !isBackendConfigured()) return undefined
+    let cancelled = false
+    getCurrentUser()
+      .then((fresh) => {
+        if (cancelled || !fresh) return
+        setLiveOwnUser(fresh)
+        const initial = buildInitial(fresh)
+        setSaved(initial)
+        setForm(initial)
+      })
+      .catch(() => {
+        // Retain auth context user if background fetch fails
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [inspectedId])
+
+  useEffect(() => {
+    if (!inspectedId) {
+      setInspectedUser(null)
+      setInspectLoading(false)
+      setInspectError('')
+      const source = liveOwnUser || authUser || {}
+      const initial = buildInitial(source)
+      setSaved(initial)
+      setForm(initial)
+      return
+    }
+
+    let cancelled = false
+    setInspectLoading(true)
+    setInspectError('')
+    setTab('general')
+
+    fetchBackendUserById(inspectedId)
+      .then((data) => {
+        if (cancelled) return
+        setInspectedUser(data)
+        const initial = buildInitial(data)
+        setSaved(initial)
+        setForm(initial)
+      })
+      .catch((err) => {
+        if (cancelled) return
+        setInspectError(sanitizeErrorMessage(err, 'Unable to load user profile.'))
+      })
+      .finally(() => {
+        if (!cancelled) setInspectLoading(false)
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [inspectedId, authUser, liveOwnUser])
+
+  const dirty = !isInspectingOther && JSON.stringify(form) !== JSON.stringify(saved)
 
   useEffect(() => {
     if (!notice) return
@@ -64,11 +143,30 @@ export default function ProfilePage({ onBack }) {
 
   const onSave = async (ev) => {
     ev.preventDefault()
+    if (isInspectingOther) return
     const e = validate(form)
     setErrors(e)
     if (Object.keys(e).length) return
     try {
-      const updatedUser = await userService.updateProfile(form)
+      let updatedUser
+      if (isBackendConfigured() && adminAccount && user?.id) {
+        const patchPayload = {
+          name: form.name.trim(),
+          mobile: form.phone.trim(),
+          shopname: form.shop.trim(),
+          address: form.street.trim(),
+          city: form.city.trim(),
+          state: form.state.trim(),
+          pincode: form.pincode.trim(),
+        }
+        if (form.email.trim() !== String(user?.email || '').trim()) {
+          patchPayload.email = form.email.trim()
+        }
+        updatedUser = await updateBackendUser(user.id, patchPayload)
+        setLiveOwnUser(updatedUser)
+      } else {
+        updatedUser = await userService.updateProfile(form)
+      }
       updateUser(updatedUser)
       setSaved(form)
       setUpdated(nowLabel())
@@ -83,13 +181,76 @@ export default function ProfilePage({ onBack }) {
     setErrors({})
   }
 
+  const visibleTabs = isInspectingOther ? tabs.filter((t) => t.id === 'general') : tabs
+
   const onTabKey = (e) => {
     if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return
-    const i = tabs.findIndex((t) => t.id === tab)
-    const next = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length]
+    const i = visibleTabs.findIndex((t) => t.id === tab)
+    const next = visibleTabs[(i + (e.key === 'ArrowRight' ? 1 : visibleTabs.length - 1)) % visibleTabs.length]
+    if (!next) return
     setTab(next.id)
     document.getElementById(`tab-${next.id}`)?.focus()
   }
+
+  const roleIdParam = searchParams.get('roleId')
+  const handleBackClick = () => {
+    if (inspectedId) {
+      const backTarget = roleIdParam
+        ? `${PATHS.USER_TEAM}?roleId=${encodeURIComponent(roleIdParam)}`
+        : PATHS.USER_TEAM
+      navigate(backTarget)
+      return
+    }
+    if (typeof onBack === 'function') {
+      onBack()
+      return
+    }
+    navigate(adminAccount ? PATHS.ADMIN_DASHBOARD : PATHS.USER_DASHBOARD)
+  }
+
+  if (inspectLoading) {
+    return (
+      <div className="rounded-2xl border border-line bg-panel p-10 text-center text-sm text-muted">
+        Loading profile…
+      </div>
+    )
+  }
+
+  if (inspectError) {
+    return (
+      <div className="rounded-2xl border border-line bg-panel p-8 text-center space-y-3">
+        <p className="text-sm font-semibold text-neg">{inspectError}</p>
+        <button
+          type="button"
+          onClick={handleBackClick}
+          className="inline-flex h-10 cursor-pointer items-center gap-2 rounded-lg border border-line bg-panel px-4 text-sm font-semibold text-ink hover:bg-bg"
+        >
+          <Icon name="arrowLeft" size={16} />
+          Back to Directory
+        </button>
+      </div>
+    )
+  }
+
+  const roleMeta = getRoleMeta(user)
+  const kycNorm = normalizeKycStatus(user?.kycStatus || user?.kyc_status || user?.kyc?.status || KYC_STATUSES.APPROVED)
+  const kycBadgeText = adminAccount
+    ? 'Administrator'
+    : !inspectedId
+      ? 'KYC Verified'
+      : isKycApproved(kycNorm)
+        ? 'KYC Verified'
+        : isKycRejected(kycNorm)
+          ? 'KYC Rejected'
+          : `KYC ${String(kycNorm).replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())}`
+
+  const kycBadgeClass = adminAccount
+    ? 'bg-accent-soft text-accent'
+    : isKycRejected(kycNorm)
+      ? 'bg-neg/12 text-neg'
+      : isKycApproved(kycNorm)
+        ? 'bg-pos/12 text-pos'
+        : 'bg-warn/12 text-warn'
 
   return (
     <div className="space-y-6">
@@ -100,22 +261,28 @@ export default function ProfilePage({ onBack }) {
             <Icon name="right" size={14} />
             <span className="font-medium text-ink">Profile page</span>
           </nav>
-          <h1 className="m-0 text-[26px] font-bold tracking-tight">Profile page</h1>
-          <p className="m-0 mt-1 text-muted">Retailer account &amp; verification settings</p>
+          <h1 className="m-0 text-[26px] font-bold tracking-tight">
+            {isInspectingOther ? user?.name || 'Profile page' : 'Profile page'}
+          </h1>
+          <p className="m-0 mt-1 text-muted">
+            {roleMeta.name} account &amp; verification settings
+          </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-pos/12 px-3 py-1 text-xs font-semibold text-pos">
+          <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${kycBadgeClass}`}>
             <i className="size-1.5 rounded-full bg-current" />
-            KYC Verified
+            {kycBadgeText}
           </span>
-          <span className="rounded-full border border-line bg-panel px-3 py-1 font-mono text-xs text-muted">ID: #{user.id}</span>
+          <span className="rounded-full border border-line bg-panel px-3 py-1 font-mono text-xs text-muted">
+            ID: #{user.id}
+          </span>
           <button
             type="button"
-            onClick={onBack}
+            onClick={handleBackClick}
             className="inline-flex h-11 cursor-pointer items-center gap-2 rounded-lg border border-line bg-panel px-4 text-sm font-semibold text-ink hover:bg-bg transition-colors"
           >
             <Icon name="arrowLeft" size={16} />
-            Dashboard
+            {inspectedId ? 'Directory' : 'Dashboard'}
           </button>
         </div>
       </div>
@@ -129,13 +296,16 @@ export default function ProfilePage({ onBack }) {
             </div>
           }
         >
-          <ProfileSummary data={saved} />
+          <ProfileSummary
+            data={saved}
+            inspectedUser={inspectedId ? inspectedUser : liveOwnUser}
+          />
         </ErrorBoundary>
 
         <section className="self-start rounded-2xl border border-line bg-panel">
           <div className="flex flex-wrap items-center justify-between gap-x-4 border-b border-line px-5">
             <div role="tablist" aria-label="Profile sections" onKeyDown={onTabKey} className="flex gap-6">
-              {tabs.map((t) => {
+              {visibleTabs.map((t) => {
                 const on = tab === t.id
                 return (
                   <button
@@ -170,14 +340,22 @@ export default function ProfilePage({ onBack }) {
             >
               {tab === 'general' ? (
                 <form onSubmit={onSave} noValidate>
-                  <GeneralTab form={form} errors={errors} setField={setField} />
-                  <FormFooter
-                    note="Updates sync immediately across your NYRO merchant sessions."
-                    notice={notice}
-                    canSave={dirty}
-                    canCancel={dirty}
-                    onCancel={onCancel}
+                  <GeneralTab
+                    form={form}
+                    errors={errors}
+                    setField={setField}
+                    inspectedUser={inspectedId ? inspectedUser : liveOwnUser}
+                    readOnly={isReadOnlyProfile}
                   />
+                  {!isReadOnlyProfile && (
+                    <FormFooter
+                      note="Updates sync immediately across your NYRO merchant sessions."
+                      notice={notice}
+                      canSave={dirty}
+                      canCancel={dirty}
+                      onCancel={onCancel}
+                    />
+                  )}
                 </form>
               ) : (
                 <SecurityTab />

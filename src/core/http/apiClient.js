@@ -1,32 +1,65 @@
 import axios from 'axios'
 import { ENV } from '../../config/env'
 import { resolveTenantSlug } from '../../tenants/tenantResolver'
+import { sanitizeErrorMessage } from '../../utils/errorHandler'
 
 const TOKEN_KEY = 'nyro_access_token'
 const USER_KEY = 'nyro_auth_user'
+const PERSIST_KEY = 'nyro_session_persist'
+
+function getActiveStorage() {
+  try {
+    if (window.sessionStorage?.getItem(PERSIST_KEY) === 'session') {
+      return window.sessionStorage
+    }
+    return window.localStorage
+  } catch {
+    return null
+  }
+}
 
 /**
- * Token & Session Storage utility
+ * Token & Session Storage utility supporting local/session persistence.
  */
 export const tokenStorage = {
+  setPersistence(remember = true) {
+    try {
+      if (remember) {
+        window.sessionStorage?.removeItem(PERSIST_KEY)
+      } else {
+        window.sessionStorage?.setItem(PERSIST_KEY, 'session')
+      }
+    } catch {
+      // ignore
+    }
+  },
   getToken() {
     try {
-      return localStorage.getItem(TOKEN_KEY)
+      return (
+        window.sessionStorage?.getItem(TOKEN_KEY) ||
+        window.localStorage?.getItem(TOKEN_KEY) ||
+        null
+      )
     } catch {
       return null
     }
   },
   setToken(token) {
     try {
-      if (token) localStorage.setItem(TOKEN_KEY, token)
-      else localStorage.removeItem(TOKEN_KEY)
+      window.localStorage?.removeItem(TOKEN_KEY)
+      window.sessionStorage?.removeItem(TOKEN_KEY)
+      if (token) {
+        getActiveStorage()?.setItem(TOKEN_KEY, token)
+      }
     } catch {
       // ignore
     }
   },
   getUser() {
     try {
-      const raw = localStorage.getItem(USER_KEY)
+      const raw =
+        window.sessionStorage?.getItem(USER_KEY) ||
+        window.localStorage?.getItem(USER_KEY)
       return raw ? JSON.parse(raw) : null
     } catch {
       return null
@@ -34,8 +67,11 @@ export const tokenStorage = {
   },
   setUser(user) {
     try {
-      if (user) localStorage.setItem(USER_KEY, JSON.stringify(user))
-      else localStorage.removeItem(USER_KEY)
+      window.localStorage?.removeItem(USER_KEY)
+      window.sessionStorage?.removeItem(USER_KEY)
+      if (user) {
+        getActiveStorage()?.setItem(USER_KEY, JSON.stringify(user))
+      }
     } catch {
       // ignore
     }
@@ -43,6 +79,11 @@ export const tokenStorage = {
   clear() {
     this.setToken(null)
     this.setUser(null)
+    try {
+      window.sessionStorage?.removeItem(PERSIST_KEY)
+    } catch {
+      // ignore
+    }
   },
 }
 
@@ -53,11 +94,11 @@ export function setUnauthorizedCallback(cb) {
 }
 
 /**
- * Production-ready Axios instance configured for PHP Laravel Multi-Tenant backends:
- * - Injects `X-Tenant-ID` header derived from the resolved tenant slug
+ * Production Axios instance:
+ * - Injects `X-Tenant-ID` from resolved tenant slug
  * - Injects `Authorization: Bearer <token>`
- * - Unwraps standard Laravel responses
- * - Handles 401 unauthenticated requests cleanly
+ * - Unwraps response.data while preserving error status/response metadata
+ * - Handles 401 session expiry cleanly
  */
 export const apiClient = axios.create({
   baseURL: ENV.API_URL || '',
@@ -68,16 +109,17 @@ export const apiClient = axios.create({
   },
 })
 
-// Request Interceptor: Attach X-Tenant-ID and Bearer Token
+export const httpClient = apiClient
+
 apiClient.interceptors.request.use(
   (config) => {
-    // 1. Inject Tenant Header
-    const tenantSlug = resolveTenantSlug()
-    if (tenantSlug) {
-      config.headers['X-Tenant-ID'] = tenantSlug
+    if (import.meta.env.VITE_SEND_TENANT_HEADER === 'true') {
+      const tenantSlug = resolveTenantSlug()
+      if (tenantSlug) {
+        config.headers['X-Tenant-ID'] = tenantSlug
+      }
     }
 
-    // 2. Inject Bearer Token
     const token = tokenStorage.getToken()
     if (token && !config.headers.Authorization) {
       config.headers.Authorization = `Bearer ${token}`
@@ -88,39 +130,55 @@ apiClient.interceptors.request.use(
   (error) => Promise.reject(error)
 )
 
-// Response Interceptor: Standardize responses and 401 handling
 apiClient.interceptors.response.use(
-  (response) => {
-    // Return data directly (handles standard Laravel JsonResource wrapper)
-    return response.data
-  },
+  (response) => response.data,
   (error) => {
-    if (error.response && error.response.status === 401) {
+    const status = error.response?.status
+    const requestUrl = String(error.config?.url || '')
+    const isAuthCredentialAttempt =
+      requestUrl.includes('/auth/login') ||
+      requestUrl.includes('/auth/otp/') ||
+      requestUrl.includes('/auth/reset-password')
+
+    if (status === 401 && !isAuthCredentialAttempt && tokenStorage.getToken()) {
       tokenStorage.clear()
       onUnauthorizedCallback?.()
     }
+
     const rawMessage =
       error.response?.data?.message ||
       error.response?.data?.error ||
       error.message ||
       ''
+    const serverCode =
+      error.response?.data?.code ||
+      error.response?.data?.errorCode ||
+      ''
 
     let friendlyMessage = 'Unable to complete your request. Please try again.'
-    const status = error.response?.status
-
     if (status === 404) {
       friendlyMessage = 'The requested resource was not found.'
     } else if (status === 403) {
       friendlyMessage = 'You do not have permission to perform this action.'
     } else if (status === 401) {
-      friendlyMessage = 'Your session has expired. Please sign in again.'
+      friendlyMessage = isAuthCredentialAttempt
+        ? 'Invalid credentials or verification code. Please try again.'
+        : 'Your session has expired. Please sign in again.'
     } else if (status >= 500) {
       friendlyMessage = 'Service is temporarily busy. Please try again shortly.'
-    } else if (rawMessage && !/sql|exception|stack|undefined|null|jwt/i.test(rawMessage)) {
-      friendlyMessage = rawMessage
+    } else if (rawMessage) {
+      friendlyMessage = sanitizeErrorMessage(
+        rawMessage,
+        'Unable to complete your request. Please try again.'
+      )
     }
 
-    return Promise.reject(new Error(friendlyMessage))
+    const wrappedError = new Error(friendlyMessage)
+    wrappedError.status = status
+    wrappedError.code = error.code
+    wrappedError.serverCode = serverCode
+    wrappedError.response = error.response
+    return Promise.reject(wrappedError)
   }
 )
 
