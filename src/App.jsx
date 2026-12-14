@@ -218,10 +218,10 @@ export default function App() {
         onLoginSuccess={(loggedUser) => {
           const resolvedRole = normalizeRole(
             loggedUser?.role_slug ??
-              loggedUser?.role ??
-              loggedUser?.role_id ??
-              loggedUser?.roleId ??
-              role
+            loggedUser?.role ??
+            loggedUser?.role_id ??
+            loggedUser?.roleId ??
+            role
           )
           const userKycStatus =
             loggedUser?.kyc?.status || loggedUser?.kyc_status || loggedUser?.kycStatus

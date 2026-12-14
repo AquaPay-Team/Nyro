@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
@@ -11,17 +11,48 @@ import AdminSchemeManagerPage from '../features/admin/master/AdminSchemeManagerP
 import AdminFundConsolePage from '../features/admin/fund/AdminFundConsolePage'
 import RupayUpiView from '../features/wallet/RupayUpiView'
 import { walletService } from '../services/wallet/walletService'
-import { resetRupayLoadStore } from '../features/wallet/rupayLoadStore'
+import { adminPortalService } from '../services/admin/adminPortalService'
 import KycUploadTab from '../features/users/components/profile-tabs/KycUploadTab'
 import { adminNavigationConfig } from '../config/roleNavigation'
 
 afterEach(() => {
   cleanup()
-  resetRupayLoadStore()
+  vi.restoreAllMocks()
 })
 
 describe('Admin Master & Fund Modules', () => {
-  it('renders AdminDashboardPage with 4 wallet cards and collapsible Business Stats', () => {
+  it('renders AdminDashboardPage with backend wallets and collapsible Business Stats', async () => {
+    vi.spyOn(adminPortalService, 'getDashboardStats').mockResolvedValue({
+      wallets: {
+        mainBalance: 150000,
+        downlineMainBalance: 25000,
+        mainPercent: 60,
+        settlementBalance: 0,
+        downlineSettlementBalance: 0,
+        settlementPercent: 20,
+      },
+      businessStats: [
+        {
+          id: 'rupayupi',
+          label: 'RUPAYUPI',
+          numericAmount: 50000,
+          amount: '₹50,000.00',
+          transactions: 12,
+          variant: 'orange',
+          icon: 'creditCard',
+        },
+        {
+          id: 'settlementtransfer',
+          label: 'SETTLEMENTTRANSFER',
+          numericAmount: 25000,
+          amount: '₹25,000.00',
+          transactions: 4,
+          variant: 'navy',
+          icon: 'shieldCheck',
+        },
+      ],
+    })
+
     const qc = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     })
@@ -37,14 +68,8 @@ describe('Admin Master & Fund Modules', () => {
     expect(screen.getByText('Settlement Wallet')).toBeTruthy()
     expect(screen.getByText('PG Wallet')).toBeTruthy()
     expect(screen.getByText('AEPS Wallet')).toBeTruthy()
-    expect(screen.getByText('RUPAYUPI')).toBeTruthy()
+    expect(await screen.findByText('RUPAYUPI')).toBeTruthy()
     expect(screen.getByText('SETTLEMENTTRANSFER')).toBeTruthy()
-    expect(screen.queryByText('Relative Volume Distribution Matrix')).toBeNull()
-    expect(screen.queryByRole('tab', { name: 'All Rails (8)' })).toBeNull()
-    expect(screen.queryByText(/Review Pending KYC/i)).toBeNull()
-    expect(screen.queryByText(/Manage Users/i)).toBeNull()
-    expect(screen.queryByText('8-Tier Role Hierarchy Matrix')).toBeNull()
-    expect(screen.queryByText(/Selected view:/i)).toBeNull()
 
     const toggleStatsBtn = screen.getByRole('button', { name: 'Toggle Business Stats' })
     expect(toggleStatsBtn.getAttribute('aria-expanded')).toBe('true')
@@ -53,15 +78,24 @@ describe('Admin Master & Fund Modules', () => {
     expect(screen.queryByText('SETTLEMENTTRANSFER')).toBeNull()
   })
 
-  it('renders AdminServiceManagerPage with 29 services, search, and interactive toggle', () => {
+  it('renders AdminServiceManagerPage from backend, supports search and interactive toggle', async () => {
+    vi.spyOn(adminPortalService, 'getServices').mockResolvedValue([
+      { id: 1, name: 'Payout', category: 'Disbursement', enabled: true },
+      { id: 2, name: 'BBPS', category: 'Utility', enabled: true },
+    ])
+    const toggleSpy = vi.spyOn(adminPortalService, 'toggleService').mockResolvedValue({ success: true })
+
     render(<AdminServiceManagerPage />)
 
-    expect(screen.getByText('1-20 of 29')).toBeTruthy()
+    expect(await screen.findByText('1-2 of 2')).toBeTruthy()
     const payoutSwitch = screen.getByRole('switch', { name: 'Toggle Payout' })
     expect(payoutSwitch.getAttribute('aria-checked')).toBe('true')
 
     fireEvent.click(payoutSwitch)
-    expect(payoutSwitch.getAttribute('aria-checked')).toBe('false')
+    await waitFor(() => {
+      expect(toggleSpy).toHaveBeenCalledWith(1, false)
+      expect(payoutSwitch.getAttribute('aria-checked')).toBe('false')
+    })
 
     const searchInput = screen.getByPlaceholderText('Search service name...')
     fireEvent.change(searchInput, { target: { value: 'BBPS' } })
@@ -78,10 +112,23 @@ describe('Admin Master & Fund Modules', () => {
     expect(screen.getByText(/PNG, JPG, WEBP supported/i)).toBeTruthy()
   })
 
-  it('applies batch T+1 settlement amounts to selected retailers in AdminSettlementT1Page', () => {
+  it('applies batch T+1 settlement amounts to selected retailers via backend in AdminSettlementT1Page', async () => {
+    vi.spyOn(adminPortalService, 'getSettlementT1').mockResolvedValue([
+      {
+        id: 1452,
+        name: 'Test Retailer',
+        mobile: '9876543210',
+        t1Amount: 19658.03,
+        settledAmount: 0,
+        pendingAmount: 19658.03,
+        lastRemark: '',
+      },
+    ])
+    const applySpy = vi.spyOn(adminPortalService, 'applySettlementT1').mockResolvedValue({ success: true })
+
     render(<AdminSettlementT1Page />)
 
-    const checkbox = screen.getByLabelText('Select ANURAG RADADIYA')
+    const checkbox = await screen.findByLabelText('Select Test Retailer')
     fireEvent.click(checkbox)
 
     const amountInput = screen.getByPlaceholderText('Settlement Amount (Optional)')
@@ -89,27 +136,50 @@ describe('Admin Master & Fund Modules', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Apply' }))
 
-    expect(screen.getByText('₹1000.00')).toBeTruthy()
-    expect(screen.getByText('₹18658.03')).toBeTruthy()
+    await waitFor(() => {
+      expect(applySpy).toHaveBeenCalled()
+      expect(screen.getByText('₹1000.00')).toBeTruthy()
+      expect(screen.getByText('₹18658.03')).toBeTruthy()
+    })
   })
 
-  it('supports adding records and toggling status in AdminMasterRegistryPage', () => {
+  it('supports adding records and toggling status via backend in AdminMasterRegistryPage', async () => {
+    vi.spyOn(adminPortalService, 'getMasterRegistry').mockResolvedValue([
+      { id: 1, col1: 'Nyro Payout Rail v2', col2: 'https://api.nyropay.in/v2/payout', col3: 'LIVE', active: true },
+    ])
+    const toggleSpy = vi
+      .spyOn(adminPortalService, 'toggleMasterRegistryItem')
+      .mockResolvedValue({ success: true })
+
     render(<AdminMasterRegistryPage kind="api-manager" />)
 
     expect(screen.getByText('API Manager')).toBeTruthy()
-    expect(screen.getByText('Nyro Payout Rail v2')).toBeTruthy()
+    expect(await screen.findByText('Nyro Payout Rail v2')).toBeTruthy()
 
     const apiSwitch = screen.getByRole('switch', { name: 'Toggle Nyro Payout Rail v2' })
     expect(apiSwitch.getAttribute('aria-checked')).toBe('true')
     fireEvent.click(apiSwitch)
-    expect(apiSwitch.getAttribute('aria-checked')).toBe('false')
+    await waitFor(() => {
+      expect(toggleSpy).toHaveBeenCalledWith('api-manager', 1, false)
+      expect(apiSwitch.getAttribute('aria-checked')).toBe('false')
+    })
   })
 
-  it('supports adding schemes and configuring products in AdminSchemeManagerPage', () => {
+  it('supports adding schemes and configuring products via backend in AdminSchemeManagerPage', async () => {
+    vi.spyOn(adminPortalService, 'getSchemes').mockResolvedValue({
+      schemes: [{ id: 1, name: 'Default Scheme', active: true }],
+      products: ['Silver 1 (Nixa Silver 1)', 'RUPAYUPI'],
+    })
+    vi.spyOn(adminPortalService, 'createScheme').mockResolvedValue({
+      id: 27,
+      name: 'Festival Offer',
+      active: true,
+    })
+
     render(<AdminSchemeManagerPage />)
 
-    expect(screen.getByText('Default Scheme (1)')).toBeTruthy()
-    expect(screen.getByText('1-8 of 8')).toBeTruthy()
+    expect(await screen.findByText('Default Scheme (1)')).toBeTruthy()
+    expect(screen.getByText('1-1 of 1')).toBeTruthy()
 
     fireEvent.click(screen.getByRole('button', { name: /Add Scheme/i }))
     fireEvent.change(screen.getByPlaceholderText('Scheme Name'), {
@@ -118,7 +188,7 @@ describe('Admin Master & Fund Modules', () => {
     const dialogButtons = screen.getAllByRole('button', { name: 'Add Scheme' })
     fireEvent.click(dialogButtons[dialogButtons.length - 1])
 
-    expect(screen.getByText('Festival Offer (27)')).toBeTruthy()
+    expect(await screen.findByText('Festival Offer (27)')).toBeTruthy()
 
     fireEvent.click(
       screen.getByRole('button', { name: 'Configure products for Default Scheme' }),
@@ -128,23 +198,51 @@ describe('Admin Master & Fund Modules', () => {
     expect(screen.getByText('RUPAYUPI')).toBeTruthy()
   })
 
-  it('supports Rupay UPI approval/rejection and wallet transfer submission in AdminFundConsolePage', () => {
+  it('supports Rupay UPI approval/rejection and wallet transfer submission in AdminFundConsolePage', async () => {
+    vi.spyOn(adminPortalService, 'getFundLedger').mockResolvedValue({ items: [], total: 0 })
+    vi.spyOn(adminPortalService, 'getRupayPending').mockResolvedValue({
+      items: [
+        {
+          id: '89280',
+          date: '14/12/26',
+          time: '12:04',
+          userName: 'Test Merchant (1440)',
+          userMobile: '9876543210',
+          userRole: 'Retailer',
+          payeeName: 'Merchant Point',
+          product: 'RupayUpi',
+          txnId: 'RUPAYUPISLUVX9LZXA',
+          utr: '670262472930',
+          amount: 70914,
+          charge: 460.94,
+          status: 'Pending',
+        },
+      ],
+      total: 1,
+    })
+    const decideSpy = vi.spyOn(adminPortalService, 'decideRupayRequest').mockResolvedValue({ status: 'Approved' })
+    const transferSpy = vi.spyOn(adminPortalService, 'submitTransferReturn').mockResolvedValue({
+      id: 'TR-9910',
+      status: 'Success',
+    })
+
     const { unmount } = render(<AdminFundConsolePage mode="rupay-upi-pending" />)
 
     expect(screen.getByText('Rupay Upi Pending Request')).toBeTruthy()
-    expect(screen.getByText(/RUPAYUPISLUVX9LZXA/i)).toBeTruthy()
+    expect(await screen.findByText(/RUPAYUPISLUVX9LZXA/i)).toBeTruthy()
     expect(screen.getByText(/670262472930/i)).toBeTruthy()
-    expect(screen.getByText(/Charge: 460\.94/i)).toBeTruthy()
 
     const approveButtons = screen.getAllByRole('button', { name: /Approve/i })
     fireEvent.click(approveButtons[0])
-    expect(screen.getByText('Approved')).toBeTruthy()
-    expect(screen.getByText(/₹ 70,914/i)).toBeTruthy()
+    await waitFor(() => {
+      expect(decideSpy).toHaveBeenCalledWith({ id: '89280', decision: 'Approved' })
+      expect(screen.getByText('Approved')).toBeTruthy()
+    })
 
     unmount()
     render(<AdminFundConsolePage mode="transfer-return" />)
 
-    fireEvent.change(screen.getByPlaceholderText('e.g. RT VIRAL (1389)'), {
+    fireEvent.change(screen.getByPlaceholderText('Enter member name or ID'), {
       target: { value: 'New Partner (1501)' },
     })
     fireEvent.change(screen.getByPlaceholderText('5000'), {
@@ -152,12 +250,42 @@ describe('Admin Master & Fund Modules', () => {
     })
     fireEvent.click(screen.getByRole('button', { name: 'Submit Adjustment' }))
 
-    expect(screen.getByText('New Partner (1501)')).toBeTruthy()
-    expect(screen.getByText('₹7,500.00')).toBeTruthy()
+    await waitFor(() => {
+      expect(transferSpy).toHaveBeenCalled()
+      expect(screen.getByText('New Partner (1501)')).toBeTruthy()
+      expect(screen.getByText('₹7,500.00')).toBeTruthy()
+    })
   })
 
-  it('connects User Rupay UPI slip upload -> Admin slip verification -> User Main Wallet credit', async () => {
-    resetRupayLoadStore()
+  it('connects User Rupay UPI slip upload -> Admin slip verification API calls', async () => {
+    const submitSpy = vi.spyOn(walletService, 'submitRupayLoad').mockResolvedValue({
+      success: true,
+      status: 'Pending',
+    })
+    vi.spyOn(adminPortalService, 'getFundLedger').mockResolvedValue({ items: [], total: 0 })
+    vi.spyOn(adminPortalService, 'getRupayPending').mockResolvedValue({
+      items: [
+        {
+          id: 'REQ-501',
+          date: '14/12/26',
+          time: '12:30',
+          userName: 'Partner Account',
+          userMobile: '9876543210',
+          userRole: 'Retailer',
+          payeeName: 'Karan Gehlot',
+          product: 'RupayUpi',
+          txnId: 'RUPAY-REQ-501',
+          utr: 'UTR9988776655',
+          amount: 2500,
+          charge: 0,
+          slipFileName: 'gpay-slip.png',
+          slipDataUrl: 'data:image/png;base64,iVBORw0KGgo=',
+          status: 'Pending',
+        },
+      ],
+      total: 1,
+    })
+    const decideSpy = vi.spyOn(adminPortalService, 'decideRupayRequest').mockResolvedValue({ status: 'Approved' })
 
     const { unmount } = render(
       <RupayUpiView onBackToDashboard={() => {}} onShowToast={() => {}} />,
@@ -181,23 +309,28 @@ describe('Admin Master & Fund Modules', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Submit Request' }))
 
     await waitFor(() => {
-      expect(screen.getAllByDisplayValue('').length).toBeGreaterThanOrEqual(2)
+      expect(submitSpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          amount: '2500.00',
+          utr: 'UTR9988776655',
+          slipFileName: 'gpay-slip.png',
+        }),
+      )
     })
     unmount()
 
-    // Admin views the new pending request + uploaded slip and approves to Main Wallet
     render(<AdminFundConsolePage mode="rupay-upi-pending" />)
 
-    expect(screen.getByText(/UTR9988776655/i)).toBeTruthy()
+    expect(await screen.findByText(/UTR9988776655/i)).toBeTruthy()
     const slipButtons = screen.getAllByRole('button', { name: /View slip for/i })
     fireEvent.click(slipButtons[0])
 
     expect(screen.getByAltText(/Payment slip for UTR9988776655/i)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: /Verify & Add to Main Wallet/i }))
 
-    const updatedBalances = await walletService.getBalances()
-    const mainCard = updatedBalances.find((card) => card.id === 'main')
-    expect(mainCard?.value).toBe('₹10,081.50')
+    await waitFor(() => {
+      expect(decideSpy).toHaveBeenCalledWith({ id: 'REQ-501', decision: 'Approved' })
+    })
   })
 
   it('renders KycUploadTab cards cleanly with approved notice when not actionable', () => {

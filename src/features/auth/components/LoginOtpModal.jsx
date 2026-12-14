@@ -1,5 +1,4 @@
 import { useState, useRef, useEffect } from 'react'
-import { isBackendConfigured } from '../../../core/http/apiClient'
 
 /**
  * 6-digit OTP verification popup displayed after entering login credentials.
@@ -131,13 +130,6 @@ export default function LoginOtpModal({
     onResend?.()
   }
 
-  const handleQuickFill = () => {
-    setOtp(['4', '8', '2', '9', '1', '0'])
-    setLocalError('')
-    onClearError?.()
-    inputRefs[5]?.current?.focus()
-  }
-
   const handleSubmit = (e) => {
     e.preventDefault()
     const code = otp.join('')
@@ -246,16 +238,6 @@ export default function LoginOtpModal({
                 className="text-[#243C88] dark:text-[#8BAFF7] font-semibold hover:underline cursor-pointer"
               >
                 Resend OTP
-              </button>
-            )}
-
-            {import.meta.env.DEV && !isBackendConfigured() && (
-              <button
-                type="button"
-                onClick={handleQuickFill}
-                className="text-xs font-semibold text-[#243C88] dark:text-[#8BAFF7] hover:underline cursor-pointer"
-              >
-                Use Demo OTP (482910)
               </button>
             )}
           </div>

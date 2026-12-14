@@ -4,9 +4,19 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import ServiceWorkspaceView from '../features/services/ServiceWorkspaceView'
 import { userNavigationConfig } from '../config/roleNavigation'
 import { services as dashboardServices } from '../data/dashboardData'
+import { bbpsService } from '../services/services/bbpsService'
+
+vi.mock('../services/services/bbpsService', () => ({
+  bbpsService: {
+    getCreditCardBillers: vi.fn(),
+    fetchCreditCardBill: vi.fn(),
+    payCreditCardBill: vi.fn(),
+  },
+}))
 
 afterEach(() => {
   cleanup()
+  vi.clearAllMocks()
 })
 
 describe('ServiceWorkspaceView', () => {
@@ -42,16 +52,14 @@ describe('ServiceWorkspaceView', () => {
             }
           />
         </Routes>
-      </MemoryRouter>
+      </MemoryRouter>,
     )
 
     expect(screen.getByText('Cash Management Services (CMS)')).toBeTruthy()
 
-    // Missing agent/loan ID triggers validation message
     fireEvent.click(screen.getByRole('button', { name: 'Process CMS' }))
     expect(screen.getByText('Please enter Agent / Loan Account ID.')).toBeTruthy()
 
-    // Fill agent ID and click preset ₹50,000
     fireEvent.change(screen.getByPlaceholderText('Enter loan / agent ID'), {
       target: { value: 'LN-99887766' },
     })
@@ -66,7 +74,27 @@ describe('ServiceWorkspaceView', () => {
     })
   }, 15000)
 
-  it('renders BBPS Services with Credit Card directory, Fetch Bill, PAN entry, and Pay submission', async () => {
+  it('renders BBPS Services with backend Credit Card billers, Fetch Bill, PAN entry, and Pay submission', async () => {
+    bbpsService.getCreditCardBillers.mockResolvedValue([
+      { id: 'AUBL', opcode: 'AUBL', name: 'AU Bank Credit Card' },
+      { id: 'UTIB', opcode: 'UTIB', name: 'Axis Bank Credit Card' },
+    ])
+    bbpsService.fetchCreditCardBill.mockResolvedValue({
+      cardName: 'Axis Bank Credit Card',
+      opcode: 'UTIB',
+      customerName: 'Karan Gehlot',
+      mobile: '7412932564',
+      last4: '2002',
+      billDate: '2026-12-01',
+      dueDate: '2026-12-20',
+      fetchReference: 'BILL-REF-99',
+      totalAmount: 1311.32,
+    })
+    bbpsService.payCreditCardBill.mockResolvedValue({
+      success: true,
+      txnId: 'BBPS-1001',
+    })
+
     const onSubmitEntry = vi.fn().mockResolvedValue(undefined)
     const onShowToast = vi.fn()
 
@@ -90,7 +118,8 @@ describe('ServiceWorkspaceView', () => {
     expect(screen.queryByText('Transaction Details')).toBeNull()
     expect(screen.queryByRole('dialog')).toBeNull()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Axis Bank Credit Card' }))
+    const axisBtn = await screen.findByRole('button', { name: 'Axis Bank Credit Card' })
+    fireEvent.click(axisBtn)
     expect(screen.getByRole('dialog')).toBeTruthy()
 
     fireEvent.change(screen.getByLabelText('Mobile Number'), {
@@ -115,6 +144,15 @@ describe('ServiceWorkspaceView', () => {
     fireEvent.click(payButton)
 
     await waitFor(() => {
+      expect(bbpsService.payCreditCardBill).toHaveBeenCalledWith(
+        expect.objectContaining({
+          billerId: 'UTIB',
+          opcode: 'UTIB',
+          pan: 'ABCDE1234F',
+          amount: '1311.32',
+          fetchReference: 'BILL-REF-99',
+        }),
+      )
       expect(onSubmitEntry).toHaveBeenCalledWith({
         amount: '1311.32',
         product: 'BBPS · Axis Bank Credit Card',

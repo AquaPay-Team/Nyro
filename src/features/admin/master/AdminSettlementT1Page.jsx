@@ -1,27 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ChevronLeft, ChevronRight, Settings, X } from 'lucide-react'
 import { useToast } from '../../../hooks/useToast'
-
-const INITIAL_SETTLEMENTS = [
-  {
-    id: 1452,
-    name: 'ANURAG RADADIYA',
-    mobile: '9879644845',
-    t1Amount: 19658.03,
-    settledAmount: 0,
-    pendingAmount: 19658.03,
-    lastRemark: '',
-  },
-  {
-    id: 1468,
-    name: 'JAYDEEP GHORI',
-    mobile: '9375758875',
-    t1Amount: 34213.31,
-    settledAmount: 0,
-    pendingAmount: 34213.31,
-    lastRemark: '',
-  },
-]
+import { adminPortalService } from '../../../services/admin/adminPortalService'
+import { sanitizeErrorMessage } from '../../../utils/errorHandler'
 
 const formatInr = (val) => `₹${Number(val || 0).toFixed(2)}`
 
@@ -30,14 +11,34 @@ const formatInr = (val) => `₹${Number(val || 0).toFixed(2)}`
  */
 export default function AdminSettlementT1Page() {
   const { showToast } = useToast()
-  const [rows, setRows] = useState(INITIAL_SETTLEMENTS)
+  const [rows, setRows] = useState([])
+  const [loading, setLoading] = useState(true)
   const [selectedIds, setSelectedIds] = useState([])
   const [amountInput, setAmountInput] = useState('')
   const [remark, setRemark] = useState('')
-  const [settlementDate, setSettlementDate] = useState('2026-02-12')
+  const [settlementDate, setSettlementDate] = useState(() => new Date().toISOString().slice(0, 10))
   const [rowsPerPage, setRowsPerPage] = useState(25)
   const [page, setPage] = useState(1)
   const [inspectRow, setInspectRow] = useState(null)
+
+  useEffect(() => {
+    let active = true
+    setLoading(true)
+    adminPortalService
+      .getSettlementT1()
+      .then((list) => {
+        if (active) setRows(Array.isArray(list) ? list : [])
+      })
+      .catch(() => {
+        if (active) setRows([])
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [])
 
   const totalPages = Math.max(1, Math.ceil(rows.length / rowsPerPage))
   const safePage = Math.min(page, totalPages)
@@ -62,7 +63,7 @@ export default function AdminSettlementT1Page() {
     )
   }
 
-  const handleApplyBatch = () => {
+  const handleApplyBatch = async () => {
     if (selectedIds.length === 0) {
       showToast('Select at least one retailer row to apply settlement.')
       return
@@ -73,27 +74,38 @@ export default function AdminSettlementT1Page() {
       return
     }
 
-    setRows((prev) =>
-      prev.map((row) => {
-        if (!selectedIds.includes(row.id)) return row
-        const delta =
-          parsedOptional !== null
-            ? Math.min(row.pendingAmount, parsedOptional)
-            : row.pendingAmount
-        const nextSettled = Number((row.settledAmount + delta).toFixed(2))
-        const nextPending = Number(Math.max(0, row.pendingAmount - delta).toFixed(2))
-        return {
-          ...row,
-          settledAmount: nextSettled,
-          pendingAmount: nextPending,
-          lastRemark: remark || `Batch settled on ${settlementDate}`,
-        }
-      }),
-    )
+    try {
+      await adminPortalService.applySettlementT1({
+        retailerIds: selectedIds,
+        amount: parsedOptional,
+        remark: remark || `Batch settled on ${settlementDate}`,
+        settlementDate,
+      })
 
-    showToast(`Applied T+1 settlement to ${selectedIds.length} retailer(s).`)
-    setAmountInput('')
-    setSelectedIds([])
+      setRows((prev) =>
+        prev.map((row) => {
+          if (!selectedIds.includes(row.id)) return row
+          const delta =
+            parsedOptional !== null
+              ? Math.min(row.pendingAmount, parsedOptional)
+              : row.pendingAmount
+          const nextSettled = Number((row.settledAmount + delta).toFixed(2))
+          const nextPending = Number(Math.max(0, row.pendingAmount - delta).toFixed(2))
+          return {
+            ...row,
+            settledAmount: nextSettled,
+            pendingAmount: nextPending,
+            lastRemark: remark || `Batch settled on ${settlementDate}`,
+          }
+        }),
+      )
+
+      showToast(`Applied T+1 settlement to ${selectedIds.length} retailer(s).`)
+      setAmountInput('')
+      setSelectedIds([])
+    } catch (err) {
+      showToast(sanitizeErrorMessage(err, 'Failed to apply T+1 batch settlement.'))
+    }
   }
 
   return (
@@ -179,7 +191,23 @@ export default function AdminSettlementT1Page() {
               </tr>
             </thead>
             <tbody className="divide-y divide-borderSubtle text-[13px]">
-              {visibleRows.map((row) => (
+              {loading && (
+                <tr>
+                  <td colSpan={6} className="py-10 text-center text-xs text-inkMuted">
+                    Loading T+1 settlement batches...
+                  </td>
+                </tr>
+              )}
+
+              {!loading && visibleRows.length === 0 && (
+                <tr>
+                  <td colSpan={6} className="py-10 text-center text-xs text-inkMuted">
+                    No pending T+1 settlement rows available from backend.
+                  </td>
+                </tr>
+              )}
+
+              {!loading && visibleRows.map((row) => (
                 <tr key={row.id} className="hover:bg-subtle/40 transition-colors">
                   <td className="py-3.5 px-4">
                     <input

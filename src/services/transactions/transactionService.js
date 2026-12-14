@@ -1,13 +1,12 @@
-import { apiClient, isBackendConfigured } from '../../core/http/apiClient'
-import { defaultTransactions } from '../../data/dashboardData'
+import { apiClient } from '../../core/http/apiClient'
 
 /**
- * Production Transaction Service
- * Direct backend ledger retrieval and transaction execution with offline dev fallback only.
+ * Production Transaction & Ledger Service
+ * All transactions, reports, and account statements come strictly from backend APIs.
  */
 export const transactionService = {
   async list({ page = 1, limit = 20, status = 'All', search = '' } = {}) {
-    if (isBackendConfigured()) {
+    try {
       const res = await apiClient.get('/transactions', {
         params: {
           page,
@@ -24,68 +23,80 @@ export const transactionService = {
         page,
         limit,
       }
-    }
-
-    if (import.meta.env.DEV) {
-      return {
-        items: defaultTransactions,
-        total: defaultTransactions.length,
-        page,
-        limit,
-      }
-    }
-
-    return { items: [], total: 0, page, limit }
-  },
-
-  async create({ amount, product, type = 'credit', metadata = {} }) {
-    try {
-      const res = await apiClient.post('/transactions', { amount, product, type, metadata })
-      return res?.data || res
     } catch (err) {
-      if (import.meta.env.DEV) {
-        const simulatedTx = {
-          id: `tx-${Date.now()}`,
-          name: 'Manual Posting',
-          refNote: 'Admin Terminal',
-          timestamp: new Date().toLocaleDateString('en-IN') + ' ' + new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }),
-          txnId: `NYR${Date.now()}`,
-          utr: `UTR${Math.floor(100000000000 + Math.random() * 900000000000)}`,
-          product: product || 'RuPay UPI Load',
-          amount: `+₹${parseFloat(amount).toFixed(2)}`,
-          closingBal: '₹7,581.50',
-          type,
-          status: 'Success',
-        }
-        return simulatedTx
-      }
+      if (err?.status === 404) return { items: [], total: 0, page, limit }
       throw err
     }
   },
 
-  async listReports({ reportType = 'all', page = 1, limit = 50 } = {}) {
+  async create({ amount, product, type = 'credit', metadata = {} }) {
+    const res = await apiClient.post('/transactions', { amount, product, type, metadata })
+    return res?.data || res
+  },
+
+  async listReports({
+    reportType = 'all',
+    page = 1,
+    limit = 50,
+    status,
+    product,
+    reference,
+    search,
+    fromDate,
+    toDate,
+  } = {}) {
     try {
       const res = await apiClient.get('/reports/transactions', {
-        params: { reportType, page, limit },
+        params: {
+          reportType,
+          page,
+          limit,
+          status: status || undefined,
+          product: product || undefined,
+          reference: reference || undefined,
+          search: search || undefined,
+          fromDate: fromDate || undefined,
+          toDate: toDate || undefined,
+        },
       })
       const data = res?.data || res
       const items = Array.isArray(data) ? data : data?.items || data?.data || []
-      return { items, total: data?.total || items.length }
-    } catch {
-      return null
+      return { items, total: data?.total ?? items.length }
+    } catch (err) {
+      if (err?.status === 404) return { items: [], total: 0 }
+      throw err
     }
   },
 
-  async listStatements({ ledgerType = 'main', page = 1, limit = 20 } = {}) {
+  async listStatements({
+    ledgerType = 'main',
+    page = 1,
+    limit = 20,
+    reference,
+    status,
+    search,
+    fromDate,
+    toDate,
+  } = {}) {
     try {
       const res = await apiClient.get('/reports/statements', {
-        params: { ledgerType, page, limit },
+        params: {
+          ledgerType,
+          page,
+          limit,
+          reference: reference || undefined,
+          status: status || undefined,
+          search: search || undefined,
+          fromDate: fromDate || undefined,
+          toDate: toDate || undefined,
+        },
       })
       const data = res?.data || res
       const items = Array.isArray(data) ? data : data?.items || data?.data || []
-      return { items, total: data?.total || items.length }
-    } catch {
-      return null
+      return { items, total: data?.total ?? items.length }
+    } catch (err) {
+      if (err?.status === 404) return { items: [], total: 0 }
+      throw err
     }
   },
 }

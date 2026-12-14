@@ -1,10 +1,7 @@
 import { useState, useMemo, useEffect, useRef } from 'react'
 import { exportToCsv } from '../../utils/formatters'
-import {
-  DEFAULT_MAIN_LEDGER_ENTRIES,
-  DEFAULT_SETTLEMENT_LEDGER_ENTRIES,
-  DEFAULT_STATEMENT,
-} from './constants'
+import { transactionService } from '../../services/transactions/transactionService'
+import { DEFAULT_STATEMENT } from './constants'
 import LedgerHeader from './components/LedgerHeader'
 import LedgerToolbar from './components/LedgerToolbar'
 import FloatingFilterPopover from './components/FloatingFilterPopover'
@@ -71,24 +68,35 @@ export default function AccountStatementView({
     return count
   }, [statusFilter, txnIdFilter, txnTypeFilter, entryFlow, isSettlement, fromDate, toDate])
 
-  // Brief loading spinner on ledger change
+  const [remoteEntries, setRemoteEntries] = useState([])
+
+  // Fetch ledger entries from backend API on ledger switch
   useEffect(() => {
+    let active = true
     setIsLoading(true)
-    const timer = setTimeout(() => {
-      setIsLoading(false)
-    }, 350)
-    return () => clearTimeout(timer)
+    transactionService
+      .listStatements({ ledgerType: activeStatement.ledgerType || 'main' })
+      .then((res) => {
+        if (!active) return
+        setRemoteEntries(Array.isArray(res?.items) ? res.items : [])
+      })
+      .catch(() => {
+        if (active) setRemoteEntries([])
+      })
+      .finally(() => {
+        if (active) setIsLoading(false)
+      })
+    return () => {
+      active = false
+    }
   }, [activeStatement.id, activeStatement.ledgerType])
 
-  // Initial records based on active ledger + custom session transactions
+  // Merge backend ledger entries with any active session transactions
   const allLedgerEntries = useMemo(() => {
-    const base = isSettlement
-      ? DEFAULT_SETTLEMENT_LEDGER_ENTRIES
-      : DEFAULT_MAIN_LEDGER_ENTRIES
     if (!Array.isArray(transactions) || transactions.length === 0) {
-      return base
+      return remoteEntries
     }
-    const existingIds = new Set(base.map((e) => e.txnId))
+    const existingIds = new Set(remoteEntries.map((e) => e.txnId).filter(Boolean))
     const extras = transactions
       .filter((t) => t && t.txnId && !existingIds.has(t.txnId))
       .map((t, idx) => {
@@ -116,8 +124,8 @@ export default function AccountStatementView({
           isCredit,
         }
       })
-    return [...extras, ...base]
-  }, [isSettlement, transactions])
+    return [...extras, ...remoteEntries]
+  }, [remoteEntries, transactions])
 
   // Filter entries including date range
   const filteredEntries = useMemo(() => {

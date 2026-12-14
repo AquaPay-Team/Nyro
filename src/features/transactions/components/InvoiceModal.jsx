@@ -25,15 +25,15 @@ export default function InvoiceModal({ transaction, onClose }) {
            NYRO TECHNOLOGIES
                INVOICE
 ========================================
-Date: ${transaction.date || '29/11/26'} ${transaction.time || '22:46'}
+Date: ${transaction.date || '—'} ${transaction.time || ''}
 
 AGENT DETAILS:
-Name  : ${transaction.userName ? transaction.userName.replace(/\s*\(\d+\)/, '') : 'Chirag Bambhaniya'}
-Shop  : chiragartist
-Phone : ${transaction.phone || '9104202120'}
+Name  : ${transaction.userName ? transaction.userName.replace(/\s*\(\d+\)/, '') : transaction.name || 'Merchant'}
+Shop  : ${transaction.shopName || transaction.shop || '—'}
+Phone : ${transaction.phone || '—'}
 
 CONSUMER DETAILS:
-Operator Name: ${transaction.operatorName || (typeof transaction.txnDetails === 'string' ? transaction.txnDetails : transaction.product) || 'SETTLEMENTTRANSFER'}
+Operator Name: ${transaction.operatorName || (typeof transaction.txnDetails === 'string' ? transaction.txnDetails : transaction.product) || 'TRANSACTION'}
 
 TRANSACTION DETAILS:
 TXN ID  : ${transaction.txnId}
@@ -47,7 +47,6 @@ Total Amount: Rs. ${transaction.amount}
 
 Thank you for your business!
 ========================================
-Support: 7777978257
 `.trim()
 
     const blob = new Blob([receiptContent], { type: 'text/plain;charset=utf-8' })
@@ -61,8 +60,8 @@ Support: 7777978257
     URL.revokeObjectURL(url)
   }
 
-  const agentName = transaction.userName ? transaction.userName.replace(/\s*\(\d+\)/, '') : 'Chirag Bambhaniya'
-  const consumerOperator = transaction.operatorName || (typeof transaction.txnDetails === 'string' ? transaction.txnDetails : transaction.product) || 'SETTLEMENTTRANSFER'
+  const agentName = transaction.userName ? transaction.userName.replace(/\s*\(\d+\)/, '') : transaction.name || 'Merchant'
+  const consumerOperator = transaction.operatorName || (typeof transaction.txnDetails === 'string' ? transaction.txnDetails : transaction.product) || 'TRANSACTION'
 
   return (
     <div
@@ -178,11 +177,11 @@ Support: 7777978257
             </div>
             <div className="flex items-center gap-2">
               <span className="text-slate-500 w-16">Shop :</span>
-              <span className="font-semibold text-slate-800">chiragartist</span>
+              <span className="font-semibold text-slate-800">{transaction.shopName || transaction.shop || '—'}</span>
             </div>
             <div className="flex items-center gap-2">
               <span className="text-slate-500 w-16">Phone:</span>
-              <span className="font-semibold text-slate-800">{transaction.phone || '9104202120'}</span>
+              <span className="font-semibold text-slate-800">{transaction.phone || '—'}</span>
             </div>
           </div>
 

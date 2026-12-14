@@ -11,66 +11,8 @@ import {
   X,
 } from 'lucide-react'
 import { useToast } from '../../../hooks/useToast'
-import {
-  decideRupayLoadRequest,
-  getRupayLoadRequests,
-} from '../../wallet/rupayLoadStore'
-
-const INITIAL_LEDGER = [
-  {
-    id: 'TR-9041',
-    type: 'transfer',
-    member: 'Nasit Bhavin Jaysukhbhai (1441)',
-    mobile: '9999999999',
-    walletType: 'Main',
-    amount: 25000,
-    remark: 'Float top-up via HDFC Pool',
-    date: '2026-02-12 11:20',
-    status: 'Success',
-  },
-  {
-    id: 'RT-9040',
-    type: 'return',
-    member: 'RT VIRAL (1389)',
-    mobile: '7412932564',
-    walletType: 'Settlement',
-    amount: 4500,
-    remark: 'Excess settlement reversal',
-    date: '2026-02-12 10:05',
-    status: 'Success',
-  },
-  {
-    id: 'TR-9039',
-    type: 'transfer',
-    member: 'Rachhadiya Ishvar Jayantibhai (1393)',
-    mobile: '7069046670',
-    walletType: 'Main',
-    amount: 50000,
-    remark: 'Distributor working balance',
-    date: '2026-02-11 17:42',
-    status: 'Success',
-  },
-]
-
-const INITIAL_RUPAY_PENDING = [
-  {
-    id: '89280',
-    date: '02/12/26',
-    time: '16:04',
-    isoDate: '2026-02-12',
-    userName: 'NAKARANI VIRALBHAI (1440)',
-    userMobile: '9624405060',
-    userRole: 'Retailer',
-    payeeName: 'RATHOD',
-    payeeMobile: '9624405060',
-    product: 'RupayUpi',
-    txnId: 'RUPAYUPISLUVX9LZXA',
-    utr: '670262472930',
-    amount: 70914,
-    charge: 460.94,
-    status: 'Pending',
-  },
-]
+import { adminPortalService } from '../../../services/admin/adminPortalService'
+import { sanitizeErrorMessage } from '../../../utils/errorHandler'
 
 const MODE_META = {
   'transfer-return': {
@@ -106,21 +48,36 @@ export default function AdminFundConsolePage({ mode = 'transfer-return' }) {
   const { showToast } = useToast()
   const meta = MODE_META[mode] || MODE_META['transfer-return']
 
-  const [ledger, setLedger] = useState(INITIAL_LEDGER)
-  const [rupayQueue, setRupayQueue] = useState(() => getRupayLoadRequests())
+  const [ledger, setLedger] = useState([])
+  const [rupayQueue, setRupayQueue] = useState([])
+
+  const loadConsoleData = async () => {
+    try {
+      const [ledgerRes, rupayRes] = await Promise.all([
+        adminPortalService.getFundLedger(),
+        adminPortalService.getRupayPending(),
+      ])
+      const items = Array.isArray(ledgerRes?.items) ? ledgerRes.items : []
+      setLedger((prev) => {
+        if (prev.length === 0) return items
+        const itemIds = new Set(items.map((i) => String(i.id)))
+        return [...prev.filter((p) => !itemIds.has(String(p.id))), ...items]
+      })
+      setRupayQueue(Array.isArray(rupayRes?.items) ? rupayRes.items : [])
+    } catch {
+      setLedger((prev) => prev)
+      setRupayQueue((prev) => prev)
+    }
+  }
 
   useEffect(() => {
-    const syncQueue = () => setRupayQueue(getRupayLoadRequests())
-    window.addEventListener('nyro:wallet-updated', syncQueue)
-    window.addEventListener('storage', syncQueue)
-    return () => {
-      window.removeEventListener('nyro:wallet-updated', syncQueue)
-      window.removeEventListener('storage', syncQueue)
-    }
-  }, [])
+    loadConsoleData()
+  }, [mode])
+
+  const todayIso = new Date().toISOString().slice(0, 10)
   const [search, setSearch] = useState('')
-  const [fromDate, setFromDate] = useState('2026-02-12')
-  const [toDate, setToDate] = useState('2026-02-12')
+  const [fromDate, setFromDate] = useState(todayIso)
+  const [toDate, setToDate] = useState(todayIso)
   const [rupayStatusFilter, setRupayStatusFilter] = useState('')
   const [showFilters, setShowFilters] = useState(false)
   const [rupayRowsPerPage, setRupayRowsPerPage] = useState(50)
@@ -179,7 +136,7 @@ export default function AdminFundConsolePage({ mode = 'transfer-return' }) {
     [rupayQueue],
   )
 
-  const handleTransferSubmit = (e) => {
+  const handleTransferSubmit = async (e) => {
     e.preventDefault()
     const numericAmount = Number(formState.amount)
     if (!formState.member.trim()) {
@@ -190,50 +147,67 @@ export default function AdminFundConsolePage({ mode = 'transfer-return' }) {
       showToast('Enter a valid positive amount.')
       return
     }
-    const prefix = formState.type === 'transfer' ? 'TR' : 'RT'
-    const newEntry = {
-      id: `${prefix}-${Math.floor(1000 + Math.random() * 9000)}`,
-      type: formState.type,
-      member: formState.member.trim(),
-      mobile: '—',
-      walletType: formState.walletType,
-      amount: numericAmount,
-      remark: formState.remark.trim() || 'Admin manual adjustment',
-      date: new Date().toISOString().slice(0, 16).replace('T', ' '),
-      status: 'Success',
+    try {
+      const res = await adminPortalService.submitTransferReturn({
+        mode: formState.type,
+        targetUser: formState.member.trim(),
+        walletType: formState.walletType,
+        amount: numericAmount,
+        remark: formState.remark.trim() || 'Admin manual adjustment',
+      })
+      const created = res?.entry || {
+        id: res?.id || `${formState.type === 'transfer' ? 'TR' : 'RT'}-${Date.now()}`,
+        type: formState.type,
+        member: formState.member.trim(),
+        mobile: '—',
+        walletType: formState.walletType,
+        amount: numericAmount,
+        remark: formState.remark.trim() || 'Admin manual adjustment',
+        date: new Date().toISOString().slice(0, 16).replace('T', ' '),
+        status: res?.status || 'Success',
+      }
+      setLedger((prev) => [created, ...prev])
+      setFormState({ member: '', type: formState.type, walletType: 'Main', amount: '', remark: '' })
+      showToast(
+        `${formState.type === 'transfer' ? 'Transferred' : 'Returned'} ${formatInr(numericAmount)} (${created.member}).`,
+      )
+    } catch (err) {
+      showToast(sanitizeErrorMessage(err, 'Fund transfer/return request failed.'))
     }
-    setLedger((prev) => [newEntry, ...prev])
-    setFormState({ member: '', type: formState.type, walletType: 'Main', amount: '', remark: '' })
-    showToast(
-      `${formState.type === 'transfer' ? 'Transferred' : 'Returned'} ${formatInr(numericAmount)} (${newEntry.member}).`,
-    )
   }
 
-  const handleRupayDecision = (row, decision) => {
-    const { list, creditedAmount } = decideRupayLoadRequest(row.id, decision)
-    setRupayQueue(list)
-    if (decision === 'Approved' && creditedAmount > 0) {
-      setLedger((prev) => [
-        {
-          id: `RUPAY-${row.id}`,
-          type: 'transfer',
-          member: row.userName,
-          mobile: row.userMobile || '—',
-          walletType: 'Main',
-          amount: creditedAmount,
-          remark: `Approved Rupay UPI Load (UTR: ${row.utr})`,
-          date: new Date().toISOString().slice(0, 16).replace('T', ' '),
-          status: 'Success',
-        },
-        ...prev,
-      ])
-      showToast(
-        `Approved ${formatInr(creditedAmount)} and added to ${row.userName}'s Main Wallet.`,
+  const handleRupayDecision = async (row, decision) => {
+    try {
+      await adminPortalService.decideRupayRequest({ id: row.id, decision })
+      setRupayQueue((prev) =>
+        prev.map((item) => (String(item.id) === String(row.id) ? { ...item, status: decision } : item)),
       )
-    } else {
-      showToast(`RuPay UPI request #${row.id} ${decision.toLowerCase()}.`)
+      if (decision === 'Approved') {
+        const creditedAmount = Number(row.amount || 0)
+        setLedger((prev) => [
+          {
+            id: `RUPAY-${row.id}`,
+            type: 'transfer',
+            member: row.userName,
+            mobile: row.userMobile || '—',
+            walletType: 'Main',
+            amount: creditedAmount,
+            remark: `Approved Rupay UPI Load (UTR: ${row.utr})`,
+            date: new Date().toISOString().slice(0, 16).replace('T', ' '),
+            status: 'Success',
+          },
+          ...prev,
+        ])
+        showToast(
+          `Approved ${formatInr(creditedAmount)} and added to ${row.userName}'s Main Wallet.`,
+        )
+      } else {
+        showToast(`RuPay UPI request #${row.id} ${decision.toLowerCase()}.`)
+      }
+      setSlipModalRow((curr) => (curr && curr.id === row.id ? null : curr))
+    } catch (err) {
+      showToast(sanitizeErrorMessage(err, 'Unable to update RuPay request status.'))
     }
-    setSlipModalRow((curr) => (curr && curr.id === row.id ? null : curr))
   }
 
   const handleExportCsv = () => {
@@ -330,10 +304,15 @@ export default function AdminFundConsolePage({ mode = 'transfer-return' }) {
             </div>
             <button
               type="button"
-              onClick={() => {
-                const latest = getRupayLoadRequests()
-                setRupayQueue(latest)
-                showToast(`Fetched ${latest.length} records (${fromDate} to ${toDate}).`)
+              onClick={async () => {
+                try {
+                  const res = await adminPortalService.getRupayPending()
+                  const latest = Array.isArray(res?.items) ? res.items : []
+                  setRupayQueue(latest)
+                  showToast(`Fetched ${latest.length} records (${fromDate} to ${toDate}).`)
+                } catch (err) {
+                  showToast(sanitizeErrorMessage(err, 'Failed to fetch RuPay requests.'))
+                }
               }}
               className="h-9 px-4 rounded-lg text-xs font-semibold btn-brand cursor-pointer inline-flex items-center gap-1.5"
             >
@@ -369,7 +348,7 @@ export default function AdminFundConsolePage({ mode = 'transfer-return' }) {
                 type="text"
                 value={formState.member}
                 onChange={(e) => setFormState((s) => ({ ...s, member: e.target.value }))}
-                placeholder="e.g. RT VIRAL (1389)"
+                placeholder="Enter member name or ID"
                 className="w-full h-9 px-3 rounded-lg border border-borderDefault bg-surface text-xs text-inkPrimary"
               />
             </div>
@@ -474,7 +453,10 @@ export default function AdminFundConsolePage({ mode = 'transfer-return' }) {
               </button>
               <button
                 type="button"
-                onClick={() => showToast('Refreshed RuPay UPI queue.')}
+                onClick={async () => {
+                  await loadConsoleData()
+                  showToast('Refreshed RuPay UPI queue.')
+                }}
                 className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-borderDefault bg-surface hover:bg-subtle text-xs font-semibold text-inkPrimary cursor-pointer"
               >
                 <RefreshCw className="w-3.5 h-3.5" />

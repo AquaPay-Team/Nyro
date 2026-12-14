@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   Activity,
@@ -14,6 +14,7 @@ import {
   Wallet,
 } from 'lucide-react'
 import { useUsersQuery } from '../../hooks/queries/useUsersQuery'
+import { adminPortalService } from '../../services/admin/adminPortalService'
 import { PATHS } from '../../routes/paths'
 
 const parseNumericWallet = (val) => {
@@ -72,88 +73,25 @@ const NYRO_LOGO_VARIANTS = {
   },
 }
 
-const BUSINESS_STATS = [
-  {
-    id: 'bbps',
-    label: 'BBPS',
-    numericAmount: 13030479.43,
-    amount: '₹1,30,30,479.43',
-    transactions: 365,
-    variant: 'cobalt',
-    icon: Activity,
-    to: PATHS.ADMIN_MASTER_SERVICE,
-  },
-  {
-    id: 'payout',
-    label: 'Payout',
-    numericAmount: 10449470.0,
-    amount: '₹1,04,49,470.00',
-    transactions: 308,
-    variant: 'orange',
-    icon: Landmark,
-    to: PATHS.ADMIN_MASTER_SERVICE,
-  },
-  {
-    id: 'fundreturn',
-    label: 'FUNDRETURN',
-    numericAmount: 199200.0,
-    amount: '₹1,99,200.00',
-    transactions: 2,
-    variant: 'navy',
-    icon: ArrowDownUp,
-    to: PATHS.ADMIN_FUND_RETURN_REPORT,
-  },
-  {
-    id: 'fundtransfer',
-    label: 'FUNDTRANSFER',
-    numericAmount: 500000.0,
-    amount: '₹5,00,000.00',
-    transactions: 1,
-    variant: 'cobalt',
-    icon: ArrowDownUp,
-    to: PATHS.ADMIN_FUND_TRANSFER_REPORT,
-  },
-  {
-    id: 'silver5',
-    label: 'Silver 5',
-    numericAmount: 5531827.0,
-    amount: '₹55,31,827.00',
-    transactions: 106,
-    variant: 'navy',
-    icon: ShoppingBag,
-    to: PATHS.ADMIN_MASTER_SCHEME,
-  },
-  {
-    id: 'premium6',
-    label: 'Premium 6',
-    numericAmount: 4299461.0,
-    amount: '₹42,99,461.00',
-    transactions: 119,
-    variant: 'cobalt',
-    icon: Layers,
-    to: PATHS.ADMIN_MASTER_SCHEME,
-  },
-  {
-    id: 'rupayupi',
-    label: 'RUPAYUPI',
-    numericAmount: 13400769.0,
-    amount: '₹1,34,00,769.00',
-    transactions: 252,
-    variant: 'orange',
-    icon: CreditCard,
-    to: PATHS.ADMIN_FUND_RUPAY_PENDING,
-  },
-  {
-    id: 'settlementtransfer',
-    label: 'SETTLEMENTTRANSFER',
-    numericAmount: 4965413.91,
-    amount: '₹49,65,413.91',
-    transactions: 31,
-    variant: 'navy',
-    icon: ShieldCheck,
-    to: PATHS.ADMIN_MASTER_SETTLEMENT,
-  },
-]
+const STAT_ICON_MAP = {
+  activity: Activity,
+  landmark: Landmark,
+  arrowDownUp: ArrowDownUp,
+  shoppingBag: ShoppingBag,
+  layers: Layers,
+  creditCard: CreditCard,
+  shieldCheck: ShieldCheck,
+  wallet: Wallet,
+}
+
+const STAT_ROUTE_MAP = {
+  bbps: PATHS.ADMIN_MASTER_SERVICE,
+  payout: PATHS.ADMIN_MASTER_SERVICE,
+  fundreturn: PATHS.ADMIN_FUND_RETURN_REPORT,
+  fundtransfer: PATHS.ADMIN_FUND_TRANSFER_REPORT,
+  rupayupi: PATHS.ADMIN_FUND_RUPAY_PENDING,
+  settlementtransfer: PATHS.ADMIN_MASTER_SETTLEMENT,
+}
 
 /**
  * Shared Bento metric card used for both Admin Wallets and Business Stats.
@@ -235,59 +173,92 @@ export default function AdminDashboardPage() {
   const navigate = useNavigate()
   const { data: users = [] } = useUsersQuery({ actorRole: 'AD' })
   const [statsExpanded, setStatsExpanded] = useState(true)
+  const [dashboardData, setDashboardData] = useState({ wallets: {}, businessStats: [] })
+
+  useEffect(() => {
+    let active = true
+    adminPortalService
+      .getDashboardStats()
+      .then((res) => {
+        if (!active || !res) return
+        setDashboardData({
+          wallets: res.wallets || {},
+          businessStats: Array.isArray(res.businessStats) ? res.businessStats : [],
+        })
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [])
 
   const downlineMainTotal = useMemo(() => {
-    const sum = users.reduce((acc, u) => acc + parseNumericWallet(u.walletBalance), 0)
-    return sum > 0 ? sum : 6497617.37
+    return users.reduce((acc, u) => acc + parseNumericWallet(u.walletBalance), 0)
   }, [users])
 
   const downlineSettlementTotal = useMemo(() => {
-    const sum = users.reduce((acc, u) => acc + parseNumericWallet(u.settlementBalance), 0)
-    return sum > 0 ? sum : 53879.16
+    return users.reduce((acc, u) => acc + parseNumericWallet(u.settlementBalance), 0)
   }, [users])
+
+  const wallets = dashboardData.wallets || {}
 
   const walletCards = [
     {
       id: 'main',
       title: 'Main Wallet',
-      balance: formatInr(91802957.74),
-      downline: formatInr(downlineMainTotal),
-      percent: 59.3,
+      balance: formatInr(wallets.mainBalance ?? 0),
+      downline: formatInr(wallets.downlineMainBalance ?? downlineMainTotal),
+      percent: Number(wallets.mainPercent ?? 0),
       variant: 'navy',
       icon: Wallet,
     },
     {
       id: 'settlement',
       title: 'Settlement Wallet',
-      balance: formatInr(0),
-      downline: formatInr(downlineSettlementTotal),
-      percent: 70.5,
+      balance: formatInr(wallets.settlementBalance ?? 0),
+      downline: formatInr(wallets.downlineSettlementBalance ?? downlineSettlementTotal),
+      percent: Number(wallets.settlementPercent ?? 0),
       variant: 'cobalt',
       icon: ShieldCheck,
     },
     {
       id: 'pg',
       title: 'PG Wallet',
-      balance: formatInr(0),
-      downline: formatInr(0),
-      percent: 27.4,
+      balance: formatInr(wallets.pgBalance ?? 0),
+      downline: formatInr(wallets.downlinePgBalance ?? 0),
+      percent: Number(wallets.pgPercent ?? 0),
       variant: 'orange',
       icon: CreditCard,
     },
     {
       id: 'aeps',
       title: 'AEPS Wallet',
-      balance: formatInr(0),
-      downline: formatInr(0),
-      percent: 27.4,
+      balance: formatInr(wallets.aepsBalance ?? 0),
+      downline: formatInr(wallets.downlineAepsBalance ?? 0),
+      percent: Number(wallets.aepsPercent ?? 0),
       variant: 'cobalt',
       icon: Landmark,
     },
   ]
 
+  const businessStats = useMemo(
+    () =>
+      (dashboardData.businessStats || []).map((stat, idx) => ({
+        ...stat,
+        id: stat.id || `stat-${idx}`,
+        numericAmount: Number(stat.numericAmount ?? parseNumericWallet(stat.amount)),
+        amount: typeof stat.amount === 'number' ? formatInr(stat.amount) : stat.amount || formatInr(0),
+        transactions: Number(stat.transactions ?? 0),
+        variant: stat.variant || 'cobalt',
+        icon: STAT_ICON_MAP[stat.icon] || Activity,
+        to: stat.to || STAT_ROUTE_MAP[String(stat.id || '').toLowerCase()] || PATHS.ADMIN_MASTER_SERVICE,
+      })),
+    [dashboardData.businessStats],
+  )
+
   const maxRailVolume = useMemo(
-    () => Math.max(...BUSINESS_STATS.map((item) => item.numericAmount), 1),
-    [],
+    () => Math.max(...businessStats.map((item) => item.numericAmount), 1),
+    [businessStats],
   )
 
   return (
@@ -363,22 +334,30 @@ export default function AdminDashboardPage() {
 
         {statsExpanded && (
           <div className="p-5 sm:p-6">
-            {/* Service Rail Bento Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              {BUSINESS_STATS.map((stat) => (
-                <AdminMetricCard
-                  key={stat.id}
-                  title={stat.label}
-                  value={stat.amount}
-                  footerLabel="Transactions"
-                  footerBadge={stat.transactions}
-                  barWidthPct={Math.max(8, Math.round((stat.numericAmount / maxRailVolume) * 100))}
-                  variant={stat.variant}
-                  icon={stat.icon}
-                  onClick={() => navigate(stat.to)}
-                />
-              ))}
-            </div>
+            {businessStats.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-blue-200/80 dark:border-borderDefault bg-white/70 dark:bg-surface/60 p-8 text-center">
+                <p className="text-sm font-semibold text-inkPrimary">No Business Stats Available Yet</p>
+                <p className="text-xs text-inkMuted mt-1">
+                  Platform service rail volumes will appear automatically once transactions settle via backend.
+                </p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                {businessStats.map((stat) => (
+                  <AdminMetricCard
+                    key={stat.id}
+                    title={stat.label}
+                    value={stat.amount}
+                    footerLabel="Transactions"
+                    footerBadge={stat.transactions}
+                    barWidthPct={Math.max(8, Math.round((stat.numericAmount / maxRailVolume) * 100))}
+                    variant={stat.variant}
+                    icon={stat.icon}
+                    onClick={() => navigate(stat.to)}
+                  />
+                ))}
+              </div>
+            )}
           </div>
         )}
       </div>

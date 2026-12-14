@@ -5,7 +5,9 @@ import AccountStatementView from '../features/statement/AccountStatementView'
 import TransferReturnView from '../features/wallet/TransferReturnView'
 import RupayUpiView from '../features/wallet/RupayUpiView'
 import ServiceWorkspaceView from '../features/services/ServiceWorkspaceView'
-import { kycApi, parseApiError, resetMockKycCase } from '../features/kyc/api/kycApi'
+import { kycApi, parseApiError } from '../features/kyc/api/kycApi'
+import { apiClient, httpClient } from '../core/http/apiClient'
+import { transactionService } from '../services/transactions/transactionService'
 import { normalizeAndValidateTenantSlug } from '../tenants/tenantResolver'
 import { escapeCsvCell, isSafeUrl } from '../utils/formatters'
 import { authService } from '../services/auth/authService'
@@ -17,7 +19,34 @@ afterEach(() => {
 })
 
 describe('Frontend Audit Security & Regression Suite', () => {
-  it('FE-001 & FE-007: AccountStatementView renders without .label and filters rows by date range', async () => {
+  it('FE-001 & FE-007: AccountStatementView loads from backend and filters rows by date range', async () => {
+    vi.spyOn(transactionService, 'listStatements').mockResolvedValue({
+      items: [
+        {
+          id: 'stlt-s1',
+          date: '28/11/26',
+          time: '15:14',
+          timestamp: '28/11/26 15:14',
+          name: 'Test Merchant',
+          mob: '9876543210',
+          type: 'Settlement T+1',
+          txnTypeCategory: 'T+1',
+          txnId: 'TXN-STMT-001',
+          amount: '500.00',
+          charge: '5.00',
+          description: 'Settlement Batch',
+          remark: 'Cleared',
+          status: 'Success',
+          opening: '100.00',
+          credit: '+ 495.00',
+          debit: '0',
+          closing: '595.00',
+          isCredit: true,
+        },
+      ],
+      total: 1,
+    })
+
     render(
       <AccountStatementView
         statementConfig={{
@@ -42,7 +71,7 @@ describe('Frontend Audit Security & Regression Suite', () => {
     })
   })
 
-  it('NYRO-FE-001 & NYRO-FE-003: parseApiError sanitizes server internals & mock verifyStep1Otp rejects invalid OTP', async () => {
+  it('NYRO-FE-001 & NYRO-FE-003: parseApiError sanitizes server internals & verifyStep1Otp calls backend API cleanly', async () => {
     const leakedErr = {
       message: 'Service is temporarily busy.',
       response: {
@@ -62,29 +91,36 @@ describe('Frontend Audit Security & Regression Suite', () => {
     expect(parseApiError(codedErr).code).toBe('PAN_PROVIDER_BUSY')
     expect(parseApiError(codedErr).message).toContain('busy upstream')
 
-    resetMockKycCase()
+    const postSpy = vi
+      .spyOn(httpClient, 'post')
+      .mockRejectedValueOnce(new Error('Invalid verification code.'))
+      .mockResolvedValueOnce({ data: { verified: true } })
+
     await expect(kycApi.verifyStep1Otp({ otp: '000000' })).rejects.toThrow(/Invalid verification code/i)
-    await expect(kycApi.verifyStep1Otp({ otp: '' })).rejects.toThrow(/Invalid verification code/i)
-    const valid = await kycApi.verifyStep1Otp({ otp: '482910' })
+    const valid = await kycApi.verifyStep1Otp({ otp: '123456' })
     expect(valid.verified).toBe(true)
+    expect(postSpy).toHaveBeenCalledWith('/kyc/basic-details/verify-otp', { otp: '123456' })
   })
 
-  it('NYRO-FE-002: offline dev login rejects empty password and ignores substring admin escalation', async () => {
+  it('NYRO-FE-002: authService rejects missing tokens & unrecognized roles from backend', async () => {
+    vi.spyOn(apiClient, 'post').mockResolvedValueOnce({ data: {} })
     await expect(
-      authService.authenticateWithMe({ identifier: 'user@example.test', password: '' }),
-    ).rejects.toThrow(/Password is required/i)
+      authService.authenticateWithMe({ identifier: 'user@example.test', password: 'secret' }),
+    ).rejects.toThrow(/Missing access token/i)
 
-    const nonAdmin = await authService.authenticateWithMe({
-      identifier: 'badadmin@example.test',
+    vi.spyOn(apiClient, 'post').mockResolvedValueOnce({ data: { accessToken: 'tok-1' } })
+    vi.spyOn(apiClient, 'get').mockResolvedValueOnce({ data: { user: { id: '9', role: 'UNKNOWN' } } })
+    await expect(
+      authService.authenticateWithMe({ identifier: 'user@example.test', password: 'secret' }),
+    ).rejects.toThrow(/Unrecognized account role/i)
+
+    vi.spyOn(apiClient, 'post').mockResolvedValueOnce({ data: { accessToken: 'tok-2' } })
+    vi.spyOn(apiClient, 'get').mockResolvedValueOnce({ data: { user: { id: '1', role: ROLES.AD } } })
+    const adminSession = await authService.authenticateWithMe({
+      identifier: 'admin@nyro.in',
       password: 'Password123',
     })
-    expect(nonAdmin.user.role).toBe(ROLES.MD)
-
-    const demoAdmin = await authService.authenticateWithMe({
-      identifier: 'demo-admin@nyro.test',
-      password: 'Password123',
-    })
-    expect(demoAdmin.user.role).toBe(ROLES.AD)
+    expect(adminSession.user.role).toBe(ROLES.AD)
   })
 
   it('NYRO-FE-005 & FE-012 & FE-013: validates tenant slugs, URLs, and CSV formula cells', () => {

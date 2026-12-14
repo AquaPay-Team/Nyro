@@ -20,16 +20,16 @@ export default function ReportTableRow({
   onOpenInvoice,
   onPreviewSlip,
 }) {
-  const idNumber = tx.idNumber || (tx.id ? String(tx.id).replace(/\D/g, '') : '378726')
-  const date = tx.date || (tx.timestamp ? tx.timestamp.split(' ')[0] : '29/11/26')
-  const time = tx.time || (tx.timestamp ? tx.timestamp.split(' ')[1] : '22:46')
-  const userName = tx.userName || `${tx.name || 'Chirag Bambhaniya'} (132)`
-  const phone = tx.phone || '9104202120'
+  const idNumber = tx.idNumber || (tx.id ? String(tx.id).replace(/\D/g, '') : '—')
+  const date = tx.date || (tx.timestamp ? tx.timestamp.split(' ')[0] : '—')
+  const time = tx.time || (tx.timestamp ? tx.timestamp.split(' ')[1] : '')
+  const userName = tx.userName || tx.name || 'Merchant'
+  const phone = tx.phone || '—'
   const role = tx.role || 'Retailer'
   const walletType = tx.walletType || 'main wallet'
-  const charge = tx.charge ?? '0'
-  const opening = tx.opening ?? '361.05'
-  const closing = tx.closing ?? (tx.closingBal ? tx.closingBal.replace(/[^\d.]/g, '') : '466.28')
+  const charge = tx.charge ?? '0.00'
+  const opening = tx.opening ?? '0.00'
+  const closing = tx.closing ?? (tx.closingBal ? tx.closingBal.replace(/[^\d.]/g, '') : '0.00')
   const credited = tx.credited ?? closing
   const status = tx.status || 'Success'
   const statusClass = STATUS_BADGE_CLASSES[status] || STATUS_BADGE_CLASSES.Failed

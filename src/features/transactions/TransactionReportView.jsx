@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect } from 'react'
-import { isBackendConfigured } from '../../core/http/apiClient'
 import { exportToCsv } from '../../utils/formatters'
+import { transactionService } from '../../services/transactions/transactionService'
 import ReportHeader from './components/ReportHeader'
 import ReportToolbar from './components/ReportToolbar'
 import ReportFilterDrawer from './components/ReportFilterDrawer'
@@ -8,7 +8,7 @@ import ReportTable from './components/ReportTable'
 import ReportPagination from './components/ReportPagination'
 import InvoiceModal from './components/InvoiceModal'
 import SlipThumbnail from './components/SlipThumbnail'
-import { DEFAULT_REPORT, DEFAULT_TRANSACTION_REPORTS } from './constants'
+import { DEFAULT_REPORT } from './constants'
 
 export default function TransactionReportView({
   reportConfig,
@@ -62,7 +62,9 @@ export default function TransactionReportView({
   const [selectedSlipTx, setSelectedSlipTx] = useState(null)
   const [statusCheckingTx, setStatusCheckingTx] = useState(null)
 
-  // Sync status filter default and clean inputs on report change
+  const [remoteReports, setRemoteReports] = useState([])
+
+  // Sync status filter default and fetch report rows from backend API
   useEffect(() => {
     setStatusFilter(isRupayReport || isPayoutReport ? 'All' : 'All Statuses')
     setProductFilter('All Products')
@@ -74,51 +76,55 @@ export default function TransactionReportView({
     setToDate('')
     setSearch('')
     setCurrentPage(1)
+
+    let active = true
+    setIsLoading(true)
+    transactionService
+      .listReports({ reportType: activeReport.reportType || 'all' })
+      .then((res) => {
+        if (!active) return
+        setRemoteReports(Array.isArray(res?.items) ? res.items : [])
+      })
+      .catch(() => {
+        if (active) setRemoteReports([])
+      })
+      .finally(() => {
+        if (active) setIsLoading(false)
+      })
+    return () => {
+      active = false
+    }
   }, [activeReport.id, activeReport.reportType, isRupayReport, isPayoutReport])
 
-  // Brief loading spinner on report change
-  useEffect(() => {
-    setIsLoading(true)
-    const timer = setTimeout(() => {
-      setIsLoading(false)
-    }, 350)
-    return () => clearTimeout(timer)
-  }, [activeReport.id, activeReport.reportType])
-
-  // Merge demo defaults only in offline dev mode; never prepend mock rows onto backend responses
+  // Merge backend report rows with any session transactions passed from parent
   const baseTransactions = useMemo(() => {
-    const defaults = !isBackendConfigured() && import.meta.env.DEV ? DEFAULT_TRANSACTION_REPORTS : []
-    if (!Array.isArray(transactions) || transactions.length === 0) {
-      return defaults
-    }
-
-    const existingTxnIds = new Set(defaults.map((t) => t.txnId))
-    const mappedCustoms = transactions
+    const existingTxnIds = new Set(remoteReports.map((t) => t.txnId).filter(Boolean))
+    const mappedCustoms = (Array.isArray(transactions) ? transactions : [])
       .filter((t) => t && !existingTxnIds.has(t.txnId))
       .map((t, idx) => ({
-        id: t.id || `custom-${idx}`,
-        idNumber: t.idNumber || String(370000 + idx),
-        date: t.date || (t.timestamp ? t.timestamp.split(' ')[0] : '28/11/26'),
-        time: t.time || (t.timestamp ? t.timestamp.split(' ')[1] : '12:00'),
-        userName: t.userName || `${t.name || 'Chirag Bambhaniya'} (132)`,
-        phone: t.phone || '9104202120',
+        id: t.id || `tx-${idx}`,
+        idNumber: t.idNumber || String(t.id || idx),
+        date: t.date || (t.timestamp ? t.timestamp.split(' ')[0] : ''),
+        time: t.time || (t.timestamp ? t.timestamp.split(' ')[1] : ''),
+        userName: t.userName || t.name || 'Merchant',
+        phone: t.phone || '—',
         role: t.role || 'Retailer',
-        txnDetails: t.refNote || t.product || 'SETTLEMENTTRANSFER',
+        txnDetails: t.refNote || t.product || 'Transaction',
         txnId: t.txnId || `TXN-${idx}`,
-        utr: t.utr || 'NA',
+        utr: t.utr || '—',
         product: t.product || 'Standard',
         walletType: t.walletType || 'main wallet',
-        amount: String(t.amount || '100.00').replace(/^[+-]/, ''),
+        amount: String(t.amount || '0.00').replace(/^[+-]/, ''),
         charge: t.charge || '0',
-        opening: t.opening || '100.00',
-        closing: t.closing || '200.00',
+        opening: t.opening || '0.00',
+        closing: String(t.closingBal || t.closing || '0.00').replace(/[^0-9.,]/g, '') || '0.00',
         status: t.status || 'Success',
-        operatorName: t.operatorName || t.product || 'SETTLEMENTTRANSFER',
-        refNo: t.utr || '-',
+        operatorName: t.operatorName || t.product || 'Transaction',
+        refNo: t.utr || '—',
       }))
 
-    return [...defaults, ...mappedCustoms]
-  }, [transactions])
+    return [...remoteReports, ...mappedCustoms]
+  }, [remoteReports, transactions])
 
   // Filter transactions according to exact fields per report type
   const filteredTransactions = useMemo(() => {

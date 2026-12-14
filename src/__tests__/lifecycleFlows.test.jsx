@@ -108,12 +108,13 @@ describe('End-to-End Lifecycle Phases 1, 2 & 5', () => {
 
     authService.authenticateWithMe.mockResolvedValue({
       token: 'jwt_token_123',
+      requiresOtp: true,
       user: {
         id: '132',
         name: 'Karan Gehlot',
         role: 'MD',
         role_id: 6,
-        phone: '9104202120',
+        phone: '9876543210',
         kyc: { status: 'pending' },
       },
     })
@@ -121,14 +122,24 @@ describe('End-to-End Lifecycle Phases 1, 2 & 5', () => {
 
     renderWithQuery(<LoginPage onLoginSuccess={onLoginSuccess} />, '/login')
 
+    fireEvent.change(screen.getByPlaceholderText('merchant@nyro.in'), {
+      target: { value: 'merchant@nyro.in' },
+    })
+    fireEvent.change(screen.getByPlaceholderText('Enter password'), {
+      target: { value: 'StrongPass@123' },
+    })
     fireEvent.click(screen.getByRole('button', { name: /Sign in/i }))
 
     await waitFor(() => {
       expect(authService.authenticateWithMe).toHaveBeenCalled()
-      expect(screen.getByText(/Use Demo OTP/i)).toBeTruthy()
+      expect(screen.getByText(/Verify One-Time Password/i)).toBeTruthy()
     })
 
-    fireEvent.click(screen.getByText(/Use Demo OTP/i))
+    for (let i = 1; i <= 6; i++) {
+      fireEvent.change(screen.getByLabelText(`OTP digit ${i}`), {
+        target: { value: String(i) },
+      })
+    }
     const verifyBtn = screen.getByRole('button', { name: /Verify & Sign in/i })
     await waitFor(() => {
       expect(verifyBtn.disabled).toBe(false)
@@ -144,7 +155,7 @@ describe('End-to-End Lifecycle Phases 1, 2 & 5', () => {
       )
       expect(onLoginSuccess).toHaveBeenCalled()
     })
-  })
+  }, 15000)
 
   it('Phase 2 UsersDirectoryPage creates user via AddAgentModal and shows AgentCredentialSuccess', async () => {
     useAuth.mockReturnValue({

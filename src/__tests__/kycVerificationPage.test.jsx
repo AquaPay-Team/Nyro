@@ -8,14 +8,11 @@ import Step3PanVerification from '../features/kyc/components/Step3PanVerificatio
 import Step5MediaUploads from '../features/kyc/components/Step5MediaUploads'
 import Step6Agreements from '../features/kyc/components/Step6Agreements'
 import { KYC_STATUSES } from '../features/kyc/model/kycStatus'
-import { kycApi, resetMockKycCase } from '../features/kyc/api/kycApi'
+import { kycApi } from '../features/kyc/api/kycApi'
 
 afterEach(() => {
   cleanup()
-})
-
-beforeEach(() => {
-  resetMockKycCase()
+  vi.restoreAllMocks()
 })
 
 function renderKycPage(authOverrides = {}) {
@@ -53,6 +50,23 @@ function renderKycPage(authOverrides = {}) {
 
 describe('KycVerificationPage', () => {
   it('progresses from Step 1 basic details into OTP verification and advances to Step 2', async () => {
+    vi.spyOn(kycApi, 'getStatus').mockResolvedValue({
+      hasCase: false,
+      status: KYC_STATUSES.NOT_SUBMITTED,
+      completedSteps: [],
+      currentStep: 1,
+      formData: {
+        fullName: 'Karan Gehlot',
+        phone: '9104202120',
+        email: 'KaranGehlot2002@gmail.com',
+        businessType: 'Sole Proprietorship',
+        shopAddress: 'Station Road, Jodhpur',
+      },
+    })
+    vi.spyOn(kycApi, 'saveBasicDetails').mockResolvedValue({ success: true })
+    vi.spyOn(kycApi, 'requestStep1Otp').mockResolvedValue({ success: true })
+    vi.spyOn(kycApi, 'verifyStep1Otp').mockResolvedValue({ verified: true, stepCompleted: 1 })
+
     renderKycPage()
 
     expect(await screen.findByText('Step 1: Basic Merchant Details')).toBeTruthy()
@@ -70,7 +84,11 @@ describe('KycVerificationPage', () => {
     fireEvent.click(screen.getByRole('button', { name: /Continue to Step 2/i }))
 
     expect(await screen.findByText('Verify Contact Details (OTP)', {}, { timeout: 8000 })).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: /Fill Demo OTP/i }))
+    for (let i = 1; i <= 6; i++) {
+      fireEvent.change(screen.getByLabelText(`KYC OTP digit ${i}`), {
+        target: { value: String(i) },
+      })
+    }
     fireEvent.click(screen.getByRole('button', { name: /Verify & Continue to Step 2/i }))
 
     expect(
@@ -79,6 +97,20 @@ describe('KycVerificationPage', () => {
   }, 20000)
 
   it('renders KycRejectedView and restarts from Step 5 keeping Steps 1-4 locked', async () => {
+    vi.spyOn(kycApi, 'getStatus').mockResolvedValue({
+      hasCase: true,
+      status: KYC_STATUSES.REJECTED,
+      rejectionReason: 'Document photo blurred.',
+      completedSteps: [1, 2, 3, 4],
+      currentStep: 5,
+    })
+    vi.spyOn(kycApi, 'restartMedia').mockResolvedValue({
+      status: KYC_STATUSES.PENDING,
+      currentStep: 5,
+      isRestartFlow: true,
+    })
+    vi.spyOn(kycApi, 'getMediaStatus').mockResolvedValue({ media: {} })
+
     renderKycPage({ kycStatus: KYC_STATUSES.REJECTED })
 
     expect(await screen.findByText('KYC Verification Rejected')).toBeTruthy()
@@ -92,6 +124,13 @@ describe('KycVerificationPage', () => {
   })
 
   it('renders KycSuccessView pending Admin approval when KYC status is under_review', async () => {
+    vi.spyOn(kycApi, 'getStatus').mockResolvedValue({
+      hasCase: true,
+      status: KYC_STATUSES.UNDER_REVIEW,
+      completedSteps: [1, 2, 3, 4, 5, 6, 7],
+      currentStep: 7,
+    })
+
     renderKycPage({ kycStatus: KYC_STATUSES.UNDER_REVIEW })
 
     await waitFor(() => {

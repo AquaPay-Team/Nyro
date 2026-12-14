@@ -1,18 +1,9 @@
-import { httpClient, isBackendConfigured, tokenStorage } from '../../../core/http/apiClient'
+import { httpClient, tokenStorage } from '../../../core/http/apiClient'
 import { kycApi, parseApiError } from '../../kyc/api/kycApi'
 import { KYC_STATUSES } from '../../../constants/kycStatus'
 import { getRoleMeta } from '../../../constants/roles'
-import { userService } from '../../../services/users/userService'
 
 export { parseApiError }
-
-function shouldUseOfflineFallback(err) {
-  if (isBackendConfigured()) return false
-  if (import.meta.env.DEV && (!err?.status || err.status === 404 || err.code === 'ERR_NETWORK')) {
-    return true
-  }
-  return false
-}
 
 const ASSET_LABELS = {
   selfie: 'Signatory Selfie',
@@ -80,7 +71,6 @@ function normalizeAdminKycDossier(raw) {
   }
 }
 
-// Normalize user objects from varied backend/mock shapes
 export function normalizeUserProfile(raw = {}) {
   const roleMeta = getRoleMeta(raw.role_id || raw.roleId || raw.role)
   return {
@@ -102,160 +92,44 @@ export function normalizeUserProfile(raw = {}) {
     role_id: Number(raw.role_id || raw.roleId || roleMeta.id),
     roleId: Number(raw.roleId || raw.role_id || roleMeta.id),
     role: roleMeta.slug,
-    parent_name: raw.parent_name || 'System Administrator',
-    company_name: raw.company_name || 'Primary Node',
+    parent_name: raw.parent_name || '',
+    company_name: raw.company_name || '',
     wallet_locked: Boolean(raw.wallet_locked ?? false),
-    daily_limit: Number(raw.daily_limit ?? raw.dailyLimit ?? 500000),
+    daily_limit: Number(raw.daily_limit ?? raw.dailyLimit ?? 0),
     kyc_status: raw.kyc_status || raw.kycStatus || raw.kyc?.status || KYC_STATUSES.NOT_SUBMITTED,
     kycStatus: raw.kycStatus || raw.kyc_status || raw.kyc?.status || KYC_STATUSES.NOT_SUBMITTED,
   }
 }
 
-// Offline/dev store for per-user KYC dossiers and updates
-let mockAdminKycByUserId = {
-  '201': {
-    case_id: 'KYC-201',
-    status: KYC_STATUSES.APPROVED,
-    aadhaar_masked: 'XXXX-XXXX-8821',
-    pan_masked: '••••••921A',
-    bank_name: 'HDFC Bank',
-    account_masked: 'XXXX XXXX 4412',
-    ifsc: 'HDFC0000123',
-    submitted_at: '2026-11-18 10:15 AM',
-    assets: [
-      { id: 'selfie', label: 'Signatory Selfie', type: 'image/jpeg', status: 'uploaded' },
-      { id: 'consent_video', label: 'Live Consent Video', type: 'video/webm', status: 'uploaded' },
-      { id: 'shop_image', label: 'Commercial Premise Photo', type: 'image/jpeg', status: 'uploaded' },
-    ],
-  },
-  '203': {
-    case_id: 'KYC-203',
-    status: KYC_STATUSES.SUBMITTED,
-    aadhaar_masked: 'XXXX-XXXX-4410',
-    pan_masked: '••••••341K',
-    bank_name: 'State Bank of India',
-    account_masked: 'XXXX XXXX 7710',
-    ifsc: 'SBIN0004343',
-    submitted_at: '2026-11-28 02:40 PM',
-    assets: [
-      { id: 'selfie', label: 'Signatory Selfie', type: 'image/jpeg', status: 'uploaded' },
-      { id: 'consent_video', label: 'Live Consent Video', type: 'video/webm', status: 'uploaded' },
-      { id: 'shop_image', label: 'Commercial Premise Photo', type: 'image/jpeg', status: 'uploaded' },
-    ],
-  },
-  '207': {
-    case_id: 'KYC-207',
-    status: KYC_STATUSES.UNDER_REVIEW,
-    aadhaar_masked: 'XXXX-XXXX-1234',
-    pan_masked: '••••••567B',
-    bank_name: 'ICICI Bank',
-    account_masked: 'XXXX XXXX 5678',
-    ifsc: 'ICIC0005678',
-    submitted_at: '2026-11-29 11:20 AM',
-    assets: [
-      { id: 'selfie', label: 'Signatory Selfie', type: 'image/jpeg', status: 'uploaded' },
-      { id: 'consent_video', label: 'Live Consent Video', type: 'video/webm', status: 'uploaded' },
-      { id: 'shop_image', label: 'Commercial Premise Photo', type: 'image/jpeg', status: 'uploaded' },
-    ],
-  },
-  '208': {
-    case_id: 'KYC-208',
-    status: KYC_STATUSES.REJECTED,
-    rejection_reason: 'Aadhaar document scan is blurred. Please upload a clearer photo.',
-    aadhaar_masked: 'XXXX-XXXX-9981',
-    pan_masked: '••••••811M',
-    bank_name: 'Kotak Mahindra Bank',
-    account_masked: 'XXXX XXXX 7890',
-    ifsc: 'KKBK0001234',
-    submitted_at: '2026-11-25 04:12 PM',
-    assets: [
-      { id: 'selfie', label: 'Signatory Selfie', type: 'image/jpeg', status: 'uploaded' },
-      { id: 'consent_video', label: 'Live Consent Video', type: 'video/webm', status: 'uploaded' },
-      { id: 'shop_image', label: 'Commercial Premise Photo', type: 'image/jpeg', status: 'uploaded' },
-    ],
-  },
-}
-
-let mockProfilePatches = {}
-
 export async function fetchBackendUserById(id) {
-  if (isBackendConfigured()) {
-    try {
-      const res = await httpClient.get(`/users/${id}`)
-      const raw = res?.user || res?.data || res
-      return normalizeUserProfile(raw)
-    } catch (err) {
-      if (!shouldUseOfflineFallback(err)) throw err
-    }
-  }
-  const found = await userService.getUserById(id)
-  if (!found) {
-    const authUser = tokenStorage.getUser()
-    if (authUser && String(authUser.id) === String(id)) {
-      return normalizeUserProfile({ ...authUser, ...(mockProfilePatches[id] || {}) })
-    }
-    const err = new Error('User profile not found.')
-    err.status = 404
-    throw err
-  }
-  return normalizeUserProfile({ ...found, ...(mockProfilePatches[id] || {}) })
+  const res = await httpClient.get(`/users/${id}`)
+  const raw = res?.user || res?.data || res
+  return normalizeUserProfile(raw)
 }
 
 export async function getCurrentUser() {
-  if (isBackendConfigured()) {
-    try {
-      const res = await httpClient.get('/auth/me')
-      const raw = res?.user || res?.data || res
-      if (raw) {
-        tokenStorage.setUser(raw)
-        return normalizeUserProfile(raw)
-      }
-    } catch (err) {
-      if (!shouldUseOfflineFallback(err)) throw err
-    }
+  const res = await httpClient.get('/auth/me')
+  const raw = res?.user || res?.data || res
+  if (raw) {
+    tokenStorage.setUser(raw)
+    return normalizeUserProfile(raw)
   }
-  const cached = tokenStorage.getUser() || {}
-  return normalizeUserProfile({ ...cached, ...(mockProfilePatches[cached?.id] || {}) })
+  return normalizeUserProfile({})
 }
 
 export async function updateBackendUser(userId, payload) {
-  if (isBackendConfigured()) {
-    try {
-      const res = await httpClient.patch(`/users/${userId}`, payload)
-      const raw = res?.user || res?.data || res
-      return normalizeUserProfile(raw)
-    } catch (err) {
-      if (!shouldUseOfflineFallback(err)) throw err
-    }
-  }
-  mockProfilePatches = {
-    ...mockProfilePatches,
-    [String(userId)]: {
-      ...(mockProfilePatches[String(userId)] || {}),
-      ...payload,
-      phone: payload.mobile || payload.phone,
-      shop: payload.shopname || payload.shop,
-      street: payload.address || payload.street,
-    },
-  }
-  const existing = await fetchBackendUserById(userId).catch(() => ({ id: userId }))
-  return normalizeUserProfile({ ...existing, ...mockProfilePatches[String(userId)] })
+  const res = await httpClient.patch(`/users/${userId}`, payload)
+  const raw = res?.user || res?.data || res
+  return normalizeUserProfile(raw)
 }
 
 export async function resetBackendUserPassword(targetUserId, payload) {
-  if (isBackendConfigured()) {
-    try {
-      if (targetUserId) {
-        const res = await httpClient.post(`/users/${targetUserId}/reset-password`, payload)
-        return res?.data || res
-      }
-      const res = await httpClient.post('/auth/change-password', payload)
-      return res?.data || res
-    } catch (err) {
-      if (!shouldUseOfflineFallback(err)) throw err
-    }
+  if (targetUserId) {
+    const res = await httpClient.post(`/users/${targetUserId}/reset-password`, payload)
+    return res?.data || res
   }
-  return { success: true }
+  const res = await httpClient.post('/auth/change-password', payload)
+  return res?.data || res
 }
 
 export async function getKycStatus() {
@@ -287,7 +161,7 @@ export async function getKycStatus() {
 }
 
 export async function listAdminKycApplications({ status = '', search = '' } = {}) {
-  if (isBackendConfigured()) {
+  try {
     const res = await httpClient.get('/admin/kyc', {
       params: {
         status: status || undefined,
@@ -317,144 +191,47 @@ export async function listAdminKycApplications({ status = '', search = '' } = {}
         String(item.email || '').toLowerCase().includes(q) ||
         String(item.phone || '').includes(q),
     )
+  } catch (err) {
+    if (err?.status === 404) return []
+    throw err
   }
-
-  const users = await userService.listUsers({ actorRole: 'AD' })
-  const userById = new Map(users.map((u) => [String(u.id), u]))
-
-  const records = Object.entries(mockAdminKycByUserId).map(([uid, dossier]) => {
-    const u = userById.get(String(uid)) || {}
-    return {
-      ...dossier,
-      id: dossier.case_id,
-      user_id: uid,
-      applicant_name: u.name || `User #${uid}`,
-      email: u.email || '',
-      phone: u.phone || u.mobile || '',
-      role: u.role || 'RT',
-      role_id: u.roleId || 8,
-      shop: u.shop || '',
-      city: u.city || '',
-    }
-  })
-
-  return records.filter((item) => {
-    if (status && String(item.status || '').toLowerCase() !== String(status).toLowerCase()) {
-      return false
-    }
-    if (search.trim()) {
-      const q = search.trim().toLowerCase()
-      return (
-        String(item.applicant_name || '').toLowerCase().includes(q) ||
-        String(item.case_id || '').toLowerCase().includes(q) ||
-        String(item.email || '').toLowerCase().includes(q) ||
-        String(item.phone || '').includes(q)
-      )
-    }
-    return true
-  })
 }
 
 export async function getAdminKycCaseById(caseId) {
-  if (isBackendConfigured()) {
-    try {
-      const res = await httpClient.get(`/admin/kyc/${caseId}`)
-      const data = res?.data || res
-      return normalizeAdminKycDossier(data)
-    } catch (err) {
-      if (err?.status === 404) return null
-      throw err
-    }
-  }
-
-  const found = Object.entries(mockAdminKycByUserId).find(
-    ([, val]) => String(val.case_id) === String(caseId)
-  )
-  if (!found) return null
-  const [uid, record] = found
-  return {
-    ...record,
-    user_id: uid,
-    assets: [...(record.assets || [])],
+  try {
+    const res = await httpClient.get(`/admin/kyc/${caseId}`)
+    const data = res?.data || res
+    return normalizeAdminKycDossier(data)
+  } catch (err) {
+    if (err?.status === 404) return null
+    throw err
   }
 }
 
 export async function getAdminKycDetailsByUserId(userId) {
-  if (isBackendConfigured()) {
-    try {
-      const res = await httpClient.get(`/admin/kyc/user/${userId}`)
-      const data = res?.data || res
-      return normalizeAdminKycDossier(data)
-    } catch (err) {
-      if (err?.status === 404) return null
-      throw err
-    }
+  try {
+    const res = await httpClient.get(`/admin/kyc/user/${userId}`)
+    const data = res?.data || res
+    return normalizeAdminKycDossier(data)
+  } catch (err) {
+    if (err?.status === 404) return null
+    throw err
   }
-  const record = mockAdminKycByUserId[String(userId)]
-  if (!record) return null
-  return { ...record, assets: [...(record.assets || [])] }
 }
 
 export async function getAdminKycDocument(caseId, assetId) {
-  if (isBackendConfigured()) {
-    try {
-      const res = await httpClient.get(`/admin/kyc/${caseId}/documents/${assetId}`)
-      return res?.data || res
-    } catch (err) {
-      if (!shouldUseOfflineFallback(err)) throw err
-    }
-  }
-  return {
-    documentUrl: `https://example.com/kyc-preview/${encodeURIComponent(caseId)}/${encodeURIComponent(assetId)}`,
-  }
+  const res = await httpClient.get(`/admin/kyc/${caseId}/documents/${assetId}`)
+  return res?.data || res
 }
 
 export async function approveAdminKyc(caseId) {
-  if (isBackendConfigured()) {
-    try {
-      const res = await httpClient.patch(`/admin/kyc/${caseId}/approve`)
-      return res?.data || res
-    } catch (err) {
-      if (!shouldUseOfflineFallback(err)) throw err
-    }
-  }
-  const matchingEntry = Object.entries(mockAdminKycByUserId).find(
-    ([, val]) => String(val.case_id) === String(caseId)
-  )
-  if (matchingEntry) {
-    const [uid, record] = matchingEntry
-    mockAdminKycByUserId[uid] = {
-      ...record,
-      status: KYC_STATUSES.APPROVED,
-      rejection_reason: '',
-    }
-    await userService.reviewKyc({ userId: uid, decision: KYC_STATUSES.APPROVED })
-  }
-  return { status: KYC_STATUSES.APPROVED }
+  const res = await httpClient.patch(`/admin/kyc/${caseId}/approve`)
+  return res?.data || res
 }
 
 export async function rejectAdminKyc(caseId, reason) {
-  if (isBackendConfigured()) {
-    try {
-      const res = await httpClient.patch(`/admin/kyc/${caseId}/reject`, {
-        rejectionReason: reason,
-      })
-      return res?.data || res
-    } catch (err) {
-      if (!shouldUseOfflineFallback(err)) throw err
-    }
-  }
-  const matchingEntry = Object.entries(mockAdminKycByUserId).find(
-    ([, val]) => String(val.case_id) === String(caseId)
-  )
-  if (matchingEntry) {
-    const [uid, record] = matchingEntry
-    mockAdminKycByUserId[uid] = {
-      ...record,
-      status: KYC_STATUSES.REJECTED,
-      rejection_reason: reason,
-    }
-    await userService.reviewKyc({ userId: uid, decision: KYC_STATUSES.REJECTED, reason })
-  }
-  return { status: KYC_STATUSES.REJECTED, rejectionReason: reason }
+  const res = await httpClient.patch(`/admin/kyc/${caseId}/reject`, {
+    rejectionReason: reason,
+  })
+  return res?.data || res
 }
