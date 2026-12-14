@@ -134,12 +134,6 @@ export default function ServiceWorkspaceView({ onSubmitEntry, onShowToast }) {
             <h1 className="text-[22px] font-bold text-inkPrimary tracking-tight leading-tight">
               {service.title}
             </h1>
-            {serviceSlug === 'bbps' && (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-brandTint border border-brand/20 text-brand text-[11px] font-semibold">
-                <ShieldCheck className="w-3.5 h-3.5" />
-                Instant Biller Confirmation · Max ₹49,999
-              </span>
-            )}
           </div>
           <p className="text-[13px] text-inkMuted mt-0.5">{service.subtitle}</p>
         </div>

@@ -8,6 +8,7 @@ import ServiceWorkspaceView from '../features/services/ServiceWorkspaceView'
 import { kycApi, parseApiError } from '../features/kyc/api/kycApi'
 import { apiClient, httpClient } from '../core/http/apiClient'
 import { transactionService } from '../services/transactions/transactionService'
+import { walletService } from '../services/wallet/walletService'
 import { normalizeAndValidateTenantSlug } from '../tenants/tenantResolver'
 import { escapeCsvCell, isSafeUrl } from '../utils/formatters'
 import { authService } from '../services/auth/authService'
@@ -139,6 +140,7 @@ describe('Frontend Audit Security & Regression Suite', () => {
   })
 
   it('FE-006 & FE-025: TransferReturnView resolves loading spinner into empty state with module heading', async () => {
+    vi.spyOn(walletService, 'getTransferReturns').mockResolvedValue({ items: [] })
     render(<TransferReturnView onBackToDashboard={() => {}} onShowToast={() => {}} />)
     expect(screen.getByRole('heading', { name: 'Transfer Return Report' })).toBeTruthy()
     expect(await screen.findByText('No transfer return records found')).toBeTruthy()

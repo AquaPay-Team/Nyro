@@ -270,8 +270,17 @@ export default function BbpsPaymentDialog({
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3.5 text-xs">
                     <div className="bg-surface/90 border border-borderDefault rounded-xl p-3">
                       <span className="block text-[11px] text-inkMuted">Customer Name</span>
-                      <span className="block font-bold text-inkPrimary mt-0.5 truncate">
-                        {fetchedBill.customerName}
+                      <span
+                        className="block font-bold text-inkPrimary mt-0.5 truncate"
+                        title={
+                          !fetchedBill.customerName || fetchedBill.customerName === 'Cardholder'
+                            ? 'Cardholder name is masked by the issuing bank on BBPS'
+                            : fetchedBill.customerName
+                        }
+                      >
+                        {!fetchedBill.customerName || fetchedBill.customerName === 'Cardholder'
+                          ? 'Masked by Bank'
+                          : fetchedBill.customerName}
                       </span>
                     </div>
                     <div className="bg-surface/90 border border-borderDefault rounded-xl p-3">
@@ -309,14 +318,14 @@ export default function BbpsPaymentDialog({
                         value={panNumber}
                         onChange={(e) => onPanChange(e.target.value)}
                         placeholder="ABCDE1234F"
-                        className="w-full h-10 px-3.5 rounded-xl border border-borderDefault bg-surface focus:border-brand focus:outline-none text-[13px] font-semibold uppercase tracking-wider text-inkPrimary placeholder:normal-case placeholder:tracking-normal placeholder:text-inkMuted"
+                        className="w-full h-10 px-3.5 rounded-xl border border-borderDefault bg-surface focus:border-brand focus:outline-none text-[13px] font-semibold uppercase tracking-wider text-inkPrimary placeholder:normal-case placeholder:tracking-normal placeholder:text-inkMuted placeholder:opacity-55"
                       />
                       <span className="block text-[11px] text-inkMuted mt-1">
                         {panNumber
                           ? panValid
                             ? 'Valid PAN format'
                             : 'Format: 5 letters + 4 digits + 1 letter'
-                          : 'Required for BBPS credit card compliance'}
+                          : 'Enter 10-character PAN to enable payment'}
                       </span>
                     </div>
 
