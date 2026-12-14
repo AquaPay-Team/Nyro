@@ -11,6 +11,9 @@ const MAX_CC_TXN_LIMIT = 49999
  * Billers, bill fetch, and payment all communicate dynamically with /services/bbps/*.
  */
 export default function BbpsCreditCardPanel({ onSubmitEntry, onShowToast }) {
+  const [billers, setBillers] = useState([])
+  const [isLoadingBillers, setIsLoadingBillers] = useState(true)
+  const [billersError, setBillersError] = useState('')
   const [cardsExpanded, setCardsExpanded] = useState(true)
   const [billers, setBillers] = useState([])
   const [loadingBillers, setLoadingBillers] = useState(true)
@@ -22,9 +25,46 @@ export default function BbpsCreditCardPanel({ onSubmitEntry, onShowToast }) {
   const [isFetching, setIsFetching] = useState(false)
   const [isPaying, setIsPaying] = useState(false)
   const [fetchedBill, setFetchedBill] = useState(null)
+  const [fetchError, setFetchError] = useState('')
   const [panNumber, setPanNumber] = useState('')
   const [payAmount, setPayAmount] = useState('')
   const [formError, setFormError] = useState('')
+  const [isPaying, setIsPaying] = useState(false)
+  const [txnResult, setTxnResult] = useState(null)
+
+  // Synchronous locks to prevent duplicate API hits under rapid clicks
+  const fetchLockRef = useRef(false)
+  const payLockRef = useRef(false)
+
+  const selectedCardName =
+    typeof selectedBiller === 'string'
+      ? selectedBiller
+      : selectedBiller?.billerName || selectedBiller?.name || null
+
+  const loadBillers = useCallback(async () => {
+    setIsLoadingBillers(true)
+    setBillersError('')
+    try {
+      const items = await bbpsService.listCreditCardBillers()
+      if (Array.isArray(items) && items.length > 0) {
+        setBillers(items)
+      } else {
+        setBillers([])
+        setBillersError('No credit card billers returned from BBPS server.')
+      }
+    } catch (err) {
+      setBillers([])
+      setBillersError(
+        err?.message || 'Unable to load BBPS credit card billers from backend.',
+      )
+    } finally {
+      setIsLoadingBillers(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    loadBillers()
+  }, [loadBillers])
 
   const loadBillers = async () => {
     setLoadingBillers(true)
@@ -67,13 +107,13 @@ export default function BbpsCreditCardPanel({ onSubmitEntry, onShowToast }) {
   useEffect(() => {
     if (!isModalOpen) return undefined
     const handleKeyDown = (e) => {
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && !isFetching && !isPaying) {
         handleCloseModal()
       }
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [isModalOpen])
+  }, [isModalOpen, isFetching, isPaying])
 
   const handleSelectBiller = (biller) => {
     if (!selectedCard || biller.id !== selectedCard.id) {
@@ -81,8 +121,12 @@ export default function BbpsCreditCardPanel({ onSubmitEntry, onShowToast }) {
       setMobile('')
       setLast4('')
       setFetchedBill(null)
+      setFetchError('')
       setPanNumber('')
       setPayAmount('')
+      setTxnResult(null)
+      fetchLockRef.current = false
+      payLockRef.current = false
     }
     setFormError('')
     setIsModalOpen(true)
@@ -92,23 +136,36 @@ export default function BbpsCreditCardPanel({ onSubmitEntry, onShowToast }) {
     setMobile('')
     setLast4('')
     setFetchedBill(null)
+    setFetchError('')
     setPanNumber('')
     setPayAmount('')
     setFormError('')
+    setTxnResult(null)
+    fetchLockRef.current = false
+    payLockRef.current = false
   }
 
   const handleFetchBill = async (e) => {
     e.preventDefault()
-    if (!/^\d{10}$/.test(mobile.trim())) {
+    if (fetchLockRef.current || isFetching) return
+
+    const cleanMobile = mobile.trim()
+    const cleanLast4 = last4.trim()
+
+    if (!/^\d{10}$/.test(cleanMobile)) {
       setFormError('Enter a valid 10-digit mobile number.')
       return
     }
-    if (!/^\d{4}$/.test(last4.trim())) {
+    if (!/^\d{4}$/.test(cleanLast4)) {
       setFormError('Enter the card last 4 digits.')
       return
     }
 
+    fetchLockRef.current = true
     setFormError('')
+    setFetchError('')
+    setFetchedBill(null)
+    setTxnResult(null)
     setIsFetching(true)
     try {
       const res = await bbpsService.fetchCreditCardBill({
@@ -146,6 +203,8 @@ export default function BbpsCreditCardPanel({ onSubmitEntry, onShowToast }) {
 
   const handlePayBill = async (e) => {
     e.preventDefault()
+    if (payLockRef.current || isPaying) return
+
     if (!fetchedBill) {
       setFormError('Fetch the credit card bill before paying.')
       return
@@ -161,10 +220,13 @@ export default function BbpsCreditCardPanel({ onSubmitEntry, onShowToast }) {
       return
     }
     if (numericAmt > MAX_CC_TXN_LIMIT) {
-      setFormError(`Maximum allowed transaction limit is ₹${MAX_CC_TXN_LIMIT.toLocaleString('en-IN')}.`)
+      setFormError(
+        `Maximum allowed transaction limit is ₹${MAX_CC_TXN_LIMIT.toLocaleString('en-IN')}.`,
+      )
       return
     }
 
+    payLockRef.current = true
     setFormError('')
     setIsPaying(true)
     try {
@@ -196,10 +258,11 @@ export default function BbpsCreditCardPanel({ onSubmitEntry, onShowToast }) {
     }
   }
 
+  const panValid = PAN_REGEX.test(panNumber.trim().toUpperCase())
   const numericPayAmt = Number(payAmount)
   const canPay =
     Boolean(fetchedBill) &&
-    PAN_REGEX.test(panNumber.trim().toUpperCase()) &&
+    panValid &&
     Number.isFinite(numericPayAmt) &&
     numericPayAmt > 0 &&
     numericPayAmt <= MAX_CC_TXN_LIMIT &&
@@ -538,6 +601,61 @@ export default function BbpsCreditCardPanel({ onSubmitEntry, onShowToast }) {
             </div>
           </div>
         </div>
+      ) : (
+        <BbpsBillerDirectory
+          billers={billers}
+          selectedCard={selectedCardName}
+          expanded={cardsExpanded}
+          onToggleExpand={() => setCardsExpanded((v) => !v)}
+          onSelectBiller={handleSelectBiller}
+        />
+      )}
+
+      {isModalOpen && selectedCardName && (
+        <BbpsPaymentDialog
+          selectedCard={selectedCardName}
+          mobile={mobile}
+          last4={last4}
+          isFetching={isFetching}
+          fetchedBill={fetchedBill}
+          fetchError={fetchError}
+          panNumber={panNumber}
+          payAmount={payAmount}
+          formError={formError}
+          panValid={panValid}
+          canPay={canPay}
+          isPaying={isPaying}
+          txnResult={txnResult}
+          maxLimit={MAX_CC_TXN_LIMIT}
+          onMobileChange={(val) => {
+            setMobile(val.replace(/\D/g, '').slice(0, 10))
+            setFormError('')
+            setFetchError('')
+          }}
+          onLast4Change={(val) => {
+            setLast4(val.replace(/\D/g, '').slice(0, 4))
+            setFormError('')
+            setFetchError('')
+          }}
+          onPanChange={(val) => {
+            setPanNumber(val.toUpperCase())
+            setFormError('')
+          }}
+          onPayAmountChange={(val) => {
+            setPayAmount(val)
+            setFormError('')
+          }}
+          onFillDueAmount={() => {
+            if (!fetchedBill) return
+            const capped = Math.min(fetchedBill.totalAmount, MAX_CC_TXN_LIMIT)
+            setPayAmount(String(capped))
+            setFormError('')
+          }}
+          onClear={handleClear}
+          onFetchBill={handleFetchBill}
+          onPayBill={handlePayBill}
+          onClose={handleCloseModal}
+        />
       )}
     </div>
   )

@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
+import { ArrowLeft, ShieldCheck } from 'lucide-react'
 import { SERVICE_CATALOG } from './serviceCatalog'
 import { PATHS } from '../../routes/paths'
 import { useTenant } from '../../tenants/TenantProvider'
@@ -73,13 +74,18 @@ export default function ServiceWorkspaceView({ onSubmitEntry, onShowToast }) {
       setError('Enter a valid amount greater than zero.')
       return
     }
-    const missingRequired = service.fields.find((f) => f.required && !String(fields[f.name] || '').trim())
+    const missingRequired = service.fields.find(
+      (f) => f.required && !String(fields[f.name] || '').trim(),
+    )
     if (missingRequired) {
       setError(`Please enter ${missingRequired.label}.`)
       return
     }
     const invalidField = service.fields.find(
-      (f) => f.pattern && String(fields[f.name] || '').trim() && !f.pattern.test(String(fields[f.name]).trim())
+      (f) =>
+        f.pattern &&
+        String(fields[f.name] || '').trim() &&
+        !f.pattern.test(String(fields[f.name]).trim()),
     )
     if (invalidField) {
       setError(invalidField.patternMessage || `Invalid ${invalidField.label}.`)
@@ -124,18 +130,27 @@ export default function ServiceWorkspaceView({ onSubmitEntry, onShowToast }) {
             <span className="text-inkSecondary font-medium">{service.name}</span>
           </nav>
 
-          <h1 className="text-[22px] font-bold text-inkPrimary tracking-tight mt-0.5 leading-tight">
-            {service.title}
-          </h1>
+          <div className="flex flex-wrap items-center gap-2.5 mt-0.5">
+            <h1 className="text-[22px] font-bold text-inkPrimary tracking-tight leading-tight">
+              {service.title}
+            </h1>
+            {serviceSlug === 'bbps' && (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-brandTint border border-brand/20 text-brand text-[11px] font-semibold">
+                <ShieldCheck className="w-3.5 h-3.5" />
+                Instant Biller Confirmation · Max ₹49,999
+              </span>
+            )}
+          </div>
           <p className="text-[13px] text-inkMuted mt-0.5">{service.subtitle}</p>
         </div>
 
         <button
           type="button"
           onClick={() => navigate(PATHS.USER_DASHBOARD)}
-          className="px-3.5 py-2 rounded-lg border border-borderDefault bg-surface hover:bg-subtle text-[12.5px] font-semibold text-inkPrimary shadow-xs transition-colors cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-borderDefault bg-surface hover:bg-subtle text-[12.5px] font-semibold text-inkPrimary shadow-xs transition-colors cursor-pointer"
         >
-          Back to Dashboard
+          <ArrowLeft className="w-3.5 h-3.5 text-inkSecondary" />
+          <span>Back to Dashboard</span>
         </button>
       </div>
 
@@ -151,21 +166,28 @@ export default function ServiceWorkspaceView({ onSubmitEntry, onShowToast }) {
           >
             <div className="pb-3 border-b border-borderSubtle">
               <h2 className="text-[16px] font-bold text-inkPrimary">Transaction Details</h2>
-              <p className="text-[12px] text-inkMuted mt-0.5">Settlement SLA: {service.settlementEta}</p>
+              <p className="text-[12px] text-inkMuted mt-0.5">
+                Settlement SLA: {service.settlementEta}
+              </p>
             </div>
 
             {service.fields.map((field) => {
               const fieldId = `svc-field-${serviceSlug}-${field.name}`
               return (
                 <div key={field.name}>
-                  <label htmlFor={fieldId} className="block text-[12.5px] font-semibold text-inkPrimary mb-1.5">
+                  <label
+                    htmlFor={fieldId}
+                    className="block text-[12.5px] font-semibold text-inkPrimary mb-1.5"
+                  >
                     {field.label}
                   </label>
                   {field.type === 'select' ? (
                     <select
                       id={fieldId}
                       value={fields[field.name] || ''}
-                      onChange={(e) => setFields((prev) => ({ ...prev, [field.name]: e.target.value }))}
+                      onChange={(e) =>
+                        setFields((prev) => ({ ...prev, [field.name]: e.target.value }))
+                      }
                       className="w-full px-3.5 py-2.5 rounded-xl border border-borderDefault bg-surface text-[13px] text-inkPrimary"
                     >
                       {field.options.map((opt) => (
@@ -180,7 +202,9 @@ export default function ServiceWorkspaceView({ onSubmitEntry, onShowToast }) {
                       type={field.type || 'text'}
                       maxLength={field.maxLength}
                       value={fields[field.name] || ''}
-                      onChange={(e) => setFields((prev) => ({ ...prev, [field.name]: e.target.value }))}
+                      onChange={(e) =>
+                        setFields((prev) => ({ ...prev, [field.name]: e.target.value }))
+                      }
                       placeholder={field.placeholder}
                       className="w-full px-3.5 py-2.5 rounded-xl border border-borderDefault bg-surface text-[13px] text-inkPrimary placeholder:text-inkMuted"
                     />
@@ -190,7 +214,10 @@ export default function ServiceWorkspaceView({ onSubmitEntry, onShowToast }) {
             })}
 
             <div>
-              <label htmlFor="svc-field-amount" className="block text-[12.5px] font-semibold text-inkPrimary mb-1.5">
+              <label
+                htmlFor="svc-field-amount"
+                className="block text-[12.5px] font-semibold text-inkPrimary mb-1.5"
+              >
                 Amount (INR)
               </label>
               <input
