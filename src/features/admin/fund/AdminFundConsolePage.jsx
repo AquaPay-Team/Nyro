@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   Check,
   ChevronLeft,
@@ -11,6 +11,10 @@ import {
   X,
 } from 'lucide-react'
 import { useToast } from '../../../hooks/useToast'
+import {
+  decideRupayLoadRequest,
+  getRupayLoadRequests,
+} from '../../wallet/rupayLoadStore'
 
 const INITIAL_LEDGER = [
   {
@@ -103,7 +107,17 @@ export default function AdminFundConsolePage({ mode = 'transfer-return' }) {
   const meta = MODE_META[mode] || MODE_META['transfer-return']
 
   const [ledger, setLedger] = useState(INITIAL_LEDGER)
-  const [rupayQueue, setRupayQueue] = useState(INITIAL_RUPAY_PENDING)
+  const [rupayQueue, setRupayQueue] = useState(() => getRupayLoadRequests())
+
+  useEffect(() => {
+    const syncQueue = () => setRupayQueue(getRupayLoadRequests())
+    window.addEventListener('nyro:wallet-updated', syncQueue)
+    window.addEventListener('storage', syncQueue)
+    return () => {
+      window.removeEventListener('nyro:wallet-updated', syncQueue)
+      window.removeEventListener('storage', syncQueue)
+    }
+  }, [])
   const [search, setSearch] = useState('')
   const [fromDate, setFromDate] = useState('2026-02-12')
   const [toDate, setToDate] = useState('2026-02-12')
@@ -196,10 +210,30 @@ export default function AdminFundConsolePage({ mode = 'transfer-return' }) {
   }
 
   const handleRupayDecision = (row, decision) => {
-    setRupayQueue((prev) =>
-      prev.map((item) => (item.id === row.id ? { ...item, status: decision } : item)),
-    )
-    showToast(`RuPay UPI request #${row.id} ${decision.toLowerCase()}.`)
+    const { list, creditedAmount } = decideRupayLoadRequest(row.id, decision)
+    setRupayQueue(list)
+    if (decision === 'Approved' && creditedAmount > 0) {
+      setLedger((prev) => [
+        {
+          id: `RUPAY-${row.id}`,
+          type: 'transfer',
+          member: row.userName,
+          mobile: row.userMobile || '—',
+          walletType: 'Main',
+          amount: creditedAmount,
+          remark: `Approved Rupay UPI Load (UTR: ${row.utr})`,
+          date: new Date().toISOString().slice(0, 16).replace('T', ' '),
+          status: 'Success',
+        },
+        ...prev,
+      ])
+      showToast(
+        `Approved ${formatInr(creditedAmount)} and added to ${row.userName}'s Main Wallet.`,
+      )
+    } else {
+      showToast(`RuPay UPI request #${row.id} ${decision.toLowerCase()}.`)
+    }
+    setSlipModalRow((curr) => (curr && curr.id === row.id ? null : curr))
   }
 
   const handleExportCsv = () => {
@@ -296,7 +330,11 @@ export default function AdminFundConsolePage({ mode = 'transfer-return' }) {
             </div>
             <button
               type="button"
-              onClick={() => showToast(`Fetched ${filteredRupay.length} records (${fromDate} to ${toDate}).`)}
+              onClick={() => {
+                const latest = getRupayLoadRequests()
+                setRupayQueue(latest)
+                showToast(`Fetched ${latest.length} records (${fromDate} to ${toDate}).`)
+              }}
               className="h-9 px-4 rounded-lg text-xs font-semibold btn-brand cursor-pointer inline-flex items-center gap-1.5"
             >
               <RefreshCw className="w-3.5 h-3.5" />
@@ -729,14 +767,14 @@ export default function AdminFundConsolePage({ mode = 'transfer-return' }) {
 
       {slipModalRow && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F1E3D]/60 backdrop-blur-[2px] p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F1E3D]/60 backdrop-blur-[2px] p-4 overflow-y-auto"
           onClick={() => setSlipModalRow(null)}
         >
           <div
             role="dialog"
             aria-modal="true"
             onClick={(e) => e.stopPropagation()}
-            className="bg-surface border border-borderDefault rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4"
+            className="bg-surface border border-borderDefault rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4 my-auto"
           >
             <div className="flex items-center justify-between pb-3 border-b border-borderSubtle">
               <h3 className="text-[15px] font-bold text-inkPrimary">
@@ -744,38 +782,89 @@ export default function AdminFundConsolePage({ mode = 'transfer-return' }) {
               </h3>
               <button
                 type="button"
+                aria-label="Close slip preview"
                 onClick={() => setSlipModalRow(null)}
                 className="p-1 rounded-lg text-inkMuted hover:bg-subtle cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <div className="rounded-xl border border-borderDefault bg-subtle/40 p-5 space-y-2 text-xs">
-              <div className="flex justify-between">
-                <span className="text-inkMuted">User</span>
-                <span className="font-semibold text-inkPrimary">{slipModalRow.userName}</span>
+
+            {/* Uploaded Slip Screenshot Preview */}
+            {slipModalRow.slipDataUrl ? (
+              <div className="rounded-xl border border-borderDefault bg-slate-950/90 p-2 flex items-center justify-center overflow-hidden">
+                <img
+                  src={slipModalRow.slipDataUrl}
+                  alt={`Payment slip for ${slipModalRow.utr}`}
+                  className="max-h-72 w-auto object-contain rounded-lg"
+                />
               </div>
-              <div className="flex justify-between">
+            ) : (
+              <div className="rounded-xl border border-dashed border-borderDefault bg-subtle/40 p-4 text-center text-xs text-inkMuted space-y-1">
+                <FileImage className="w-6 h-6 mx-auto text-inkMuted" />
+                <p className="font-medium text-inkPrimary">
+                  {slipModalRow.slipFileName || 'No image preview attached'}
+                </p>
+                <p className="text-[11px]">
+                  Verify UTR reference {slipModalRow.utr} against Admin bank/UPI statement before approving.
+                </p>
+              </div>
+            )}
+
+            <div className="rounded-xl border border-borderDefault bg-subtle/40 p-4 space-y-2 text-xs">
+              <div className="flex justify-between gap-2">
+                <span className="text-inkMuted">User</span>
+                <span className="font-semibold text-inkPrimary text-right">{slipModalRow.userName}</span>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span className="text-inkMuted">Payee / Admin UPI</span>
+                <span className="font-medium text-inkPrimary text-right">
+                  {slipModalRow.payeeName}
+                  {slipModalRow.payeeUpi ? ` (${slipModalRow.payeeUpi})` : ''}
+                </span>
+              </div>
+              <div className="flex justify-between gap-2">
                 <span className="text-inkMuted">TXN ID</span>
                 <span className="font-mono text-inkPrimary">{slipModalRow.txnId}</span>
               </div>
-              <div className="flex justify-between">
+              <div className="flex justify-between gap-2">
                 <span className="text-inkMuted">UTR</span>
                 <span className="font-mono font-semibold text-inkPrimary">{slipModalRow.utr}</span>
               </div>
-              <div className="flex justify-between">
-                <span className="text-inkMuted">Amount</span>
+              <div className="flex justify-between gap-2">
+                <span className="text-inkMuted">Amount to Credit (Main Wallet)</span>
                 <span className="font-bold text-inkPrimary tabular-nums">
                   {formatInr(slipModalRow.amount)}
                 </span>
               </div>
-              <div className="flex justify-between">
+              <div className="flex justify-between gap-2">
                 <span className="text-inkMuted">Charge</span>
                 <span className="font-semibold text-inkSecondary tabular-nums">
                   {formatInr(slipModalRow.charge)}
                 </span>
               </div>
             </div>
+
+            {slipModalRow.status === 'Pending' && (
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-borderSubtle">
+                <button
+                  type="button"
+                  onClick={() => handleRupayDecision(slipModalRow, 'Rejected')}
+                  className="inline-flex items-center gap-1 px-3.5 py-2 rounded-lg border border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" />
+                  <span>Reject</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleRupayDecision(slipModalRow, 'Approved')}
+                  className="inline-flex items-center gap-1 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer"
+                >
+                  <Check className="w-3.5 h-3.5" />
+                  <span>Verify &amp; Add to Main Wallet</span>
+                </button>
+              </div>
+            )}
           </div>
         </div>
       )}

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import AdminDashboardPage from '../features/admin/AdminDashboardPage'
@@ -9,11 +9,15 @@ import AdminSettlementT1Page from '../features/admin/master/AdminSettlementT1Pag
 import AdminMasterRegistryPage from '../features/admin/master/AdminMasterRegistryPage'
 import AdminSchemeManagerPage from '../features/admin/master/AdminSchemeManagerPage'
 import AdminFundConsolePage from '../features/admin/fund/AdminFundConsolePage'
+import RupayUpiView from '../features/wallet/RupayUpiView'
+import { walletService } from '../services/wallet/walletService'
+import { resetRupayLoadStore } from '../features/wallet/rupayLoadStore'
 import KycUploadTab from '../features/users/components/profile-tabs/KycUploadTab'
 import { adminNavigationConfig } from '../config/roleNavigation'
 
 afterEach(() => {
   cleanup()
+  resetRupayLoadStore()
 })
 
 describe('Admin Master & Fund Modules', () => {
@@ -150,6 +154,50 @@ describe('Admin Master & Fund Modules', () => {
 
     expect(screen.getByText('New Partner (1501)')).toBeTruthy()
     expect(screen.getByText('₹7,500.00')).toBeTruthy()
+  })
+
+  it('connects User Rupay UPI slip upload -> Admin slip verification -> User Main Wallet credit', async () => {
+    resetRupayLoadStore()
+
+    const { unmount } = render(
+      <RupayUpiView onBackToDashboard={() => {}} onShowToast={() => {}} />,
+    )
+
+    fireEvent.change(document.querySelector('input[name="amount"]'), {
+      target: { value: '2500' },
+    })
+    fireEvent.change(document.querySelector('input[name="utr"]'), {
+      target: { value: 'UTR9988776655' },
+    })
+    const slipFile = new File(['png-bytes'], 'gpay-slip.png', { type: 'image/png' })
+    fireEvent.change(document.getElementById('rupay-slip-file'), {
+      target: { files: [slipFile] },
+    })
+
+    await waitFor(() => {
+      expect(screen.getByText(/Slip screenshot ready for Admin verification/i)).toBeTruthy()
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Submit Request' }))
+
+    await waitFor(() => {
+      expect(screen.getAllByDisplayValue('').length).toBeGreaterThanOrEqual(2)
+    })
+    unmount()
+
+    // Admin views the new pending request + uploaded slip and approves to Main Wallet
+    render(<AdminFundConsolePage mode="rupay-upi-pending" />)
+
+    expect(screen.getByText(/UTR9988776655/i)).toBeTruthy()
+    const slipButtons = screen.getAllByRole('button', { name: /View slip for/i })
+    fireEvent.click(slipButtons[0])
+
+    expect(screen.getByAltText(/Payment slip for UTR9988776655/i)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /Verify & Add to Main Wallet/i }))
+
+    const updatedBalances = await walletService.getBalances()
+    const mainCard = updatedBalances.find((card) => card.id === 'main')
+    expect(mainCard?.value).toBe('₹10,081.50')
   })
 
   it('renders KycUploadTab cards cleanly with approved notice when not actionable', () => {

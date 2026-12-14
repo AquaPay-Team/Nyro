@@ -252,7 +252,6 @@ export default function App() {
           <RupayUpiModal
             isOpen={isRupayModalOpen}
             onClose={() => setIsRupayModalOpen(false)}
-            onSubmitEntry={handleCreateTransaction}
             onShowToast={showToast}
           />
         )}

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Icon from '../../components/common/Icon'
 import ErrorBoundary from '../../components/common/ErrorBoundary'
 import { BalanceCardsSkeleton } from '../../components/common/SkeletonLoaders'
@@ -45,8 +45,20 @@ const CARD_THEMES = {
 }
 
 export default function BalanceCards({ onAction, onTransfer, onShowToast }) {
-  const { data: balances = defaultBalances, isLoading } = useBalancesQuery()
+  const { data: balances = defaultBalances, isLoading, refetch } = useBalancesQuery()
   const [hiddenMap, setHiddenMap] = useState({})
+
+  useEffect(() => {
+    const handleWalletUpdated = () => {
+      refetch?.()
+    }
+    window.addEventListener('nyro:wallet-updated', handleWalletUpdated)
+    window.addEventListener('storage', handleWalletUpdated)
+    return () => {
+      window.removeEventListener('nyro:wallet-updated', handleWalletUpdated)
+      window.removeEventListener('storage', handleWalletUpdated)
+    }
+  }, [refetch])
 
   const toggleMask = (id) => {
     setHiddenMap((prev) => ({ ...prev, [id]: !prev[id] }))

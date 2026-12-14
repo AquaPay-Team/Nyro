@@ -8,8 +8,8 @@ import {
 const QUIET_ZONE = 4
 
 export default function UpiQrCode({
-  pa = '9725509355@timecosmos',
-  pn = 'VD CHAMPION PRIVATE LIMITED',
+  pa = 'karangehlot5686-1@okicici',
+  pn = 'Karan Gehlot',
   amount,
   className = 'w-44 h-44 sm:w-48 sm:h-48',
 }) {

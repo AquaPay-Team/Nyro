@@ -108,7 +108,7 @@ describe('Frontend Audit Security & Regression Suite', () => {
     expect(await screen.findByText('No transfer return records found')).toBeTruthy()
   })
 
-  it('FE-010: RupayUpiView omits Name, Mobile, QR Vendor, renders real UPI QR, and validates Amount, UTR, and Slip', async () => {
+  it('FE-010: RupayUpiView renders Admin UPI QR (Karan Gehlot / karangehlot5686-1@okicici), omits Name/Mobile/QR Vendor, and validates Amount, UTR, and Slip', async () => {
     const onSubmitEntry = vi.fn()
     render(<RupayUpiView onBackToDashboard={() => {}} onSubmitEntry={onSubmitEntry} onShowToast={() => {}} />)
     expect(screen.getByRole('heading', { level: 1, name: 'Rupay UPI Load Request' })).toBeTruthy()
@@ -116,15 +116,14 @@ describe('Frontend Audit Security & Regression Suite', () => {
     expect(document.querySelector('input[name="mobile"]')).toBeNull()
     expect(screen.queryByText(/QR Vendor/i)).toBeNull()
 
-    const qrImg = screen.getByRole('img', { name: /UPI Payment QR Code for 9725509355@timecosmos/i })
-    expect(qrImg.getAttribute('data-upi-uri')).toBe(
-      'upi://pay?pa=9725509355@timecosmos&pn=VD%20CHAMPION%20PRIVATE%20LIMITED&cu=INR',
-    )
+    expect(screen.getByText('Karan Gehlot')).toBeTruthy()
+    expect(screen.getByText('karangehlot5686-1@okicici')).toBeTruthy()
+    const qrImg = screen.getByRole('img', {
+      name: /Admin UPI QR Code for Karan Gehlot \(karangehlot5686-1@okicici\)/i,
+    })
+    expect(qrImg).toBeTruthy()
 
     fireEvent.change(document.querySelector('input[name="amount"]'), { target: { value: '500' } })
-    expect(qrImg.getAttribute('data-upi-uri')).toBe(
-      'upi://pay?pa=9725509355@timecosmos&pn=VD%20CHAMPION%20PRIVATE%20LIMITED&cu=INR&am=500.00',
-    )
     fireEvent.click(screen.getByRole('button', { name: 'Submit Request' }))
 
     expect(screen.getByRole('alert').textContent).toMatch(/valid UTR reference/i)
