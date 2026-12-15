@@ -1,10 +1,14 @@
 import { useTenant } from '../../tenants/TenantProvider'
 
-export default function Logo() {
+export default function Logo({ collapsed = false }) {
   const { tenant } = useTenant()
 
   return (
-    <div className="h-16 px-5 flex items-center gap-3 border-b border-borderSubtle">
+    <div
+      className={`h-16 flex items-center gap-3 border-b border-borderSubtle transition-all duration-200 ${
+        collapsed ? 'px-5 lg:px-0 lg:justify-center' : 'px-5'
+      }`}
+    >
       {/* If tenant configured image logo */}
       {tenant.logo?.type === 'image' && tenant.logo?.url ? (
         <img
@@ -40,7 +44,7 @@ export default function Logo() {
       )}
 
       {/* Brand Typography Lockup */}
-      <div className="flex flex-col leading-none min-w-0">
+      <div className={`flex flex-col leading-none min-w-0 ${collapsed ? 'lg:hidden' : ''}`}>
         <span className="text-[1.125rem] font-black tracking-[0.05em] text-[#0F1E3D] dark:text-white truncate">
           {tenant.shortName || 'NYRO'}
         </span>
