@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 
 const resolveBillerText = (biller) => {
   if (typeof biller === 'string') return biller
@@ -28,28 +28,15 @@ const getShortTag = (name) => {
   return words.slice(0, 2).join(' ').toUpperCase()
 }
 
-const MinimalChip = ({ active = false }) => (
+const MinimalChip = () => (
   <svg viewBox="0 0 36 26" className="w-7 h-5 shrink-0" aria-hidden="true">
-    <rect
-      x="0.5"
-      y="0.5"
-      width="35"
-      height="25"
-      rx="4"
-      fill={active ? '#1E293B' : '#F1F5F9'}
-      stroke={active ? '#475569' : '#CBD5E1'}
-    />
-    <path
-      d="M12 1V25M24 1V25M1 9H12M24 9H35M1 17H12M24 17H35"
-      stroke={active ? '#64748B' : '#94A3B8'}
-      strokeWidth="0.9"
-    />
+    <rect x="0.5" y="0.5" width="35" height="25" rx="4" fill="#F1F5F9" stroke="#CBD5E1" />
+    <path d="M12 1V25M24 1V25M1 9H12M24 9H35M1 17H12M24 17H35" stroke="#94A3B8" strokeWidth="0.9" />
   </svg>
 )
 
 export default function BbpsBillerDirectory({
   billers = [],
-  selectedCard = null,
   expanded = true,
   onToggleExpand,
   onSelectBiller,
@@ -125,7 +112,6 @@ export default function BbpsBillerDirectory({
           const id = resolveBillerId(biller, idx)
           const displayName = resolveBillerText(biller)
           const shortTag = getShortTag(displayName)
-          const isSelected = Boolean(selectedCard) && selectedCard === displayName
 
           return (
             <button
@@ -133,50 +119,22 @@ export default function BbpsBillerDirectory({
               type="button"
               onClick={() => onSelectBiller?.(biller)}
               style={{ animationDelay: `${Math.min(idx * 25, 450)}ms` }}
-              className={`bbps-card-enter group relative flex h-36 w-full flex-col justify-between overflow-hidden rounded-xl border p-4 text-left transition-all duration-300 ease-out focus:outline-none ${
-                isSelected
-                  ? 'border-slate-900 bg-slate-900 text-white shadow-md -translate-y-0.5'
-                  : 'border-slate-200/90 bg-white text-slate-900 shadow-sm hover:border-slate-400 hover:shadow-md hover:-translate-y-1'
-              }`}
+              className="bbps-card-enter group relative flex h-36 w-full flex-col justify-between overflow-hidden rounded-xl border border-slate-200/90 bg-white p-4 text-left text-slate-900 shadow-sm transition-all duration-300 ease-out hover:-translate-y-1 hover:border-slate-400 hover:shadow-md focus:outline-none cursor-pointer"
             >
               {/* Left Edge Active Slide Bar */}
-              <span
-                className={`absolute inset-y-0 left-0 w-1 transition-transform duration-300 ease-out ${
-                  isSelected
-                    ? 'bg-slate-400 translate-x-0'
-                    : 'bg-slate-900 -translate-x-full group-hover:translate-x-0'
-                }`}
-              />
+              <span className="absolute inset-y-0 left-0 w-1 -translate-x-full bg-slate-900 transition-transform duration-300 ease-out group-hover:translate-x-0" />
 
               {/* Subtle Architectural Geometric Shapes */}
-              <div
-                className={`pointer-events-none absolute -right-8 -top-8 h-24 w-24 rounded-full border transition-transform duration-500 ease-out group-hover:scale-125 ${
-                  isSelected ? 'border-white/10' : 'border-slate-200/80'
-                }`}
-              />
-              <div
-                className={`pointer-events-none absolute -right-3 -top-3 h-14 w-14 rounded-full border transition-transform duration-500 ease-out group-hover:scale-110 ${
-                  isSelected ? 'border-white/10' : 'border-slate-100'
-                }`}
-              />
+              <div className="pointer-events-none absolute -right-8 -top-8 h-24 w-24 rounded-full border border-slate-200/80 transition-transform duration-500 ease-out group-hover:scale-125" />
+              <div className="pointer-events-none absolute -right-3 -top-3 h-14 w-14 rounded-full border border-slate-100 transition-transform duration-500 ease-out group-hover:scale-110" />
 
               {/* Hover Diagonal Light Sweep Slide */}
-              <div
-                className={`pointer-events-none absolute inset-0 -translate-x-full skew-x-[-20deg] transition-transform duration-700 ease-out group-hover:translate-x-[150%] ${
-                  isSelected
-                    ? 'bg-gradient-to-r from-transparent via-white/10 to-transparent'
-                    : 'bg-gradient-to-r from-transparent via-slate-100/80 to-transparent'
-                }`}
-              />
+              <div className="pointer-events-none absolute inset-0 -translate-x-full skew-x-[-20deg] bg-gradient-to-r from-transparent via-slate-100/80 to-transparent transition-transform duration-700 ease-out group-hover:translate-x-[150%]" />
 
               {/* Top Row: Minimal Chip + Monospace Tag */}
               <div className="relative z-10 flex items-center justify-between">
-                <MinimalChip active={isSelected} />
-                <span
-                  className={`font-mono text-[10px] font-semibold tracking-widest uppercase transition-colors duration-200 ${
-                    isSelected ? 'text-slate-300' : 'text-slate-400 group-hover:text-slate-600'
-                  }`}
-                >
+                <MinimalChip />
+                <span className="font-mono text-[10px] font-semibold tracking-widest uppercase text-slate-400 transition-colors duration-200 group-hover:text-slate-600">
                   {shortTag}
                 </span>
               </div>
@@ -184,29 +142,15 @@ export default function BbpsBillerDirectory({
               {/* Bottom Row: Bank Name + Sliding Arrow */}
               <div className="relative z-10 flex items-end justify-between gap-2">
                 <div className="min-w-0">
-                  <h3
-                    className={`line-clamp-1 text-sm font-bold tracking-tight ${
-                      isSelected ? 'text-white' : 'text-slate-900'
-                    }`}
-                  >
+                  <h3 className="line-clamp-1 text-sm font-bold tracking-tight text-slate-900">
                     {displayName}
                   </h3>
-                  <p
-                    className={`mt-0.5 text-[11px] font-medium ${
-                      isSelected ? 'text-slate-300' : 'text-slate-400'
-                    }`}
-                  >
-                    {isSelected ? 'Selected Biller' : 'Credit Card • BBPS'}
+                  <p className="mt-0.5 text-[11px] font-medium text-slate-400">
+                    Credit Card • BBPS
                   </p>
                 </div>
 
-                <span
-                  className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border text-xs transition-all duration-300 ${
-                    isSelected
-                      ? 'border-white/20 bg-white/10 text-white translate-x-0'
-                      : 'border-slate-200 bg-slate-50 text-slate-600 opacity-70 group-hover:opacity-100 group-hover:translate-x-0.5 group-hover:border-slate-300'
-                  }`}
-                >
+                <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-slate-50 text-xs text-slate-600 opacity-70 transition-all duration-300 group-hover:translate-x-0.5 group-hover:border-slate-300 group-hover:opacity-100">
                   →
                 </span>
               </div>

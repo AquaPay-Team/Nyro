@@ -2,6 +2,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import ServiceWorkspaceView from '../features/services/ServiceWorkspaceView'
+import BbpsBillPaymentPage from '../features/services/BbpsBillPaymentPage'
 import { userNavigationConfig } from '../config/roleNavigation'
 import { services as dashboardServices } from '../data/dashboardData'
 import { bbpsService } from '../services/services/bbpsService'
@@ -79,17 +80,13 @@ describe('ServiceWorkspaceView', () => {
       { id: 'AUBL', opcode: 'AUBL', name: 'AU Bank Credit Card' },
       { id: 'UTIB', opcode: 'UTIB', name: 'Axis Bank Credit Card' },
     ])
-    bbpsService.fetchCreditCardBill.mockResolvedValue({
-      cardName: 'Axis Bank Credit Card',
-      opcode: 'UTIB',
-      customerName: 'Karan Gehlot',
-      mobile: '7412932564',
-      last4: '2002',
-      billDate: '2026-12-01',
-      dueDate: '2026-12-20',
-      fetchReference: 'BILL-REF-99',
-      totalAmount: 1311.32,
-    })
+    let resolveFetchBill
+    bbpsService.fetchCreditCardBill.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveFetchBill = resolve
+        }),
+    )
     bbpsService.payCreditCardBill.mockResolvedValue({
       success: true,
       txnId: 'BBPS-1001',
@@ -101,6 +98,15 @@ describe('ServiceWorkspaceView', () => {
     render(
       <MemoryRouter initialEntries={['/user/services/bbps']}>
         <Routes>
+          <Route
+            path="/user/services/bbps/:billerId"
+            element={
+              <BbpsBillPaymentPage
+                onSubmitEntry={onSubmitEntry}
+                onShowToast={onShowToast}
+              />
+            }
+          />
           <Route
             path="/user/services/:serviceSlug"
             element={
@@ -116,11 +122,12 @@ describe('ServiceWorkspaceView', () => {
 
     expect(screen.getByText('BBPS Services')).toBeTruthy()
     expect(screen.queryByText('Transaction Details')).toBeNull()
-    expect(screen.queryByRole('dialog')).toBeNull()
 
     const axisBtn = await screen.findByRole('button', { name: /Axis Bank Credit Card/i })
     fireEvent.click(axisBtn)
-    expect(screen.getByRole('dialog')).toBeTruthy()
+
+    expect(await screen.findByRole('heading', { name: 'Axis Bank Credit Card' })).toBeTruthy()
+    expect(screen.queryByText(/BBPS Bill Fetch & Instant Settlement/i)).toBeNull()
 
     fireEvent.change(screen.getByPlaceholderText('10-digit mobile number'), {
       target: { value: '7412932564' },
@@ -130,8 +137,36 @@ describe('ServiceWorkspaceView', () => {
     })
     fireEvent.click(screen.getByRole('button', { name: 'Fetch Bill' }))
 
-    expect(await screen.findByText('Live Bill Details Verified')).toBeTruthy()
+    expect(await screen.findByLabelText('Loading live bill details')).toBeTruthy()
+
+    resolveFetchBill({
+      cardName: 'Axis Bank Credit Card',
+      opcode: 'UTIB',
+      customerName: 'Karan Gehlot',
+      mobile: '7412932564',
+      last4: '2002',
+      billDate: '2026-12-01',
+      dueDate: '2026-12-20',
+      fetchReference: 'BILL-REF-99',
+      totalAmount: 1311.32,
+    })
+
+    const verifiedHeading = await screen.findByText('Live Bill Details Verified')
+    expect(verifiedHeading).toBeTruthy()
+    expect(verifiedHeading.closest('form')?.className).toContain('animate-slide-in-left')
     expect(screen.getByText(/₹ 1,311\.32/)).toBeTruthy()
+
+    const capNote = screen.getByText(/Per-transaction cap:/i)
+    expect(capNote.className).toContain('text-rose-600')
+    expect(capNote.className).toContain('font-medium')
+
+    const mobileInput = screen.getByPlaceholderText('10-digit mobile number')
+    const last4Input = screen.getByPlaceholderText('e.g. 4821')
+    expect(mobileInput.disabled).toBe(true)
+    expect(mobileInput.readOnly).toBe(true)
+    expect(last4Input.disabled).toBe(true)
+    expect(last4Input.readOnly).toBe(true)
+    expect(screen.getByRole('button', { name: 'Fetch Bill' }).disabled).toBe(true)
 
     const payButton = screen.getByRole('button', { name: /Pay ₹1,311\.32/i })
     expect(payButton.disabled).toBe(true)
@@ -161,7 +196,7 @@ describe('ServiceWorkspaceView', () => {
     expect(await screen.findByText(/Transaction SUCCESS/i)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Done' }))
     await waitFor(() => {
-      expect(screen.queryByRole('dialog')).toBeNull()
+      expect(screen.getByText('BBPS Services')).toBeTruthy()
     })
   })
 })
