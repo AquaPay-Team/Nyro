@@ -17,7 +17,17 @@ import { Skeleton } from '../../components/common/SkeletonLoaders'
 import { PATHS } from '../../routes/paths'
 
 const PAN_REGEX = /^[A-Z]{5}[0-9]{4}[A-Z]{1}$/
+const MIN_CC_TXN_LIMIT = 100
 const MAX_CC_TXN_LIMIT = 49999
+
+function formatInr(value) {
+  const num = Number(value)
+  const safe = Number.isFinite(num) && num >= 0 ? num : 0
+  return `₹ ${safe.toLocaleString('en-IN', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`
+}
 
 function BillerPageSkeleton() {
   return (
@@ -51,25 +61,41 @@ function RealBillSkeleton() {
       aria-label="Loading live bill details"
       className="rounded-xl border border-borderDefault bg-surface shadow-xs overflow-hidden"
     >
-      <div className="px-5 py-3.5 border-b border-borderDefault flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <Skeleton className="size-4 rounded-full" />
-          <Skeleton className="w-40 h-4 rounded-md" />
+      <div className="px-5 py-4 border-b border-borderDefault flex items-center justify-between gap-3 bg-subtle/30">
+        <div className="space-y-1.5">
+          <Skeleton className="w-44 h-4 rounded-md" />
+          <Skeleton className="w-32 h-3 rounded-md" />
         </div>
-        <Skeleton className="w-24 h-6 rounded-md" />
+        <Skeleton className="w-28 h-6 rounded-md" />
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-4 border-b border-borderDefault divide-y sm:divide-y-0 sm:divide-x divide-borderDefault">
-        {[1, 2, 3, 4].map((item) => (
-          <div key={item} className="p-4 space-y-2">
-            <Skeleton className="w-20 h-3 rounded-md" />
-            <Skeleton className="w-24 h-4 rounded-md" />
+      <div className="p-5 sm:p-6 space-y-5">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
+          <div className="md:col-span-7 space-y-3">
+            {[1, 2, 3, 4].map((row) => (
+              <div
+                key={row}
+                className="flex items-center justify-between py-2 border-b border-borderSubtle last:border-b-0"
+              >
+                <Skeleton className="w-28 h-3.5 rounded-md" />
+                <Skeleton className="w-24 h-3.5 rounded-md" />
+              </div>
+            ))}
           </div>
-        ))}
-      </div>
 
-      <div className="p-5 space-y-4">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="md:col-span-5 rounded-xl border border-borderDefault p-4 space-y-3 bg-subtle/20">
+            <div className="flex items-center justify-between">
+              <Skeleton className="w-24 h-3 rounded-md" />
+              <Skeleton className="w-16 h-3.5 rounded-md" />
+            </div>
+            <div className="pt-3 border-t border-borderSubtle space-y-2">
+              <Skeleton className="w-24 h-3 rounded-md" />
+              <Skeleton className="w-36 h-6 rounded-md" />
+            </div>
+          </div>
+        </div>
+
+        <div className="border-t border-dashed border-borderDefault pt-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="space-y-1.5">
             <Skeleton className="w-36 h-3.5 rounded-md" />
             <Skeleton className="w-full h-10 rounded-lg" />
@@ -217,6 +243,7 @@ export default function BbpsBillPaymentPage({ onSubmitEntry, onShowToast }) {
       })
 
       const totalAmount = Number(bill?.totalAmount ?? 0)
+      const minimumDue = Number(bill?.minimumDue ?? bill?.minimum_due ?? 0)
       const normalizedBill = {
         billerId: bill?.billerId || resolvedBillerId,
         cardName: bill?.cardName || selectedCardName,
@@ -226,8 +253,9 @@ export default function BbpsBillPaymentPage({ onSubmitEntry, onShowToast }) {
         last4: bill?.last4 || cleanLast4,
         billDate: bill?.billDate || '—',
         dueDate: bill?.dueDate || '—',
+        minimumDue: Number.isFinite(minimumDue) && minimumDue >= 0 ? minimumDue : 0,
         fetchReference: bill?.fetchReference || '',
-        totalAmount: Number.isFinite(totalAmount) ? totalAmount : 0,
+        totalAmount: Number.isFinite(totalAmount) && totalAmount >= 0 ? totalAmount : 0,
       }
       setFetchedBill(normalizedBill)
       if (normalizedBill.totalAmount > 0) {
@@ -258,8 +286,8 @@ export default function BbpsBillPaymentPage({ onSubmitEntry, onShowToast }) {
       return
     }
     const numericAmt = Number(payAmount)
-    if (!Number.isFinite(numericAmt) || numericAmt <= 0) {
-      setFormError('Enter a valid payment amount.')
+    if (!Number.isFinite(numericAmt) || numericAmt < MIN_CC_TXN_LIMIT) {
+      setFormError(`Minimum payable amount is ₹${MIN_CC_TXN_LIMIT}.`)
       return
     }
     if (numericAmt > MAX_CC_TXN_LIMIT) {
@@ -322,7 +350,7 @@ export default function BbpsBillPaymentPage({ onSubmitEntry, onShowToast }) {
     Boolean(fetchedBill) &&
     panValid &&
     Number.isFinite(numericPayAmt) &&
-    numericPayAmt > 0 &&
+    numericPayAmt >= MIN_CC_TXN_LIMIT &&
     numericPayAmt <= MAX_CC_TXN_LIMIT &&
     !isPaying
 
@@ -347,6 +375,11 @@ export default function BbpsBillPaymentPage({ onSubmitEntry, onShowToast }) {
       </section>
     )
   }
+
+  const resolvedCustomerName =
+    !fetchedBill?.customerName || fetchedBill.customerName === 'Cardholder'
+      ? 'Masked by Bank'
+      : fetchedBill.customerName
 
   return (
     <section
@@ -426,7 +459,7 @@ export default function BbpsBillPaymentPage({ onSubmitEntry, onShowToast }) {
                     Transaction {txnResult.status}
                   </h2>
                   <span className="text-base font-extrabold text-inkPrimary tabular-nums">
-                    ₹{Number(txnResult.amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                    {formatInr(txnResult.amount)}
                   </span>
                 </div>
                 <p className="text-xs text-inkSecondary mt-1">{txnResult.message}</p>
@@ -480,7 +513,7 @@ export default function BbpsBillPaymentPage({ onSubmitEntry, onShowToast }) {
         </div>
       ) : (
         <div className="space-y-4">
-          {/* Card & Mobile Lookup Form (compacts into single row once bill is fetching/fetched) */}
+          {/* Card & Mobile Lookup Form */}
           <form
             onSubmit={handleFetchBill}
             className={`bg-surface border border-borderDefault rounded-xl shadow-2xs transition-all ${
@@ -618,72 +651,95 @@ export default function BbpsBillPaymentPage({ onSubmitEntry, onShowToast }) {
           )}
 
           {!isFetching && fetchedBill && (
-            /* Clean Real Statement Bill Sheet */
+            /* Authentic Bank Credit Card Statement Sheet */
             <form
               onSubmit={handlePayBill}
               className="rounded-xl border border-borderDefault bg-surface shadow-sm overflow-hidden animate-slide-in-left"
             >
-              {/* Bill Header */}
-              <div className="px-5 py-3.5 border-b border-borderDefault flex flex-wrap items-center justify-between gap-2 bg-subtle/30">
-                <div className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                  <span className="text-[13px] font-bold text-inkPrimary">
-                    Live Bill Details Verified
-                  </span>
+              {/* Bank Statement Header */}
+              <div className="px-5 sm:px-6 py-4 border-b border-borderDefault bg-subtle/35 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <CheckCircle2 className="w-4.5 h-4.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                  <div className="min-w-0">
+                    <span className="block text-[13.5px] font-bold text-inkPrimary leading-tight">
+                      Live Bill Details Verified
+                    </span>
+                    <span className="block text-[11.5px] text-inkMuted truncate mt-0.5">
+                      {fetchedBill.cardName || selectedCardName}
+                    </span>
+                  </div>
                 </div>
 
-                <span className="px-2.5 py-0.5 rounded-md bg-emerald-500/10 border border-emerald-500/20 text-[11px] font-mono font-semibold text-emerald-700 dark:text-emerald-300 tabular-nums">
-                  Card •••• {fetchedBill.last4}
-                </span>
-              </div>
-
-              {/* Statement Grid */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 border-b border-borderDefault divide-y sm:divide-y-0 sm:divide-x divide-borderDefault">
-                <div className="p-4">
-                  <span className="block text-[11px] font-medium text-inkMuted">
-                    Customer Name
-                  </span>
-                  <span
-                    className="block text-[13px] font-semibold text-inkPrimary mt-1 truncate"
-                    title={
-                      !fetchedBill.customerName || fetchedBill.customerName === 'Cardholder'
-                        ? 'Cardholder name is masked by the issuing bank on BBPS'
-                        : fetchedBill.customerName
-                    }
-                  >
-                    {!fetchedBill.customerName || fetchedBill.customerName === 'Cardholder'
-                      ? 'Masked by Bank'
-                      : fetchedBill.customerName}
-                  </span>
-                </div>
-
-                <div className="p-4">
-                  <span className="block text-[11px] font-medium text-inkMuted">Bill Date</span>
-                  <span className="block text-[13px] font-semibold text-inkPrimary mt-1 tabular-nums">
-                    {fetchedBill.billDate}
-                  </span>
-                </div>
-
-                <div className="p-4">
-                  <span className="block text-[11px] font-medium text-inkMuted">Due Date</span>
-                  <span className="block text-[13px] font-semibold text-inkPrimary mt-1 tabular-nums">
-                    {fetchedBill.dueDate}
-                  </span>
-                </div>
-
-                <div className="p-4 bg-subtle/25">
-                  <span className="block text-[11px] font-medium text-inkMuted">
-                    Total Bill Due
-                  </span>
-                  <span className="block text-[16px] font-bold text-inkPrimary mt-0.5 tabular-nums">
-                    ₹ {fetchedBill.totalAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                <div className="text-right shrink-0">
+                  <span className="inline-block px-2.5 py-1 rounded-md bg-emerald-500/10 border border-emerald-500/20 text-[11.5px] font-mono font-semibold text-emerald-700 dark:text-emerald-300 tabular-nums">
+                    Card •••• •••• •••• {fetchedBill.last4}
                   </span>
                 </div>
               </div>
 
-              {/* Payment Fields & Settlement CTA */}
-              <div className="p-5 space-y-4">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {/* Realistic Two-Column Statement Body (No small boxes) */}
+              <div className="p-5 sm:p-6 space-y-5">
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-stretch">
+                  {/* Left: Statement Account & Billing Dates Ledger */}
+                  <div className="md:col-span-7 divide-y divide-borderSubtle text-[13px]">
+                    <div className="py-2.5 first:pt-0 flex items-center justify-between gap-4">
+                      <span className="text-inkMuted">Customer Name</span>
+                      <span
+                        className="font-semibold text-inkPrimary text-right truncate"
+                        title={
+                          resolvedCustomerName === 'Masked by Bank'
+                            ? 'Cardholder name is masked by the issuing bank on BBPS'
+                            : resolvedCustomerName
+                        }
+                      >
+                        {resolvedCustomerName}
+                      </span>
+                    </div>
+
+                    <div className="py-2.5 flex items-center justify-between gap-4">
+                      <span className="text-inkMuted">Card Number</span>
+                      <span className="font-mono font-semibold text-inkPrimary tabular-nums">
+                        XXXX XXXX XXXX {fetchedBill.last4}
+                      </span>
+                    </div>
+
+                    <div className="py-2.5 flex items-center justify-between gap-4">
+                      <span className="text-inkMuted">Bill Date</span>
+                      <span className="font-semibold text-inkPrimary tabular-nums">
+                        {fetchedBill.billDate}
+                      </span>
+                    </div>
+
+                    <div className="py-2.5 last:pb-0 flex items-center justify-between gap-4">
+                      <span className="text-inkMuted">Due Date</span>
+                      <span className="font-semibold text-inkPrimary tabular-nums">
+                        {fetchedBill.dueDate}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Right: Bank Statement Amount Summary */}
+                  <div className="md:col-span-5 rounded-xl border border-borderDefault bg-subtle/30 p-4 flex flex-col justify-between gap-4">
+                    <div className="flex items-center justify-between gap-3 text-[12.5px] pb-3 border-b border-borderSubtle">
+                      <span className="text-inkMuted font-medium">Minimum Due</span>
+                      <span className="font-bold text-inkPrimary tabular-nums">
+                        {formatInr(fetchedBill.minimumDue)}
+                      </span>
+                    </div>
+
+                    <div>
+                      <span className="block text-[11.5px] font-semibold uppercase tracking-wide text-inkMuted">
+                        Total Bill Due
+                      </span>
+                      <span className="block text-2xl font-extrabold text-inkPrimary mt-1 tabular-nums tracking-tight">
+                        {formatInr(fetchedBill.totalAmount)}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Perforated Statement Divider into Settlement Inputs */}
+                <div className="border-t border-dashed border-borderDefault pt-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label
                       htmlFor="bbps-pan-input"
@@ -735,7 +791,7 @@ export default function BbpsBillPaymentPage({ onSubmitEntry, onShowToast }) {
                     <input
                       id="bbps-pay-amount-input"
                       type="number"
-                      min="1"
+                      min={MIN_CC_TXN_LIMIT}
                       max={MAX_CC_TXN_LIMIT}
                       step="0.01"
                       value={payAmount}
@@ -747,7 +803,9 @@ export default function BbpsBillPaymentPage({ onSubmitEntry, onShowToast }) {
                       className="w-full h-10 px-3.5 rounded-lg border border-borderDefault bg-surface focus:border-brand focus:outline-none text-[14px] font-bold text-inkPrimary tabular-nums"
                     />
                     <span className="block text-[11px] font-medium text-rose-600 dark:text-rose-400 mt-1">
-                      Per-transaction cap: ₹{MAX_CC_TXN_LIMIT.toLocaleString('en-IN')}
+                      {payAmount !== '' && (!Number.isFinite(numericPayAmt) || numericPayAmt < MIN_CC_TXN_LIMIT)
+                        ? `Minimum payable amount is ₹${MIN_CC_TXN_LIMIT}`
+                        : `Per-transaction cap: ₹${MAX_CC_TXN_LIMIT.toLocaleString('en-IN')}`}
                     </span>
                   </div>
                 </div>
