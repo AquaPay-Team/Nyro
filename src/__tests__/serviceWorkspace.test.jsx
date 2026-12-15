@@ -147,6 +147,7 @@ describe('ServiceWorkspaceView', () => {
       last4: '2002',
       billDate: '2026-12-01',
       dueDate: '2026-12-20',
+      minimumDue: 250,
       fetchReference: 'BILL-REF-99',
       totalAmount: 1311.32,
     })
@@ -154,6 +155,8 @@ describe('ServiceWorkspaceView', () => {
     const verifiedHeading = await screen.findByText('Live Bill Details Verified')
     expect(verifiedHeading).toBeTruthy()
     expect(verifiedHeading.closest('form')?.className).toContain('animate-slide-in-left')
+    expect(screen.getByText('Minimum Due')).toBeTruthy()
+    expect(screen.getByText(/₹ 250\.00/)).toBeTruthy()
     expect(screen.getByText(/₹ 1,311\.32/)).toBeTruthy()
 
     const capNote = screen.getByText(/Per-transaction cap:/i)
@@ -176,7 +179,16 @@ describe('ServiceWorkspaceView', () => {
     })
     expect(payButton.disabled).toBe(false)
 
-    fireEvent.click(payButton)
+    // Payable amount below ₹100 must lock payment
+    const payAmountInput = screen.getByPlaceholderText('Enter amount')
+    fireEvent.change(payAmountInput, { target: { value: '99' } })
+    expect(screen.getByRole('button', { name: /Pay ₹99\.00/i }).disabled).toBe(true)
+    expect(screen.getByText(/Minimum payable amount is ₹100/i)).toBeTruthy()
+
+    fireEvent.change(payAmountInput, { target: { value: '1311.32' } })
+    expect(screen.getByRole('button', { name: /Pay ₹1,311\.32/i }).disabled).toBe(false)
+
+    fireEvent.click(screen.getByRole('button', { name: /Pay ₹1,311\.32/i }))
 
     await waitFor(() => {
       expect(bbpsService.payCreditCardBill).toHaveBeenCalledWith(
