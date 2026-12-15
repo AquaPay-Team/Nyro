@@ -192,7 +192,7 @@ export default function Header({
                         }
                       }
                       setNotifDropdownOpen(false)
-                      navigate(notificationsPath)
+                      navigate(notificationsPath, { state: { selectedNotificationId: item.id } })
                     }}
                     className={`w-full text-left p-2.5 rounded-xl transition-colors cursor-pointer flex items-start gap-2.5 ${
                       item.unread

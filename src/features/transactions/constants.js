@@ -36,7 +36,7 @@ export const PRODUCT_SERVICE_OPTIONS = [
   'Payout',
   'Rupay UPI Load',
   'CMS',
-  'ABPS',
+  'AEPS',
 ]
 
 export const STATUS_FILTER_OPTIONS = [

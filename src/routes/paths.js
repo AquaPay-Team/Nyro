@@ -38,7 +38,6 @@ export const PATHS = Object.freeze({
   USER_KYC: '/user/kyc',
   USER_DASHBOARD: '/user/dashboard',
   USER_PROFILE: '/user/profile',
-  USER_SETTINGS: '/user/settings',
   USER_TEAM: '/user/team',
   USER_TEAM_DETAIL: '/user/team/:id',
   USER_FUND_RUPAY: '/user/fund/rupay-load',

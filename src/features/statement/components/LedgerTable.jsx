@@ -19,7 +19,7 @@ export default function LedgerTable({
         </div>
         <p className="text-[14px] font-semibold text-inkPrimary">Loading transactions...</p>
         <p className="text-xs text-inkMuted mt-1">
-          No active transfer return requests found in current settlement cycle
+          Fetching ledger statement records...
         </p>
       </div>
     )

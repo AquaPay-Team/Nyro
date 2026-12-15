@@ -19,8 +19,8 @@ export default function ServiceModal({ isOpen, serviceName, onClose, onSubmitEnt
       setProduct('Add Money (Silver 2)')
     } else if (serviceName === 'CMS') {
       setProduct('Bank CMS Cash Collection')
-    } else if (serviceName === 'ABPS') {
-      setProduct('Aadhaar Payment Bridge (ABPS)')
+    } else if (serviceName === 'AEPS') {
+      setProduct(' Aadhaar Enabled Payment System (AEPS)')
     } else {
       setProduct('NYRO Instant Settlement')
     }
@@ -107,7 +107,7 @@ export default function ServiceModal({ isOpen, serviceName, onClose, onSubmitEnt
               <option value="BBPS Credit Card Bill Payment">BBPS Credit Card Bill Payment</option>
               <option value="Offline Credit Card Bill Pay">Offline Credit Card Bill Pay</option>
               <option value="Bank CMS Cash Collection">Bank CMS Cash Collection</option>
-              <option value="Aadhaar Payment Bridge (ABPS)">Aadhaar Payment Bridge (ABPS)</option>
+              <option value=" Aadhaar Enabled Payment System (AEPS)"> Aadhaar Enabled Payment System (AEPS)</option>
               <option value="NYRO Instant Settlement">NYRO Instant Settlement</option>
             </select>
           </div>

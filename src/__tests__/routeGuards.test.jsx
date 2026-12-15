@@ -22,7 +22,7 @@ function renderRoutes(authValue, initialEntry) {
           </Route>
           <Route element={<UserProtectedRoute requireKyc={false} />}>
             <Route path="/kyc" element={<div>KYC Page</div>} />
-            <Route path="/user/settings" element={<div>Settings Page</div>} />
+            <Route path="/user/profile" element={<div>Profile Page</div>} />
           </Route>
           <Route element={<UserProtectedRoute requireKyc />}>
             <Route path="/user/dashboard" element={<div>User Dashboard</div>} />
@@ -57,7 +57,7 @@ describe('Role & KYC Route Guards', () => {
     expect(screen.getByText('User Dashboard')).toBeTruthy()
   })
 
-  it('gates KYC-required routes to /kyc while keeping /user/settings accessible', () => {
+  it('gates KYC-required routes to /kyc while keeping /user/profile accessible', () => {
     renderRoutes(
       {
         isAuthenticated: true,
@@ -79,8 +79,8 @@ describe('Role & KYC Route Guards', () => {
         role: ROLES.MD,
         kycStatus: KYC_STATUSES.NOT_SUBMITTED,
       },
-      '/user/settings'
+      '/user/profile'
     )
-    expect(screen.getByText('Settings Page')).toBeTruthy()
+    expect(screen.getByText('Profile Page')).toBeTruthy()
   })
 })

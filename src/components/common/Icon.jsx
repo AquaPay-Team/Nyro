@@ -1,7 +1,7 @@
 const paths = {
   t360: (<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 3" /><path d="M12 3a9 9 0 018.66 6.5" /></>),
   cms: (<><rect x="2" y="6" width="20" height="12" rx="2" /><circle cx="12" cy="12" r="3" /><path d="M6 12h.01M18 12h.01" /></>),
-  abps: (<><path d="M12 2a5 5 0 00-5 5v1a5 5 0 0010 0V7a5 5 0 00-5-5z" /><path d="M4 22a8 8 0 0116 0" /><path d="M12 12v3M9 14h6" /></>),
+  aeps: (<><path d="M12 2a5 5 0 00-5 5v1a5 5 0 0010 0V7a5 5 0 00-5-5z" /><path d="M4 22a8 8 0 0116 0" /><path d="M12 12v3M9 14h6" /></>),
   dmt: (<><path d="M17 3v12M17 15l3-3M17 15l-3-3" /><path d="M7 21V9M7 9l3 3M7 9L4 12" /></>),
   upiRequest: (<><rect x="5" y="2.5" width="14" height="19" rx="3" /><path d="M12 18h.01M9 7h6M9 11h6" /></>),
   dash: (<><rect x="3" y="3" width="7" height="9" rx="1.5" /><rect x="14" y="3" width="7" height="5" rx="1.5" /><rect x="14" y="12" width="7" height="9" rx="1.5" /><rect x="3" y="16" width="7" height="5" rx="1.5" /></>),

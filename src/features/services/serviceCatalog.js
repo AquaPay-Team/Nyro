@@ -84,12 +84,12 @@ export const SERVICE_CATALOG = Object.freeze({
       },
     ],
   },
-  abps: {
-    slug: 'abps',
-    name: 'ABPS',
-    title: 'Aadhaar Payment Bridge (ABPS)',
+  aeps: {
+    slug: 'aeps',
+    name: 'AEPS',
+    title: ' Aadhaar Enabled Payment System (AEPS)',
     subtitle: 'Direct Aadhaar-mapped DBT disbursements and AEPS settlements.',
-    productLabel: 'Aadhaar Payment Bridge (ABPS)',
+    productLabel: ' Aadhaar Enabled Payment System (AEPS)',
     featureKey: null,
     feeRate: 0.002,
     settlementEta: 'NPCI Instant Mapping',
@@ -124,5 +124,5 @@ export const SERVICE_NAME_TO_ROUTE_SLUG = Object.freeze({
   'Offline Credit Card': 'offline-cc',
   'Credit Card': 'offline-cc',
   CMS: 'cms',
-  ABPS: 'abps',
+  AEPS: 'aeps',
 })

@@ -8,7 +8,7 @@ import BbpsCreditCardPanel from './components/BbpsCreditCardPanel'
 
 /**
  * Dedicated routed Service Workspace covering BBPS, Offline Credit Card,
- * CMS, and ABPS using a unified data-driven schema.
+ * CMS, and AEPS using a unified data-driven schema.
  */
 export default function ServiceWorkspaceView({ onSubmitEntry, onShowToast }) {
   const { serviceSlug } = useParams()

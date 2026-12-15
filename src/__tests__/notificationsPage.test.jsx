@@ -169,4 +169,36 @@ describe('NotificationsPage (Production API-backed)', () => {
     })
     expect(screen.queryByText(/Restore Sample Alerts/i)).toBeNull()
   })
+
+  it('loads admin portal notifications and navigates back to Admin Dashboard', async () => {
+    notificationService.list.mockResolvedValue([
+      {
+        id: 'adm-1',
+        title: 'New KYC Application Submitted',
+        message: 'Retailer submitted KYC #42 for review.',
+        category: 'kyc',
+        reference: 'KYC-42',
+        timestamp: '2026-12-15 10:30 AM',
+        unread: true,
+      },
+    ])
+
+    renderNotificationsPage({ isAdmin: true, initialEntry: PATHS.ADMIN_NOTIFICATIONS })
+
+    await waitFor(() => {
+      expect(screen.getByText('New KYC Application Submitted')).toBeTruthy()
+    })
+
+    expect(notificationService.list).toHaveBeenCalledWith({ portalMode: 'admin' })
+    expect(
+      screen.getByText(
+        'Monitor platform-wide admin alerts for KYC submissions, payouts, registrations, and fund requests.',
+      ),
+    ).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: /Back to Dashboard/i }))
+    await waitFor(() => {
+      expect(screen.getByText('Admin Dashboard')).toBeTruthy()
+    })
+  })
 })

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import {
   AlertCircle,
   ArrowLeft,
@@ -29,6 +29,7 @@ function getCategoryLabel(categoryId) {
  */
 export default function NotificationsPage({ portalMode: explicitPortalMode }) {
   const navigate = useNavigate()
+  const location = useLocation()
   const { showToast } = useToast()
   const {
     notifications,
@@ -51,6 +52,15 @@ export default function NotificationsPage({ portalMode: explicitPortalMode }) {
   const [categoryFilter, setCategoryFilter] = useState('all')
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedNotification, setSelectedNotification] = useState(null)
+
+  useEffect(() => {
+    const targetId = location.state?.selectedNotificationId
+    if (!targetId || notifications.length === 0) return
+    const match = notifications.find((n) => n.id === targetId)
+    if (match) {
+      setSelectedNotification({ ...match, unread: false })
+    }
+  }, [location.state, notifications])
 
   useEffect(() => {
     const handleKeyDown = (e) => {
@@ -182,7 +192,9 @@ export default function NotificationsPage({ portalMode: explicitPortalMode }) {
           </div>
 
           <p className="text-[13px] text-inkMuted">
-            Read, search, and manage your account notifications.
+            {activePortal === 'admin'
+              ? 'Monitor platform-wide admin alerts for KYC submissions, payouts, registrations, and fund requests.'
+              : 'Read, search, and manage your account notifications.'}
           </p>
         </div>
 
@@ -352,7 +364,9 @@ export default function NotificationsPage({ portalMode: explicitPortalMode }) {
               </h3>
               <p className="text-xs text-inkMuted max-w-md mx-auto">
                 {notifications.length === 0
-                  ? 'Real-time notifications from your account activity will appear here.'
+                  ? activePortal === 'admin'
+                    ? 'Real-time admin alerts from KYC submissions, Rupay UPI requests, payouts, and registrations will appear here.'
+                    : 'Real-time notifications from your account activity will appear here.'
                   : 'Try changing the status tab, category, or search term.'}
               </p>
             </div>
@@ -376,8 +390,16 @@ export default function NotificationsPage({ portalMode: explicitPortalMode }) {
             {filteredNotifications.map((item) => (
               <li
                 key={item.id}
+                role="button"
+                tabIndex={0}
                 onClick={() => handleOpenNotification(item)}
-                className={`p-4 sm:px-6 transition-colors cursor-pointer flex items-start justify-between gap-4 ${
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault()
+                    handleOpenNotification(item)
+                  }
+                }}
+                className={`p-4 sm:px-6 transition-colors cursor-pointer flex items-start justify-between gap-4 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-brand ${
                   item.unread
                     ? 'bg-[#EEF2FB]/45 dark:bg-[#1A2D5A]/35 hover:bg-[#EEF2FB]/75 dark:hover:bg-[#1A2D5A]/55'
                     : 'hover:bg-subtle/60'
