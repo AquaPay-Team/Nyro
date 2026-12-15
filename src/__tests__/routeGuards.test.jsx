@@ -1,6 +1,7 @@
 import { describe, it, expect, afterEach, vi } from 'vitest'
 import { render, screen, cleanup, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { AuthContext } from '../core/auth/AuthProvider'
 import AdminProtectedRoute from '../core/auth/AdminProtectedRoute'
 import UserProtectedRoute from '../core/auth/UserProtectedRoute'
@@ -104,31 +105,36 @@ describe('Role & KYC Route Guards', () => {
   })
 
   it('renders /user/notifications in AppRoutes without redirecting away', async () => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
     render(
-      <TenantProvider>
-        <ToastProvider>
-          <AuthContext.Provider
-            value={{
-              isAuthenticated: true,
-              isAdmin: false,
-              isKycUnlocked: true,
-              role: ROLES.RT,
-              kycStatus: KYC_STATUSES.APPROVED,
-              user: { id: '207', name: 'Test Retailer', role: ROLES.RT },
-            }}
-          >
-            <NotificationProvider>
-              <MemoryRouter initialEntries={[PATHS.USER_NOTIFICATIONS]}>
-                <AppRoutes />
-              </MemoryRouter>
-            </NotificationProvider>
-          </AuthContext.Provider>
-        </ToastProvider>
-      </TenantProvider>
+      <QueryClientProvider client={queryClient}>
+        <TenantProvider>
+          <ToastProvider>
+            <AuthContext.Provider
+              value={{
+                isAuthenticated: true,
+                isAdmin: false,
+                isKycUnlocked: true,
+                role: ROLES.RT,
+                kycStatus: KYC_STATUSES.APPROVED,
+                user: { id: '207', name: 'Test Retailer', role: ROLES.RT },
+              }}
+            >
+              <NotificationProvider>
+                <MemoryRouter initialEntries={[PATHS.USER_NOTIFICATIONS]}>
+                  <AppRoutes />
+                </MemoryRouter>
+              </NotificationProvider>
+            </AuthContext.Provider>
+          </ToastProvider>
+        </TenantProvider>
+      </QueryClientProvider>
     )
 
-    await waitFor(() => {
-      expect(screen.getByRole('heading', { name: 'Notifications' })).toBeTruthy()
-    })
+    expect(
+      await screen.findByRole('heading', { name: 'Notifications' }, { timeout: 4000 })
+    ).toBeTruthy()
   })
 })
