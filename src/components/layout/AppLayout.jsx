@@ -8,7 +8,9 @@ import Footer from './Footer'
 export default function AppLayout({
   portalMode = 'user',
   sidebarOpen,
+  sidebarCollapsed = false,
   onToggleSidebar,
+  onExpandSidebar,
   onCloseSidebar,
   currentReport,
   onSelectReport,
@@ -20,8 +22,6 @@ export default function AppLayout({
   onToggleTheme,
   onOpenProfile,
   onFilterChange,
-  onOpenModal,
-  onOpenRupayModal,
   onShowToast,
   onLogout,
   children,
@@ -32,14 +32,13 @@ export default function AppLayout({
       <Sidebar
         portalMode={portalMode}
         sidebarOpen={sidebarOpen}
+        sidebarCollapsed={sidebarCollapsed}
+        onExpandSidebar={onExpandSidebar}
         onCloseSidebar={onCloseSidebar}
         currentReport={currentReport}
         onSelectReport={onSelectReport}
         currentStatement={currentStatement}
         onSelectStatement={onSelectStatement}
-        onOpenModal={onOpenModal}
-        onOpenRupayModal={onOpenRupayModal}
-        onShowToast={onShowToast}
         onLogout={onLogout}
       />
 

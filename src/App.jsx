@@ -47,6 +47,7 @@ export default function App() {
     title: 'Main Ledger Statement',
   })
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState('All')
   const [modalService, setModalService] = useState(null)
@@ -178,7 +179,15 @@ export default function App() {
 
   const layoutProps = {
     sidebarOpen,
-    onToggleSidebar: () => setSidebarOpen((prev) => !prev),
+    sidebarCollapsed,
+    onToggleSidebar: () => {
+      if (typeof window !== 'undefined' && window.innerWidth >= 1024) {
+        setSidebarCollapsed((prev) => !prev)
+      } else {
+        setSidebarOpen((prev) => !prev)
+      }
+    },
+    onExpandSidebar: () => setSidebarCollapsed(false),
     onCloseSidebar: () => setSidebarOpen(false),
     currentReport,
     onSelectReport: (reportItem) => {
@@ -208,8 +217,6 @@ export default function App() {
         navigate(isAdmin ? PATHS.ADMIN_DASHBOARD : PATHS.USER_DASHBOARD)
       }
     },
-    onOpenModal: (svc) => setModalService(svc),
-    onOpenRupayModal: () => setIsRupayModalOpen(true),
     onShowToast: showToast,
     onLogout: handleLogout,
   }

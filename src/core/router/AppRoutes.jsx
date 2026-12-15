@@ -24,6 +24,7 @@ const TransferReturnView = lazy(() => import('../../features/wallet/TransferRetu
 const AddMoneyView = lazy(() => import('../../features/services/AddMoneyView'))
 const PayoutManagementView = lazy(() => import('../../features/payout/PayoutManagementView'))
 const ServiceWorkspaceView = lazy(() => import('../../features/services/ServiceWorkspaceView'))
+const BbpsBillPaymentPage = lazy(() => import('../../features/services/BbpsBillPaymentPage'))
 const TransactionReportView = lazy(() => import('../../features/transactions/TransactionReportView'))
 const AccountStatementView = lazy(() => import('../../features/statement/AccountStatementView'))
 const KycVerificationPage = lazy(() => import('../../pages/kyc/KycVerificationPage'))
@@ -600,6 +601,29 @@ export default function AppRoutes({
                     onShowToast={onShowToast}
                   />
                 </Suspense>
+              </ErrorBoundary>
+            }
+          />
+          <Route
+            path="services/bbps/:billerId"
+            element={
+              <ErrorBoundary name="BbpsBillPaymentBoundary">
+                <FeatureGuard
+                  featureKey="enableBilling"
+                  fallback={
+                    <div className="bg-surface border border-borderDefault rounded-2xl p-8 text-center space-y-2">
+                      <h3 className="text-base font-bold text-inkPrimary">Feature Unavailable</h3>
+                      <p className="text-xs text-inkMuted">BBPS billing is disabled for this tenant.</p>
+                    </div>
+                  }
+                >
+                  <Suspense fallback={<FormPageSkeleton />}>
+                    <BbpsBillPaymentPage
+                      onSubmitEntry={onSimulateTransaction}
+                      onShowToast={onShowToast}
+                    />
+                  </Suspense>
+                </FeatureGuard>
               </ErrorBoundary>
             }
           />

@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, ShieldCheck } from 'lucide-react'
+import { ArrowLeft } from 'lucide-react'
 import { SERVICE_CATALOG } from './serviceCatalog'
 import { PATHS } from '../../routes/paths'
 import { useTenant } from '../../tenants/TenantProvider'
@@ -151,7 +151,7 @@ export default function ServiceWorkspaceView({ onSubmitEntry, onShowToast }) {
 
       {/* BBPS renders the dedicated Credit Cards & Fetch Bill console */}
       {serviceSlug === 'bbps' ? (
-        <BbpsCreditCardPanel onSubmitEntry={onSubmitEntry} onShowToast={onShowToast} />
+        <BbpsCreditCardPanel />
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           {/* Form Card */}
@@ -231,8 +231,8 @@ export default function ServiceWorkspaceView({ onSubmitEntry, onShowToast }) {
                     type="button"
                     onClick={() => setAmount(preset)}
                     className={`px-3 py-1 rounded-lg text-xs font-semibold border cursor-pointer transition-colors ${String(amount) === preset
-                      ? 'bg-brandTint text-brand border-brand'
-                      : 'bg-subtle text-inkSecondary border-borderDefault hover:text-inkPrimary'
+                        ? 'bg-brandTint text-brand border-brand'
+                        : 'bg-subtle text-inkSecondary border-borderDefault hover:text-inkPrimary'
                       }`}
                   >
                     ₹{Number(preset).toLocaleString('en-IN')}

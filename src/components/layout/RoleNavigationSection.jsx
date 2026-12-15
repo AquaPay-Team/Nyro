@@ -7,7 +7,12 @@ import { useDescendantRolesQuery } from '../../hooks/queries/useUsersQuery'
  * Dynamically expands descendant hierarchy roles for AD..DT via React Query.
  * Terminal role RT (Retailer) omits the downline Roles directory completely.
  */
-export default function RoleNavigationSection({ item, onNavigate }) {
+export default function RoleNavigationSection({
+  item,
+  collapsed = false,
+  onExpandSidebar,
+  onNavigate,
+}) {
   const { role, canManageDownline } = useAuth()
   const { data: roles = [] } = useDescendantRolesQuery(role, canManageDownline)
   const [isOpen, setIsOpen] = useState(true)
@@ -22,12 +27,25 @@ export default function RoleNavigationSection({ item, onNavigate }) {
   const activeRoleId = searchParams.get('roleId')
   const isBasePathActive = location.pathname === item.basePath
 
+  const handleParentClick = () => {
+    if (collapsed && typeof window !== 'undefined' && window.innerWidth >= 1024) {
+      onExpandSidebar?.()
+      setIsOpen(true)
+      return
+    }
+    setIsOpen((prev) => !prev)
+  }
+
   return (
     <div>
       <button
         type="button"
-        onClick={() => setIsOpen((prev) => !prev)}
-        className={`nav-item w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
+        onClick={handleParentClick}
+        title={collapsed ? item.label : undefined}
+        aria-label={item.label}
+        className={`nav-item w-full flex items-center px-3.5 py-2.5 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
+          collapsed ? 'justify-between lg:justify-center lg:px-0' : 'justify-between'
+        } ${
           isBasePathActive
             ? 'text-brand bg-brandTint/60 font-semibold'
             : 'text-inkSecondary hover:bg-subtle hover:text-inkPrimary'
@@ -35,7 +53,7 @@ export default function RoleNavigationSection({ item, onNavigate }) {
       >
         <span className="flex items-center gap-3">
           <svg
-            className="w-[18px] h-[18px] text-inkMuted"
+            className="w-[18px] h-[18px] text-inkMuted shrink-0"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
@@ -48,12 +66,12 @@ export default function RoleNavigationSection({ item, onNavigate }) {
             <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
             <path d="M16 3.13a4 4 0 0 1 0 7.75" />
           </svg>
-          <span>{item.label}</span>
+          <span className={collapsed ? 'lg:hidden' : ''}>{item.label}</span>
         </span>
         <svg
           className={`chevron w-4 h-4 text-inkMuted transition-transform duration-200 ${
             isOpen ? 'rotate-90' : 'rotate-0'
-          }`}
+          } ${collapsed ? 'lg:hidden' : ''}`}
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
@@ -65,8 +83,8 @@ export default function RoleNavigationSection({ item, onNavigate }) {
 
       <div
         className={`pl-10 pr-2 space-y-1 overflow-hidden transition-all duration-200 ${
-          isOpen ? 'max-h-96 py-1' : 'max-h-0'
-        }`}
+          collapsed ? 'lg:hidden' : ''
+        } ${isOpen ? 'max-h-96 py-1' : 'max-h-0'}`}
       >
         <button
           type="button"
