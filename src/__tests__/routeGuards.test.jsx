@@ -1,11 +1,30 @@
-import { describe, it, expect, afterEach } from 'vitest'
-import { render, screen, cleanup } from '@testing-library/react'
+import { describe, it, expect, afterEach, vi } from 'vitest'
+import { render, screen, cleanup, waitFor } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { AuthContext } from '../core/auth/AuthProvider'
 import AdminProtectedRoute from '../core/auth/AdminProtectedRoute'
 import UserProtectedRoute from '../core/auth/UserProtectedRoute'
+import AppRoutes from '../core/router/AppRoutes'
+import { TenantProvider } from '../tenants/TenantProvider'
+import { ToastProvider } from '../context/ToastContext'
+import { NotificationProvider } from '../context/NotificationContext'
 import { ROLES } from '../constants/roles'
 import { KYC_STATUSES } from '../constants/kycStatus'
+import { PATHS } from '../routes/paths'
+
+vi.mock('../services/notifications/notificationService', async (importOriginal) => {
+  const actual = await importOriginal()
+  return {
+    ...actual,
+    notificationService: {
+      list: vi.fn().mockResolvedValue([]),
+      markAsRead: vi.fn().mockResolvedValue({ ok: true }),
+      markAllRead: vi.fn().mockResolvedValue({ ok: true }),
+      remove: vi.fn().mockResolvedValue({ ok: true }),
+      clearRead: vi.fn().mockResolvedValue({ ok: true }),
+    },
+  }
+})
 
 afterEach(() => {
   cleanup()
@@ -82,5 +101,34 @@ describe('Role & KYC Route Guards', () => {
       '/user/profile'
     )
     expect(screen.getByText('Profile Page')).toBeTruthy()
+  })
+
+  it('renders /user/notifications in AppRoutes without redirecting away', async () => {
+    render(
+      <TenantProvider>
+        <ToastProvider>
+          <AuthContext.Provider
+            value={{
+              isAuthenticated: true,
+              isAdmin: false,
+              isKycUnlocked: true,
+              role: ROLES.RT,
+              kycStatus: KYC_STATUSES.APPROVED,
+              user: { id: '207', name: 'Test Retailer', role: ROLES.RT },
+            }}
+          >
+            <NotificationProvider>
+              <MemoryRouter initialEntries={[PATHS.USER_NOTIFICATIONS]}>
+                <AppRoutes />
+              </MemoryRouter>
+            </NotificationProvider>
+          </AuthContext.Provider>
+        </ToastProvider>
+      </TenantProvider>
+    )
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Notifications' })).toBeTruthy()
+    })
   })
 })

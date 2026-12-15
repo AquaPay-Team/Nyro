@@ -500,7 +500,7 @@ export default function AppRoutes({
             }
           />
           <Route
-            path="notifications"
+            path={PATHS.USER_NOTIFICATIONS}
             element={
               <ErrorBoundary name="UserNotificationsBoundary">
                 <Suspense fallback={<ReportPageSkeleton />}>
