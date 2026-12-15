@@ -5,6 +5,7 @@ import RoleNavigationSection from './RoleNavigationSection'
 import { adminNavigationConfig, userNavigationConfig } from '../../config/roleNavigation'
 import { useTenant } from '../../tenants/TenantProvider'
 import { useNotifications } from '../../hooks/useNotifications'
+import { usePortalServices } from '../../hooks/usePortalServices'
 import { PATHS } from '../../routes/paths'
 
 export default function Sidebar({
@@ -22,6 +23,7 @@ export default function Sidebar({
   const location = useLocation()
   const navigate = useNavigate()
   const { isFeatureEnabled } = useTenant()
+  const { isPortalServiceEnabled } = usePortalServices()
 
   const navTree = useMemo(() => {
     const rawTree = portalMode === 'admin' ? adminNavigationConfig : userNavigationConfig
@@ -30,12 +32,14 @@ export default function Sidebar({
       .map((item) => {
         if (item.type !== 'submenu') return item
         const enabledItems = (item.items || []).filter(
-          (sub) => !sub.featureKey || isFeatureEnabled(sub.featureKey)
+          (sub) =>
+            (!sub.featureKey || isFeatureEnabled(sub.featureKey)) &&
+            (portalMode === 'admin' || !sub.portalCode || isPortalServiceEnabled(sub.portalCode)),
         )
         return { ...item, items: enabledItems }
       })
       .filter((item) => item.type !== 'submenu' || item.items.length > 0)
-  }, [portalMode, isFeatureEnabled])
+  }, [portalMode, isFeatureEnabled, isPortalServiceEnabled])
 
   const [openSubmenu, setOpenSubmenu] = useState('sub-fund')
   const { unreadCount } = useNotifications()

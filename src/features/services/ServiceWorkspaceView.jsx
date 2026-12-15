@@ -4,6 +4,7 @@ import { ArrowLeft } from 'lucide-react'
 import { SERVICE_CATALOG } from './serviceCatalog'
 import { PATHS } from '../../routes/paths'
 import { useTenant } from '../../tenants/TenantProvider'
+import { usePortalServices } from '../../hooks/usePortalServices'
 import BbpsCreditCardPanel from './components/BbpsCreditCardPanel'
 
 /**
@@ -14,6 +15,7 @@ export default function ServiceWorkspaceView({ onSubmitEntry, onShowToast }) {
   const { serviceSlug } = useParams()
   const navigate = useNavigate()
   const { isFeatureEnabled } = useTenant()
+  const { isPortalServiceEnabled } = usePortalServices()
 
   const service = SERVICE_CATALOG[serviceSlug]
 
@@ -61,6 +63,24 @@ export default function ServiceWorkspaceView({ onSubmitEntry, onShowToast }) {
         <p className="text-xs text-inkMuted">
           {service.name} is disabled by the active white-label configuration.
         </p>
+      </div>
+    )
+  }
+
+  if (service.portalCode && !isPortalServiceEnabled(service.portalCode)) {
+    return (
+      <div className="bg-surface border border-borderDefault rounded-2xl p-8 text-center space-y-3">
+        <h2 className="text-base font-bold text-inkPrimary">Service Disabled by Admin</h2>
+        <p className="text-xs text-inkMuted">
+          {service.name} is currently turned off in Service Manager.
+        </p>
+        <button
+          type="button"
+          onClick={() => navigate(PATHS.USER_DASHBOARD)}
+          className="px-4 py-2 rounded-lg text-white text-xs font-semibold btn-brand cursor-pointer"
+        >
+          Back to Dashboard
+        </button>
       </div>
     )
   }

@@ -1,11 +1,15 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import ServiceWorkspaceView from '../features/services/ServiceWorkspaceView'
 import BbpsBillPaymentPage from '../features/services/BbpsBillPaymentPage'
+import ServicesSection from '../features/dashboard/ServicesSection'
+import Sidebar from '../components/layout/Sidebar'
 import { userNavigationConfig } from '../config/roleNavigation'
 import { services as dashboardServices } from '../data/dashboardData'
 import { bbpsService } from '../services/services/bbpsService'
+import { portalMasterService } from '../services/admin/portalMasterService'
 
 vi.mock('../services/services/bbpsService', () => ({
   bbpsService: {
@@ -18,6 +22,7 @@ vi.mock('../services/services/bbpsService', () => ({
 afterEach(() => {
   cleanup()
   vi.clearAllMocks()
+  window.localStorage.clear()
 })
 
 describe('ServiceWorkspaceView', () => {
@@ -196,6 +201,43 @@ describe('ServiceWorkspaceView', () => {
     expect(await screen.findByText(/Transaction SUCCESS/i)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Done' }))
     await waitFor(() => {
+      expect(screen.getByText('BBPS Services')).toBeTruthy()
+    })
+  })
+
+  it('hides and blocks disabled Admin Service Manager services across User Sidebar, Dashboard, and Workspace', async () => {
+    await portalMasterService.toggleService(7, false)
+    const qc = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+
+    render(
+      <QueryClientProvider client={qc}>
+        <MemoryRouter initialEntries={['/user/services/bbps']}>
+          <Sidebar portalMode="user" sidebarOpen />
+          <ServicesSection onOpenModal={vi.fn()} onShowToast={vi.fn()} />
+          <Routes>
+            <Route
+              path="/user/services/:serviceSlug"
+              element={<ServiceWorkspaceView onSubmitEntry={vi.fn()} onShowToast={vi.fn()} />}
+            />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+
+    expect(screen.queryByRole('button', { name: 'BBPS' })).toBeNull()
+    expect(screen.queryByText('Credit card bill fetch and instant BBPS bill payments')).toBeNull()
+    expect(screen.getByText('Service Disabled by Admin')).toBeTruthy()
+    expect(screen.getByText('BBPS is currently turned off in Service Manager.')).toBeTruthy()
+    expect(screen.getAllByText('Payout').length).toBeGreaterThan(0)
+
+    await portalMasterService.toggleService(7, true)
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'BBPS' })).toBeTruthy()
+      expect(
+        screen.getAllByText('Credit card bill fetch and instant BBPS bill payments').length,
+      ).toBeGreaterThan(0)
       expect(screen.getByText('BBPS Services')).toBeTruthy()
     })
   })

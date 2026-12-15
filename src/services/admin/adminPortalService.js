@@ -1,4 +1,5 @@
-import { apiClient } from '../../core/http/apiClient'
+import { apiClient, isBackendConfigured, tokenStorage } from '../../core/http/apiClient'
+import { portalMasterService } from './portalMasterService'
 
 /**
  * Production Admin Portal API Service
@@ -61,20 +62,38 @@ export const adminPortalService = {
     return res?.data || res
   },
 
-  async getServices() {
-    try {
-      const res = await apiClient.get('/admin/master/services')
-      const data = res?.data || res
-      return Array.isArray(data) ? data : data?.items || []
-    } catch (err) {
-      if (err?.status === 404) return []
-      throw err
+  async getServices({ sync = false } = {}) {
+    if (!sync && isBackendConfigured() && tokenStorage.getToken()) {
+      try {
+        const res = await apiClient.get('/admin/master/services')
+        const data = res?.data || res
+        const items = Array.isArray(data) ? data : data?.items || []
+        if (items.length > 0) {
+          return portalMasterService.applyRemoteStatuses(items)
+        }
+      } catch {
+        // Fallback to frontend-only DigiPhonePay endpoint when backend is unavailable
+      }
     }
+
+    const list = await portalMasterService.listServices({ sync })
+    if (sync && isBackendConfigured() && tokenStorage.getToken()) {
+      apiClient
+        .get('/admin/master/services', { params: { sync: '1' } })
+        .catch(() => null)
+    }
+    return list
   },
 
   async toggleService(id, active) {
-    const res = await apiClient.patch(`/admin/master/services/${id}`, { active })
-    return res?.data || res
+    const result = await portalMasterService.toggleService(id, active)
+    if (isBackendConfigured() && tokenStorage.getToken()) {
+      apiClient
+        .patch(`/admin/master/services/${id}`, { active })
+        .then(() => portalMasterService.markOverrideSynced(id))
+        .catch(() => null)
+    }
+    return result
   },
 
   async getSchemes() {

@@ -207,6 +207,42 @@ describe('KycVerificationPage', () => {
     openSpy.mockRestore()
   })
 
+  it('automatically syncs Step 2 Aadhaar status when returning focus to the KYC tab', async () => {
+    const statusSpy = vi.spyOn(kycApi, 'getAadhaarStatus').mockResolvedValueOnce({
+      status: 'verified',
+      aadhaar: {
+        verifiedName: 'KARAN GEHLOT',
+        maskedIdentifier: '•••• •••• 7788',
+      },
+    })
+    const onChangeMock = vi.fn()
+    const onCompleteMock = vi.fn()
+
+    render(
+      <Step2AadhaarAuth
+        formData={{ fullName: 'Karan Gehlot', aadhaarVerified: false }}
+        onChange={onChangeMock}
+        onStepComplete={onCompleteMock}
+      />,
+    )
+
+    expect(statusSpy).not.toHaveBeenCalled()
+    window.dispatchEvent(new Event('focus'))
+
+    await waitFor(() => {
+      expect(onChangeMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          aadhaarVerified: true,
+          aadhaarVerifiedName: 'KARAN GEHLOT',
+          aadhaarMasked: '•••• •••• 7788',
+        }),
+      )
+      expect(onCompleteMock).toHaveBeenCalledWith(2, false)
+    })
+
+    statusSpy.mockRestore()
+  })
+
   it('surfaces backend PAN error code messages clearly and accepts verified reordered names from backend', async () => {
     const panSpy = vi.spyOn(kycApi, 'verifyPan').mockRejectedValueOnce({
       response: {

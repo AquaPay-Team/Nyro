@@ -104,6 +104,60 @@ describe('Admin Master & Fund Modules', () => {
     expect(screen.queryByText('Payout')).toBeNull()
   })
 
+  it('displays DigiPhonePay portal service code, label, type, and value and supports Sync Portal', async () => {
+    const getSpy = vi
+      .spyOn(adminPortalService, 'getServices')
+      .mockResolvedValueOnce([
+        {
+          id: 1,
+          name: 'Domestic Remittance',
+          type: 'service',
+          label: 'domestic-remittance',
+          code: 'domesticrem',
+          value: '0',
+          category: 'Disbursement',
+          enabled: false,
+          updatedAt: '2026-12-15T09:19:52.000000Z',
+        },
+        {
+          id: 23,
+          name: 'qr_image',
+          type: 'qr',
+          label: 'QR Image',
+          code: 'qr_image',
+          value: 'QRRuPayUPI_1796619351_6b163c57dbf39.jpeg',
+          category: 'QR Config',
+          enabled: true,
+          updatedAt: '2026-12-07T04:55:51.000000Z',
+        },
+      ])
+      .mockResolvedValueOnce([
+        {
+          id: 1,
+          name: 'Domestic Remittance',
+          type: 'service',
+          label: 'domestic-remittance',
+          code: 'domesticrem',
+          value: '1',
+          category: 'Disbursement',
+          enabled: true,
+          updatedAt: '2026-12-15T10:00:00.000000Z',
+        },
+      ])
+
+    render(<AdminServiceManagerPage />)
+
+    expect(await screen.findByText('Domestic Remittance')).toBeTruthy()
+    expect(screen.getByText('domesticrem')).toBeTruthy()
+    expect(screen.getByText('domestic-remittance')).toBeTruthy()
+    expect(screen.getByText(/QRRuPayUPI_1796619351_6b163c57dbf39\.jpeg/)).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sync Portal' }))
+    await waitFor(() => {
+      expect(getSpy).toHaveBeenLastCalledWith({ sync: true })
+    })
+  })
+
   it('renders AdminSliderMasterPage with Rupay UPI QR upload dropzone', () => {
     render(<AdminSliderMasterPage />)
 

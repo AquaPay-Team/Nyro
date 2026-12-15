@@ -10,6 +10,7 @@ import AppRoutes from './core/router/AppRoutes'
 import { useAuth } from './core/auth/AuthProvider'
 import { useTheme } from './hooks/useTheme'
 import { useToast } from './hooks/useToast'
+import { usePortalServices } from './hooks/usePortalServices'
 import { useTenant } from './tenants/TenantProvider'
 import { getPortalBasePath, isAdminRole, normalizeRole } from './constants/roles'
 import { isKycUnlocked } from './constants/kycStatus'
@@ -26,13 +27,32 @@ import { FullAppSkeleton } from './components/common/SkeletonLoaders'
 const ServiceModal = lazy(() => import('./features/transactions/ServiceModal'))
 const RupayUpiModal = lazy(() => import('./features/wallet/RupayUpiModal'))
 
+const SERVICE_MODAL_PORTAL_CODES = {
+  'Add Money': 'addmoney',
+  Payout: 'upipayout',
+  BBPS: 'bbps',
+  'Offline Credit Card': 'creditcard',
+  'Credit Card': 'creditcard',
+  'Rupay UPI Load': 'rupayqr',
+}
+
 export default function App() {
   const navigate = useNavigate()
   const { user: authUser, isAuthenticated, isAdmin, role, logout } = useAuth()
   const activeUser = authUser || { id: '', name: 'Merchant', role: role || 'RT' }
   const { isDark, toggleTheme } = useTheme()
   const { toast, showToast } = useToast()
+  const { isPortalServiceEnabled } = usePortalServices()
   const { tenant } = useTenant()
+
+  const handleOpenServiceModal = (svcName) => {
+    const code = SERVICE_MODAL_PORTAL_CODES[svcName]
+    if (code && !isPortalServiceEnabled(code)) {
+      showToast(`${svcName} is currently disabled by Admin.`)
+      return
+    }
+    setModalService(svcName)
+  }
 
   const [currentReport, setCurrentReport] = useState({
     id: 'rep-all',
@@ -131,12 +151,16 @@ export default function App() {
         <BalanceCards
           onAction={(card) => {
             if (card.serviceModal === 'Rupay UPI Load') {
+              if (!isPortalServiceEnabled('rupayqr')) {
+                showToast('Rupay UPI Load is currently disabled by Admin.')
+                return
+              }
               setIsRupayModalOpen(true)
             } else {
-              setModalService(card.serviceModal)
+              handleOpenServiceModal(card.serviceModal)
             }
           }}
-          onTransfer={() => setModalService('Payout')}
+          onTransfer={() => handleOpenServiceModal('Payout')}
           onShowToast={showToast}
         />
       </ErrorBoundary>
@@ -145,6 +169,11 @@ export default function App() {
       <ErrorBoundary name="ServicesBoundary">
         <ServicesSection
           onOpenModal={(svcName) => {
+            const code = SERVICE_MODAL_PORTAL_CODES[svcName]
+            if (code && !isPortalServiceEnabled(code)) {
+              showToast(`${svcName} is currently disabled by Admin.`)
+              return
+            }
             const slug = SERVICE_NAME_TO_ROUTE_SLUG[svcName]
             if (slug) {
               navigate(`/user/services/${slug}`)
@@ -231,7 +260,7 @@ export default function App() {
         transactions={txnList}
         dashboardContent={dashboardContent}
         onSimulateTransaction={handleCreateTransaction}
-        onOpenModal={(svc) => setModalService(svc)}
+        onOpenModal={handleOpenServiceModal}
         onShowToast={showToast}
         onLoginSuccess={(loggedUser) => {
           const resolvedRole = normalizeRole(
