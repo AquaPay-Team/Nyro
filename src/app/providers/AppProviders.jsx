@@ -5,6 +5,7 @@ import { TenantProvider } from '../../tenants/TenantProvider'
 import { AuthProvider } from '../../core/auth/AuthProvider'
 import { ThemeProvider } from '../../context/ThemeContext'
 import { ToastProvider } from '../../context/ToastContext'
+import { NotificationProvider } from '../../context/NotificationContext'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -33,8 +34,10 @@ export default function AppProviders({ children }) {
           <ThemeProvider>
             <ToastProvider>
               <AuthProvider>
-                {children}
-                <Toaster position="top-right" richColors />
+                <NotificationProvider>
+                  {children}
+                  <Toaster position="top-right" richColors />
+                </NotificationProvider>
               </AuthProvider>
             </ToastProvider>
           </ThemeProvider>

@@ -49,6 +49,9 @@ const AdminMasterRegistryPage = lazy(() =>
 const AdminFundConsolePage = lazy(() =>
   import('../../features/admin/fund/AdminFundConsolePage'),
 )
+const NotificationsPage = lazy(() =>
+  import('../../features/notifications/NotificationsPage'),
+)
 
 function RootRedirect() {
   const { isAuthenticated, role } = useAuth()
@@ -429,6 +432,16 @@ export default function AppRoutes({
               </ErrorBoundary>
             }
           />
+          <Route
+            path="notifications"
+            element={
+              <ErrorBoundary name="AdminNotificationsBoundary">
+                <Suspense fallback={<ReportPageSkeleton />}>
+                  <NotificationsPage portalMode="admin" />
+                </Suspense>
+              </ErrorBoundary>
+            }
+          />
         </Route>
       </Route>
 
@@ -492,6 +505,16 @@ export default function AppRoutes({
               <ErrorBoundary name="SettingsBoundary">
                 <Suspense fallback={<ProfilePageSkeleton />}>
                   <SettingsPage />
+                </Suspense>
+              </ErrorBoundary>
+            }
+          />
+          <Route
+            path={PATHS.USER_NOTIFICATIONS}
+            element={
+              <ErrorBoundary name="UserNotificationsBoundary">
+                <Suspense fallback={<ReportPageSkeleton />}>
+                  <NotificationsPage portalMode="user" />
                 </Suspense>
               </ErrorBoundary>
             }
