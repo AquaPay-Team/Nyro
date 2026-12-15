@@ -54,7 +54,7 @@ export const navigationConfig = [
       { id: 'svc-bbps', label: 'BBPS', action: 'modal', service: 'BBPS' },
       { id: 'svc-cc', label: 'Offline Credit Card', action: 'modal', service: 'Offline Credit Card' },
       { id: 'svc-cms', label: 'CMS', action: 'modal', service: 'CMS' },
-      { id: 'svc-abps', label: 'ABPS', action: 'modal', service: 'ABPS' },
+      { id: 'svc-aeps', label: 'AEPS', action: 'modal', service: 'AEPS' },
     ],
   },
   {
@@ -176,12 +176,12 @@ export const services = [
     color: '#0F1E3D',
   },
   {
-    id: 'abps',
-    name: 'ABPS',
+    id: 'aeps',
+    name: 'AEPS',
     description: 'Direct benefit transfer & Aadhaar-linked payments',
     actionName: 'Aadhaar Transfer',
     category: 'Govt & DBT',
-    icon: 'abps',
+    icon: 'aeps',
     color: '#3b56a9',
   },
 ]

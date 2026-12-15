@@ -8,7 +8,7 @@ import BbpsCreditCardPanel from './components/BbpsCreditCardPanel'
 
 /**
  * Dedicated routed Service Workspace covering BBPS, Offline Credit Card,
- * CMS, and ABPS using a unified data-driven schema.
+ * CMS, and AEPS using a unified data-driven schema.
  */
 export default function ServiceWorkspaceView({ onSubmitEntry, onShowToast }) {
   const { serviceSlug } = useParams()
@@ -230,9 +230,9 @@ export default function ServiceWorkspaceView({ onSubmitEntry, onShowToast }) {
                     key={preset}
                     type="button"
                     onClick={() => setAmount(preset)}
-origi                    className={`px-3 py-1 rounded-lg text-xs font-semibold border cursor-pointer transition-colors ${String(amount) === preset
-                        ? 'bg-brandTint text-brand border-brand'
-                        : 'bg-subtle text-inkSecondary border-borderDefault hover:text-inkPrimary'
+                    className={`px-3 py-1 rounded-lg text-xs font-semibold border cursor-pointer transition-colors ${String(amount) === preset
+                      ? 'bg-brandTint text-brand border-brand'
+                      : 'bg-subtle text-inkSecondary border-borderDefault hover:text-inkPrimary'
                       }`}
                   >
                     ₹{Number(preset).toLocaleString('en-IN')}

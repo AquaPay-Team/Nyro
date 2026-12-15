@@ -141,14 +141,14 @@ describe('Frontend Audit Security & Regression Suite', () => {
 
   it('FE-006 & FE-025: TransferReturnView resolves loading spinner into empty state with module heading', async () => {
     vi.spyOn(walletService, 'getTransferReturns').mockResolvedValue({ items: [] })
-    render(<TransferReturnView onBackToDashboard={() => {}} onShowToast={() => {}} />)
+    render(<TransferReturnView onBackToDashboard={() => { }} onShowToast={() => { }} />)
     expect(screen.getByRole('heading', { name: 'Transfer Return Report' })).toBeTruthy()
     expect(await screen.findByText('No transfer return records found')).toBeTruthy()
   })
 
   it('FE-010: RupayUpiView renders Admin UPI QR (Karan Gehlot / karangehlot5686-1@okicici), omits Name/Mobile/QR Vendor, and validates Amount, UTR, and Slip', async () => {
     const onSubmitEntry = vi.fn()
-    render(<RupayUpiView onBackToDashboard={() => {}} onSubmitEntry={onSubmitEntry} onShowToast={() => {}} />)
+    render(<RupayUpiView onBackToDashboard={() => { }} onSubmitEntry={onSubmitEntry} onShowToast={() => { }} />)
     expect(screen.getByRole('heading', { level: 1, name: 'Rupay UPI Load Request' })).toBeTruthy()
     expect(document.querySelector('input[name="name"]')).toBeNull()
     expect(document.querySelector('input[name="mobile"]')).toBeNull()
@@ -168,14 +168,14 @@ describe('Frontend Audit Security & Regression Suite', () => {
     expect(onSubmitEntry).not.toHaveBeenCalled()
   })
 
-  it('FE-020: ServiceWorkspaceView validates 12-digit Aadhaar format on ABPS', () => {
+  it('FE-020: ServiceWorkspaceView validates 12-digit Aadhaar format on AEPS', () => {
     const onSubmitEntry = vi.fn()
     render(
-      <MemoryRouter initialEntries={['/user/services/abps']}>
+      <MemoryRouter initialEntries={['/user/services/aeps']}>
         <Routes>
           <Route
             path="/user/services/:serviceSlug"
-            element={<ServiceWorkspaceView onSubmitEntry={onSubmitEntry} onShowToast={() => {}} />}
+            element={<ServiceWorkspaceView onSubmitEntry={onSubmitEntry} onShowToast={() => { }} />}
           />
         </Routes>
       </MemoryRouter>,
@@ -184,7 +184,7 @@ describe('Frontend Audit Security & Regression Suite', () => {
     fireEvent.change(screen.getByPlaceholderText('12-digit Aadhaar'), {
       target: { value: '12345' },
     })
-    fireEvent.click(screen.getByRole('button', { name: 'Process ABPS' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Process AEPS' }))
     expect(screen.getByText('Beneficiary Aadhaar Number must be a 12-digit number.')).toBeTruthy()
     expect(onSubmitEntry).not.toHaveBeenCalled()
   })

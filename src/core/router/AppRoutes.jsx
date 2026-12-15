@@ -19,7 +19,6 @@ import {
 const LoginPage = lazy(() => import('../../features/auth/LoginPage'))
 const ProfilePage = lazy(() => import('../../features/profile/ProfilePage'))
 const UserProfile = lazy(() => import('../../features/users/pages/UserProfile'))
-const SettingsPage = lazy(() => import('../../features/profile/SettingsPage'))
 const RupayUpiView = lazy(() => import('../../features/wallet/RupayUpiView'))
 const TransferReturnView = lazy(() => import('../../features/wallet/TransferReturnView'))
 const AddMoneyView = lazy(() => import('../../features/services/AddMoneyView'))
@@ -500,17 +499,7 @@ export default function AppRoutes({
             }
           />
           <Route
-            path={PATHS.USER_SETTINGS}
-            element={
-              <ErrorBoundary name="SettingsBoundary">
-                <Suspense fallback={<ProfilePageSkeleton />}>
-                  <SettingsPage />
-                </Suspense>
-              </ErrorBoundary>
-            }
-          />
-          <Route
-            path={PATHS.USER_NOTIFICATIONS}
+            path="notifications"
             element={
               <ErrorBoundary name="UserNotificationsBoundary">
                 <Suspense fallback={<ReportPageSkeleton />}>

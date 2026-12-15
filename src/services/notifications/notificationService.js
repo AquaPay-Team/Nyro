@@ -5,7 +5,9 @@ export const NOTIFICATION_CATEGORIES = [
   { id: 'wallet', label: 'Wallet & UPI' },
   { id: 'settlement', label: 'Settlements' },
   { id: 'payout', label: 'Payouts' },
+  { id: 'bbps', label: 'BBPS & Services' },
   { id: 'kyc', label: 'KYC & Compliance' },
+  { id: 'user', label: 'Users & Onboarding' },
   { id: 'security', label: 'Security & System' },
 ]
 

@@ -148,7 +148,7 @@ export const userNavigationConfig = [
       { id: 'svc-bbps', label: 'BBPS', action: 'route', path: '/user/services/bbps', featureKey: 'enableBilling' },
       { id: 'svc-cc', label: 'Offline Credit Card', action: 'route', path: '/user/services/offline-cc', featureKey: 'enableBilling' },
       { id: 'svc-cms', label: 'CMS', action: 'route', path: '/user/services/cms' },
-      { id: 'svc-abps', label: 'ABPS', action: 'route', path: '/user/services/abps' },
+      { id: 'svc-aeps', label: 'AEPS', action: 'route', path: '/user/services/aeps' },
     ],
   },
   {
@@ -166,12 +166,5 @@ export const userNavigationConfig = [
     icon: 'statement',
     featureKey: 'enableSettlementLedger',
     items: buildStatementSubmenuItems(PATHS.USER_STATEMENT, 'stmt'),
-  },
-  {
-    type: 'link',
-    id: 'settings',
-    label: 'Settings',
-    icon: 'settings',
-    path: PATHS.USER_SETTINGS,
   },
 ]
