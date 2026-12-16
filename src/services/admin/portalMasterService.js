@@ -1,6 +1,5 @@
 import { tokenStorage } from '../../core/http/apiClient'
 
-const DEFAULT_PORTAL_BASE_URL = 'https://digiphonepay.com/public/api'
 const OVERRIDES_STORAGE_KEY = 'nyro_portal_service_overrides'
 const CACHE_STORAGE_KEY = 'nyro_portal_services_cache'
 export const PORTAL_SERVICES_UPDATED_EVENT = 'nyro:portal-services-updated'
@@ -19,36 +18,54 @@ const PORTAL_SERVICE_ID_TO_CODE = Object.freeze({
 
 let inflightListPromise = null
 
-function getPortalCredentials() {
-  const baseUrl = String(
-    import.meta.env.VITE_PORTAL_BASE_URL ||
-      import.meta.env.VITE_BBPS_BASE_URL ||
-      DEFAULT_PORTAL_BASE_URL,
-  )
+function cleanEnvValue(value) {
+  return String(value || '')
     .trim()
     .replace(/^['"]+|['"]+$/g, '')
-    .replace(/\/+$/, '')
+}
+
+function resolvePortalMasterUrl() {
+  const endpoint = cleanEnvValue(import.meta.env.VITE_PORTAL_MASTER_ENDPOINT)
+  const baseUrl = cleanEnvValue(
+    import.meta.env.VITE_PORTAL_BASE_URL ||
+      import.meta.env.VITE_DIGIPHONE_BASE_URL ||
+      import.meta.env.VITE_BBPS_BASE_URL,
+  ).replace(/\/+$/, '')
+
+  if (!endpoint) return ''
+  if (/^https?:\/\//i.test(endpoint)) return endpoint
+  if (!baseUrl) return ''
+  const normalizedPath = endpoint.startsWith('/') ? endpoint : `/${endpoint}`
+  return `${baseUrl}${normalizedPath}`
+}
+
+function getPortalCredentials() {
+  const url = resolvePortalMasterUrl()
 
   const storedUser = tokenStorage.getUser()
   const sessionToken =
     storedUser?.authProvider === 'digiphonepay' ? tokenStorage.getToken() || '' : ''
 
-  const token = String(
+  const token = cleanEnvValue(
     import.meta.env.VITE_PORTAL_TOKEN ||
       import.meta.env.VITE_BBPS_TOKEN ||
       sessionToken ||
       '',
   )
-    .trim()
-    .replace(/^['"]+|['"]+$/g, '')
     .replace(/^Bearer\s+/i, '')
     .trim()
 
-  return { baseUrl, token }
+  return { url, token }
 }
 
 function getPortalConfig() {
-  const { baseUrl, token } = getPortalCredentials()
+  const { url, token } = getPortalCredentials()
+
+  if (!url) {
+    throw new Error(
+      'Portal endpoint is not configured. Set VITE_PORTAL_MASTER_ENDPOINT in your .env.local file.',
+    )
+  }
 
   if (!token) {
     throw new Error(
@@ -56,7 +73,7 @@ function getPortalConfig() {
     )
   }
 
-  return { baseUrl, token }
+  return { url, token }
 }
 
 function isUpstreamFailure(payload, httpOk) {
@@ -172,9 +189,8 @@ function emitPortalServicesUpdated() {
   }
 }
 
-async function callPortalMaster({ path = '/master/portal', formFields = { type: 'list' } } = {}) {
-  const { baseUrl, token } = getPortalConfig()
-  const url = `${baseUrl}${path}`
+async function callPortalMaster({ formFields = { type: 'list' } } = {}) {
+  const { url, token } = getPortalConfig()
 
   const formData = new FormData()
   Object.entries(formFields || {}).forEach(([key, value]) => {
@@ -196,7 +212,7 @@ async function callPortalMaster({ path = '/master/portal', formFields = { type: 
     })
     rawText = await response.text()
   } catch {
-    throw new Error('Unable to reach DigiPhonePay portal service right now.')
+    throw new Error('Unable to reach portal service right now.')
   }
 
   let payload = {}
@@ -228,12 +244,13 @@ async function callPortalMaster({ path = '/master/portal', formFields = { type: 
 }
 
 /**
- * Frontend-only DigiPhonePay Portal Master API helper for Service Manager testing.
- * Directly calls POST /master/portal (type=list) and filters to allowed service IDs.
+ * Frontend-only Portal Master API helper for Service Manager testing.
+ * Reads endpoint configuration from .env.local and filters to allowed service IDs.
  */
 export const portalMasterService = {
   hasPortalToken() {
-    return Boolean(getPortalCredentials().token)
+    const { url, token } = getPortalCredentials()
+    return Boolean(url && token)
   },
 
   hasCachedServices() {
@@ -354,7 +371,6 @@ export const portalMasterService = {
     }
 
     const payload = await callPortalMaster({
-      path: '/master/portal',
       formFields: { type: 'list' },
     })
 

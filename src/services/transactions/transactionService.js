@@ -1,4 +1,4 @@
-import { apiClient } from '../../core/http/apiClient'
+import { apiClient, tokenStorage } from '../../core/http/apiClient'
 
 /**
  * Production Transaction & Ledger Service
@@ -6,6 +6,9 @@ import { apiClient } from '../../core/http/apiClient'
  */
 export const transactionService = {
   async list({ page = 1, limit = 20, status = 'All', search = '' } = {}) {
+    if (tokenStorage.getUser()?.authProvider === 'digiphonepay') {
+      return { items: [], total: 0, page, limit }
+    }
     try {
       const res = await apiClient.get('/transactions', {
         params: {

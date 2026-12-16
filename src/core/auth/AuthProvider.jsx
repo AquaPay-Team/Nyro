@@ -106,8 +106,11 @@ export function AuthProvider({ children }) {
     [user?.kyc?.status, user?.kyc_status, user?.kycStatus]
   )
   const kycVerified = useMemo(
-    () => isAdminRole(currentRole) || isKycUnlocked(kycStatus),
-    [currentRole, kycStatus]
+    () =>
+      isAdminRole(currentRole) ||
+      user?.authProvider === 'digiphonepay' ||
+      isKycUnlocked(kycStatus),
+    [currentRole, user?.authProvider, kycStatus]
   )
   const permissions = useMemo(() => resolvePermissionsForUser(user), [user])
 

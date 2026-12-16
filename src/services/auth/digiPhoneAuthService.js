@@ -2,18 +2,34 @@ import { ROLES } from '../../constants/roles'
 import { KYC_STATUSES } from '../../constants/kycStatus'
 import { tokenStorage } from '../../core/http/apiClient'
 
-const DEFAULT_DIGIPHONE_BASE_URL = 'https://digiphonepay.com/public/api'
-
-function getDigiPhoneBaseUrl() {
-  return String(
-    import.meta.env.VITE_DIGIPHONE_BASE_URL ||
-      import.meta.env.VITE_PORTAL_BASE_URL ||
-      import.meta.env.VITE_BBPS_BASE_URL ||
-      DEFAULT_DIGIPHONE_BASE_URL,
-  )
+function cleanEnvValue(value) {
+  return String(value || '')
     .trim()
     .replace(/^['"]+|['"]+$/g, '')
-    .replace(/\/+$/, '')
+}
+
+function resolveLoginUrl() {
+  const endpoint = cleanEnvValue(import.meta.env.VITE_AUTH_LOGIN_ENDPOINT)
+  const baseUrl = cleanEnvValue(
+    import.meta.env.VITE_DIGIPHONE_BASE_URL ||
+      import.meta.env.VITE_PORTAL_BASE_URL ||
+      import.meta.env.VITE_BBPS_BASE_URL,
+  ).replace(/\/+$/, '')
+
+  if (!endpoint) {
+    throw new Error('Login endpoint is not configured. Set VITE_AUTH_LOGIN_ENDPOINT in .env.local.')
+  }
+
+  if (/^https?:\/\//i.test(endpoint)) {
+    return endpoint
+  }
+
+  if (!baseUrl) {
+    throw new Error('Provider base URL is not configured in .env.local.')
+  }
+
+  const normalizedPath = endpoint.startsWith('/') ? endpoint : `/${endpoint}`
+  return `${baseUrl}${normalizedPath}`
 }
 
 function buildRetailerUser({ mobile, payload }) {
@@ -36,7 +52,7 @@ function buildRetailerUser({ mobile, payload }) {
 }
 
 async function postDigiPhoneLoginForm(fields) {
-  const baseUrl = getDigiPhoneBaseUrl()
+  const loginUrl = resolveLoginUrl()
   const formData = new FormData()
   Object.entries(fields || {}).forEach(([key, value]) => {
     if (value !== undefined && value !== null) {
@@ -47,14 +63,14 @@ async function postDigiPhoneLoginForm(fields) {
   let response
   let rawText = ''
   try {
-    response = await fetch(`${baseUrl}/auth/login`, {
+    response = await fetch(loginUrl, {
       method: 'POST',
       headers: { Accept: 'application/json' },
       body: formData,
     })
     rawText = await response.text()
   } catch {
-    throw new Error('Unable to reach DigiPhonePay login service right now.')
+    throw new Error('Unable to reach authentication service right now.')
   }
 
   let payload = {}
@@ -72,8 +88,7 @@ async function postDigiPhoneLoginForm(fields) {
 }
 
 /**
- * Frontend-only DigiPhonePay /auth/login helper (no backend API / no /me call).
- * Logs authenticated users in with the RT (Retailer) role.
+ * Frontend-only authentication helper (env-configured endpoint, RT role, zero backend /api hits).
  */
 export const digiPhoneAuthService = {
   async sendLoginOtp({ mobile, password }) {

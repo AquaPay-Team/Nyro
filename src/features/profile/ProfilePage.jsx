@@ -14,6 +14,7 @@ import { KYC_STATUSES, isKycApproved, isKycRejected, normalizeKycStatus } from '
 import { PATHS } from '../../routes/paths'
 import { userService } from '../../services/users/userService'
 import { fetchBackendUserById, getCurrentUser, updateBackendUser } from '../users/api/usersApi'
+import { isDigiPhoneAuthEnabled } from '../../services/auth/authService'
 
 const buildInitial = (u = {}) => ({
   name: u?.name || '',
@@ -70,9 +71,11 @@ export default function ProfilePage({ onBack }) {
   const [updated, setUpdated] = useState('Today, 09:30 AM')
   const [notice, setNotice] = useState('')
 
-  // Hydrate own profile directly from GET /auth/me when backend is configured
+  // Hydrate own profile directly from DigiPhonePay member/transaction or GET /auth/me
   useEffect(() => {
-    if (inspectedId || !isBackendConfigured()) return undefined
+    const useDigiPhoneProfile =
+      authUser?.authProvider === 'digiphonepay' || isDigiPhoneAuthEnabled()
+    if (inspectedId || (!isBackendConfigured() && !useDigiPhoneProfile)) return undefined
     let cancelled = false
     getCurrentUser()
       .then((fresh) => {
@@ -88,7 +91,7 @@ export default function ProfilePage({ onBack }) {
     return () => {
       cancelled = true
     }
-  }, [inspectedId])
+  }, [inspectedId, authUser?.authProvider])
 
   useEffect(() => {
     if (!inspectedId) {

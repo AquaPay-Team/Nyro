@@ -1,11 +1,21 @@
-import { apiClient } from '../../core/http/apiClient'
+import { apiClient, tokenStorage } from '../../core/http/apiClient'
+import { isDigiPhoneAuthEnabled } from '../auth/authService'
+import { digiPhoneDashboardService } from '../dashboard/digiPhoneDashboardService'
+
+function shouldUseDigiPhoneDashboard() {
+  if (tokenStorage.getUser()?.authProvider === 'digiphonepay') return true
+  return isDigiPhoneAuthEnabled() && digiPhoneDashboardService.hasCredentials()
+}
 
 /**
  * Production Wallet & Financial Reports Service
- * All balances, QR config, settlement plans, and reports come from backend APIs.
+ * All balances, QR config, settlement plans, and reports come from backend or DigiPhonePay APIs.
  */
 export const walletService = {
   async getBalances() {
+    if (shouldUseDigiPhoneDashboard()) {
+      return digiPhoneDashboardService.getBalances()
+    }
     try {
       const res = await apiClient.get('/wallet/balances')
       const data = res?.data || res
@@ -85,6 +95,9 @@ export const walletService = {
   },
 
   async getMetrics() {
+    if (shouldUseDigiPhoneDashboard()) {
+      return digiPhoneDashboardService.getMetrics()
+    }
     try {
       const res = await apiClient.get('/reports/metrics')
       const data = res?.data || res

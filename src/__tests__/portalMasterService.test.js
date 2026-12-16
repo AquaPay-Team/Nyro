@@ -8,8 +8,9 @@ describe('portalMasterService', () => {
     window.localStorage.clear()
   })
 
-  it('calls POST /master/portal with FormData type=list and filters to allowed IDs (1,2,7,8,10,13,29)', async () => {
-    vi.stubEnv('VITE_PORTAL_BASE_URL', 'https://digiphonepay.com/public/api')
+  it('calls env-configured portal endpoint with FormData type=list and filters to allowed IDs (1,2,7,8,10,13,29)', async () => {
+    vi.stubEnv('VITE_PORTAL_BASE_URL', 'https://provider.example.test/api')
+    vi.stubEnv('VITE_PORTAL_MASTER_ENDPOINT', '/portal-endpoint')
     vi.stubEnv('VITE_PORTAL_TOKEN', 'Bearer sample-portal-token')
 
     const fetchMock = vi.fn().mockResolvedValue({
@@ -71,7 +72,7 @@ describe('portalMasterService', () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(1)
     const [url, init] = fetchMock.mock.calls[0]
-    expect(url).toBe('https://digiphonepay.com/public/api/master/portal')
+    expect(url).toBe('https://provider.example.test/api/portal-endpoint')
     expect(init.method).toBe('POST')
     expect(init.headers.Authorization).toBe('Bearer sample-portal-token')
     expect(init.body.get('type')).toBe('list')
@@ -94,6 +95,8 @@ describe('portalMasterService', () => {
   })
 
   it('persists local toggles for testing and clears overrides on sync=true', async () => {
+    vi.stubEnv('VITE_PORTAL_BASE_URL', 'https://provider.example.test/api')
+    vi.stubEnv('VITE_PORTAL_MASTER_ENDPOINT', '/portal-endpoint')
     vi.stubEnv('VITE_BBPS_TOKEN', 'fallback-token')
 
     const fetchMock = vi.fn().mockResolvedValue({
@@ -127,10 +130,15 @@ describe('portalMasterService', () => {
     expect(synced[0].value).toBe('0')
   })
 
-  it('throws clear error when token is missing', async () => {
+  it('throws clear error when token or endpoint is missing', async () => {
+    vi.stubEnv('VITE_PORTAL_BASE_URL', 'https://provider.example.test/api')
+    vi.stubEnv('VITE_PORTAL_MASTER_ENDPOINT', '/portal-endpoint')
     vi.stubEnv('VITE_PORTAL_TOKEN', '')
     vi.stubEnv('VITE_BBPS_TOKEN', '')
 
     await expect(portalMasterService.listServices()).rejects.toThrow(/Portal token is missing/i)
+
+    vi.stubEnv('VITE_PORTAL_MASTER_ENDPOINT', '')
+    await expect(portalMasterService.listServices()).rejects.toThrow(/Portal endpoint is not configured/i)
   })
 })

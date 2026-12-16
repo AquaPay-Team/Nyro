@@ -3,15 +3,17 @@ import { digiPhoneAuthService } from '../services/auth/digiPhoneAuthService'
 import { authService } from '../services/auth/authService'
 import { apiClient, tokenStorage } from '../core/http/apiClient'
 
-describe('digiPhoneAuthService (Frontend-only DigiPhonePay /auth/login with RT role)', () => {
+describe('digiPhoneAuthService (Frontend-only /auth/login with RT role)', () => {
   afterEach(() => {
     vi.restoreAllMocks()
     vi.unstubAllEnvs()
     tokenStorage.clear()
   })
 
-  it('sends OTP via POST /auth/login (FormData: mobile, password, via=otp) without calling backend /api', async () => {
+  it('sends OTP via env-configured login endpoint without calling backend /api', async () => {
     vi.stubEnv('VITE_AUTH_MODE', 'digiphonepay')
+    vi.stubEnv('VITE_DIGIPHONE_BASE_URL', 'https://provider.example.test/api')
+    vi.stubEnv('VITE_AUTH_LOGIN_ENDPOINT', '/auth/login')
     const apiPostSpy = vi.spyOn(apiClient, 'post')
     const apiGetSpy = vi.spyOn(apiClient, 'get')
 
@@ -36,7 +38,7 @@ describe('digiPhoneAuthService (Frontend-only DigiPhonePay /auth/login with RT r
     expect(fetchMock).toHaveBeenCalledTimes(1)
 
     const [url, init] = fetchMock.mock.calls[0]
-    expect(url).toBe('https://digiphonepay.com/public/api/auth/login')
+    expect(url).toBe('https://provider.example.test/api/auth/login')
     expect(init.method).toBe('POST')
     expect(init.body.get('mobile')).toBe('9104202120')
     expect(init.body.get('password')).toBe('secret-password')
@@ -47,8 +49,10 @@ describe('digiPhoneAuthService (Frontend-only DigiPhonePay /auth/login with RT r
     expect(step1.user.role).toBe('RT')
   })
 
-  it('verifies OTP via POST /auth/login (value=otp), returns token + RT role, and skips /me & /logout API hits', async () => {
+  it('verifies OTP, returns token + RT role, and skips /me & /logout API hits', async () => {
     vi.stubEnv('VITE_AUTH_MODE', 'digiphonepay')
+    vi.stubEnv('VITE_DIGIPHONE_BASE_URL', 'https://provider.example.test/api')
+    vi.stubEnv('VITE_AUTH_LOGIN_ENDPOINT', '/auth/login')
     const apiPostSpy = vi.spyOn(apiClient, 'post')
     const apiGetSpy = vi.spyOn(apiClient, 'get')
 
@@ -58,7 +62,7 @@ describe('digiPhoneAuthService (Frontend-only DigiPhonePay /auth/login with RT r
       text: async () =>
         JSON.stringify({
           statuscode: 200,
-          token: '178111|ZxUQdua1P0GksxufsSJELBU1dlzsprPHiwHj6hqLff5f3796',
+          token: '178111|sample-login-token',
           message: 'You are logged in successfully.',
         }),
     })
@@ -72,13 +76,13 @@ describe('digiPhoneAuthService (Frontend-only DigiPhonePay /auth/login with RT r
 
     expect(fetchMock).toHaveBeenCalledTimes(1)
     const [url, init] = fetchMock.mock.calls[0]
-    expect(url).toBe('https://digiphonepay.com/public/api/auth/login')
+    expect(url).toBe('https://provider.example.test/api/auth/login')
     expect(init.body.get('mobile')).toBe('9104202120')
     expect(init.body.get('password')).toBe('secret-password')
     expect(init.body.get('via')).toBe('otp')
     expect(init.body.get('value')).toBe('261911')
 
-    expect(res.token).toBe('178111|ZxUQdua1P0GksxufsSJELBU1dlzsprPHiwHj6hqLff5f3796')
+    expect(res.token).toBe('178111|sample-login-token')
     expect(res.user).toMatchObject({
       mobile: '9104202120',
       role: 'RT',
@@ -87,7 +91,7 @@ describe('digiPhoneAuthService (Frontend-only DigiPhonePay /auth/login with RT r
       kyc_status: 'approved',
       authProvider: 'digiphonepay',
     })
-    expect(tokenStorage.getToken()).toBe('178111|ZxUQdua1P0GksxufsSJELBU1dlzsprPHiwHj6hqLff5f3796')
+    expect(tokenStorage.getToken()).toBe('178111|sample-login-token')
 
     const meUser = await authService.getMe()
     expect(meUser.role).toBe('RT')
