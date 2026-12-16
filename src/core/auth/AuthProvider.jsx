@@ -39,6 +39,11 @@ export function AuthProvider({ children }) {
     const token = tokenStorage.getToken()
     if (!token) return null
 
+    const storedUser = tokenStorage.getUser()
+    if (authService.isDigiPhoneAuthEnabled?.() || storedUser?.authProvider === 'digiphonepay') {
+      return storedUser
+    }
+
     const now = Date.now()
     if (!force && now - lastVerifyRef.current < FOCUS_SYNC_THROTTLE_MS) {
       return null
@@ -126,12 +131,13 @@ export function AuthProvider({ children }) {
     return loggedUser
   }, [])
 
-  const verifyOtp = useCallback(async ({ mobile, otp }) => {
-    const data = await authService.verifyOtp({ mobile, otp })
+  const verifyOtp = useCallback(async ({ mobile, password, otp }) => {
+    const payload = { mobile, otp, ...(password ? { password } : {}) }
+    const data = await authService.verifyOtp(payload)
     const loggedUser = data?.user || data
     setUser(loggedUser)
     setIsAuthenticated(true)
-    return loggedUser
+    return data?.token || data?.accessToken ? { ...data, user: loggedUser } : loggedUser
   }, [])
 
   const logout = useCallback(async () => {

@@ -63,7 +63,8 @@ export const adminPortalService = {
   },
 
   async getServices({ sync = false } = {}) {
-    if (!sync && isBackendConfigured() && tokenStorage.getToken()) {
+    const isDigiPhoneSession = tokenStorage.getUser()?.authProvider === 'digiphonepay'
+    if (!sync && !isDigiPhoneSession && isBackendConfigured() && tokenStorage.getToken()) {
       try {
         const res = await apiClient.get('/admin/master/services')
         const data = res?.data || res
@@ -77,7 +78,7 @@ export const adminPortalService = {
     }
 
     const list = await portalMasterService.listServices({ sync })
-    if (sync && isBackendConfigured() && tokenStorage.getToken()) {
+    if (sync && !isDigiPhoneSession && isBackendConfigured() && tokenStorage.getToken()) {
       apiClient
         .get('/admin/master/services', { params: { sync: '1' } })
         .catch(() => null)
@@ -87,7 +88,8 @@ export const adminPortalService = {
 
   async toggleService(id, active) {
     const result = await portalMasterService.toggleService(id, active)
-    if (isBackendConfigured() && tokenStorage.getToken()) {
+    const isDigiPhoneSession = tokenStorage.getUser()?.authProvider === 'digiphonepay'
+    if (!isDigiPhoneSession && isBackendConfigured() && tokenStorage.getToken()) {
       apiClient
         .patch(`/admin/master/services/${id}`, { active })
         .then(() => portalMasterService.markOverrideSynced(id))

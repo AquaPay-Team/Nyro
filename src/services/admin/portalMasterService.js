@@ -1,3 +1,5 @@
+import { tokenStorage } from '../../core/http/apiClient'
+
 const DEFAULT_PORTAL_BASE_URL = 'https://digiphonepay.com/public/api'
 const OVERRIDES_STORAGE_KEY = 'nyro_portal_service_overrides'
 const CACHE_STORAGE_KEY = 'nyro_portal_services_cache'
@@ -27,8 +29,15 @@ function getPortalCredentials() {
     .replace(/^['"]+|['"]+$/g, '')
     .replace(/\/+$/, '')
 
+  const storedUser = tokenStorage.getUser()
+  const sessionToken =
+    storedUser?.authProvider === 'digiphonepay' ? tokenStorage.getToken() || '' : ''
+
   const token = String(
-    import.meta.env.VITE_PORTAL_TOKEN || import.meta.env.VITE_BBPS_TOKEN || '',
+    import.meta.env.VITE_PORTAL_TOKEN ||
+      import.meta.env.VITE_BBPS_TOKEN ||
+      sessionToken ||
+      '',
   )
     .trim()
     .replace(/^['"]+|['"]+$/g, '')

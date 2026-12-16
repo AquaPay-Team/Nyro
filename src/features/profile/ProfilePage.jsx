@@ -268,14 +268,13 @@ export default function ProfilePage({ onBack }) {
             {roleMeta.name} account &amp; verification settings
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${kycBadgeClass}`}>
-            <i className="size-1.5 rounded-full bg-current" />
+        <div className="flex flex-wrap items-center gap-2"> 
+          {/* <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${kycBadgeClass}`}>
             {kycBadgeText}
-          </span>
-          <span className="rounded-full border border-line bg-panel px-3 py-1 font-mono text-xs text-muted">
+          </span> */}
+          {/* <span className="rounded-full border border-line bg-panel px-3 py-1 font-mono text-xs text-muted">
             ID: #{user.id}
-          </span>
+          </span> */}
           <button
             type="button"
             onClick={handleBackClick}

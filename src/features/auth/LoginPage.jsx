@@ -94,11 +94,17 @@ export default function LoginPage({ onLoginSuccess, initialMode = 'credentials' 
         return
       }
 
-      pendingAuthRef.current = verifiedSession
-      await authService.requestOtp({
-        mobile: verifiedSession.user?.phone || '',
-        email: identifier.trim(),
-      })
+      pendingAuthRef.current = {
+        ...verifiedSession,
+        password,
+        mobile: verifiedSession?.user?.phone || identifier.trim(),
+      }
+      if (!verifiedSession?.otpAlreadySent) {
+        await authService.requestOtp({
+          mobile: verifiedSession.user?.phone || '',
+          email: identifier.trim(),
+        })
+      }
       setIsOtpModalOpen(true)
     } catch (err) {
       setFormError(
@@ -111,8 +117,16 @@ export default function LoginPage({ onLoginSuccess, initialMode = 'credentials' 
 
   const handleResendLoginOtp = async () => {
     try {
+      const pending = pendingAuthRef.current
+      if (pending?.otpAlreadySent) {
+        await authService.authenticateWithMe({
+          identifier: pending?.mobile || String(identifierValue || '').trim(),
+          password: pending?.password,
+        })
+        return
+      }
       await authService.requestOtp({
-        mobile: pendingAuthRef.current?.user?.phone || '',
+        mobile: pending?.user?.phone || '',
         email: String(identifierValue || '').trim(),
       })
     } catch {
@@ -128,10 +142,12 @@ export default function LoginPage({ onLoginSuccess, initialMode = 'credentials' 
       let finalToken = pending?.token
       let finalUser = pending?.user
 
-      const otpRes = await verifyOtp({
-        mobile: finalUser?.phone || '',
+      const otpPayload = {
+        mobile: pending?.mobile || finalUser?.phone || '',
         otp: fullOtp,
-      })
+        ...(pending?.password ? { password: pending.password } : {}),
+      }
+      const otpRes = await verifyOtp(otpPayload)
       if (otpRes?.user) {
         finalUser = otpRes.user
       } else if (otpRes && !finalUser) {
@@ -360,7 +376,7 @@ export default function LoginPage({ onLoginSuccess, initialMode = 'credentials' 
                   htmlFor="login-identifier"
                   className="block text-xs font-semibold text-inkSecondary mb-1.5"
                 >
-                  Merchant Email or ID
+                  Mobile Number / Merchant ID
                 </label>
                 <div className="relative">
                   <svg

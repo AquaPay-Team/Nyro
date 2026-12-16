@@ -30,7 +30,8 @@ export function usePortalServices() {
       }
       lastRemoteSyncRef.current = now
 
-      if (isBackendConfigured() && tokenStorage.getToken()) {
+      const isDigiPhoneSession = tokenStorage.getUser()?.authProvider === 'digiphonepay'
+      if (!isDigiPhoneSession && isBackendConfigured() && tokenStorage.getToken()) {
         try {
           const res = await apiClient.get('/services/portal-status')
           const data = res?.data || res
