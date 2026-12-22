@@ -1,9 +1,3 @@
-import { useState, useEffect } from 'react'
-
-/**
- * Reusable confirmation modal with simulated verification spinner,
- * shared by Customer KYC verification and Bank Account verification.
- */
 export default function ConfirmVerifyModal({
   isOpen,
   title,
@@ -11,38 +5,22 @@ export default function ConfirmVerifyModal({
   summaryTitle,
   summarySubtitle,
   confirmLabel = 'Verify',
+  isSubmitting = false,
   onClose,
   onConfirm,
 }) {
-  const [isVerifying, setIsVerifying] = useState(false)
-
-  useEffect(() => {
-    if (!isOpen) {
-      setIsVerifying(false)
-    }
-  }, [isOpen])
-
   if (!isOpen) return null
-
-  const handleConfirm = () => {
-    setIsVerifying(true)
-    setTimeout(() => {
-      onConfirm?.()
-      setIsVerifying(false)
-    }, 550)
-  }
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F1E3D]/60 backdrop-blur-[2px] p-4">
       <div className="bg-surface border border-borderDefault rounded-2xl max-w-md w-full p-6 shadow-2xl">
-        {/* Header */}
         <div className="flex items-start justify-between gap-3 mb-3">
           <h3 className="text-[18px] font-bold text-[#243C88] dark:text-blue-400 leading-snug">
             {title}
           </h3>
           <button
             type="button"
-            disabled={isVerifying}
+            disabled={isSubmitting}
             onClick={onClose}
             aria-label="Close modal"
             className="text-inkMuted hover:text-inkPrimary p-1 rounded-lg hover:bg-subtle transition-colors cursor-pointer disabled:opacity-50"
@@ -60,7 +38,6 @@ export default function ConfirmVerifyModal({
           </button>
         </div>
 
-        {/* Message */}
         <p className="text-[13.5px] font-medium text-inkPrimary">{message}</p>
 
         {(summaryTitle || summarySubtitle) && (
@@ -74,11 +51,10 @@ export default function ConfirmVerifyModal({
           </div>
         )}
 
-        {/* Actions */}
         <div className="grid grid-cols-2 gap-3 mt-5">
           <button
             type="button"
-            disabled={isVerifying}
+            disabled={isSubmitting}
             onClick={onClose}
             className="py-2.5 px-4 rounded-lg border border-borderDefault bg-surface hover:bg-subtle text-[13px] font-semibold text-[#243C88] dark:text-inkPrimary transition-colors cursor-pointer disabled:opacity-50"
           >
@@ -86,11 +62,11 @@ export default function ConfirmVerifyModal({
           </button>
           <button
             type="button"
-            disabled={isVerifying}
-            onClick={handleConfirm}
+            disabled={isSubmitting}
+            onClick={() => onConfirm?.()}
             className="py-2.5 px-4 rounded-lg text-white text-[13px] font-semibold transition-colors shadow-xs cursor-pointer disabled:opacity-80 flex items-center justify-center gap-2 btn-brand"
           >
-            {isVerifying && (
+            {isSubmitting && (
               <svg
                 className="w-4 h-4 animate-spin text-white"
                 viewBox="0 0 24 24"
@@ -111,7 +87,7 @@ export default function ConfirmVerifyModal({
                 />
               </svg>
             )}
-            <span>{isVerifying ? 'Verifying...' : confirmLabel}</span>
+            <span>{isSubmitting ? 'Verifying...' : confirmLabel}</span>
           </button>
         </div>
       </div>

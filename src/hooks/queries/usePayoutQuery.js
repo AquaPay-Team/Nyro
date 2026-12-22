@@ -2,20 +2,40 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { payoutService } from '../../services/payout/payoutService'
 
 export const PAYOUT_QUERY_KEYS = Object.freeze({
+  banks: ['payout', 'banks'],
   beneficiaries: (mobile) => ['payout', 'beneficiaries', mobile],
 })
+
+export function useBanksQuery(enabled = true) {
+  return useQuery({
+    queryKey: PAYOUT_QUERY_KEYS.banks,
+    queryFn: () => payoutService.listBanks(),
+    enabled,
+    staleTime: 1000 * 60 * 30,
+  })
+}
 
 export function useBeneficiariesQuery(mobile, enabled = false) {
   return useQuery({
     queryKey: PAYOUT_QUERY_KEYS.beneficiaries(mobile),
     queryFn: () => payoutService.listBeneficiaries(mobile),
     enabled: Boolean(mobile && enabled),
+    staleTime: 1000 * 30,
   })
 }
 
 export function useLookupCustomerMutation() {
+  const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (mobile) => payoutService.lookupCustomer(mobile),
+    onSuccess: (data, mobile) => {
+      if (mobile) {
+        queryClient.setQueryData(
+          PAYOUT_QUERY_KEYS.beneficiaries(mobile),
+          data?.beneficiaries || []
+        )
+      }
+    },
   })
 }
 
@@ -24,8 +44,11 @@ export function useVerifyCustomerKycMutation() {
   return useMutation({
     mutationFn: (details) => payoutService.verifyCustomerKyc(details),
     onSuccess: (data, variables) => {
-      if (variables?.mobile && data?.beneficiaries) {
-        queryClient.setQueryData(PAYOUT_QUERY_KEYS.beneficiaries(variables.mobile), data.beneficiaries)
+      if (variables?.mobile) {
+        queryClient.setQueryData(
+          PAYOUT_QUERY_KEYS.beneficiaries(variables.mobile),
+          data?.beneficiaries || []
+        )
       }
     },
   })
@@ -35,12 +58,12 @@ export function useAddBeneficiaryMutation() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (payload) => payoutService.addBeneficiary(payload),
-    onSuccess: (created, variables) => {
-      if (!variables?.mobile || !created) return
-      queryClient.setQueryData(PAYOUT_QUERY_KEYS.beneficiaries(variables.mobile), (old = []) => [
-        ...old,
-        created,
-      ])
+    onSuccess: (updatedList, variables) => {
+      if (!variables?.mobile) return
+      queryClient.setQueryData(
+        PAYOUT_QUERY_KEYS.beneficiaries(variables.mobile),
+        Array.isArray(updatedList) ? updatedList : []
+      )
     },
   })
 }
@@ -51,8 +74,12 @@ export function useVerifyBeneficiaryMutation() {
     mutationFn: (payload) => payoutService.verifyBeneficiary(payload),
     onSuccess: (_, variables) => {
       if (!variables?.mobile) return
-      queryClient.setQueryData(PAYOUT_QUERY_KEYS.beneficiaries(variables.mobile), (old = []) =>
-        old.map((item) => (item.id === variables.bankId ? { ...item, verified: true } : item))
+      queryClient.setQueryData(
+        PAYOUT_QUERY_KEYS.beneficiaries(variables.mobile),
+        (old = []) =>
+          old.map((item) =>
+            item.id === variables.bankId ? { ...item, verified: true } : item
+          )
       )
     },
   })

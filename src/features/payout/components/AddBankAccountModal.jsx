@@ -1,55 +1,71 @@
 import { useState, useEffect } from 'react'
-
-const BANK_SUGGESTIONS = [
-  'STATE BANK OF INDIA',
-  'HDFC BANK',
-  'ICICI BANK',
-  'KOTAK MAHINDRA BANK LTD',
-  'AXIS BANK',
-  'INDUSIND BANK',
-  'YES BANK',
-  'PUNJAB NATIONAL BANK',
-  'BANK OF BARODA',
-]
-
-const TRANSFER_TYPES = ['IMPS', 'NEFT', 'RTGS']
+import { useBanksQuery } from '../../../hooks/queries/usePayoutQuery'
 
 /**
- * Modal dialog for adding a new beneficiary bank account in Payout Management.
+ * Modal dialog for adding a new beneficiary bank account:
+ * 1. Live Bank Select -> 2. Account Number -> 3. Auto-fetched IFSC -> 4. Holder Name -> Add Bank
  */
-export default function AddBankAccountModal({ isOpen, onClose, onAddAccount }) {
+export default function AddBankAccountModal({
+  isOpen,
+  onClose,
+  onAddAccount,
+  isSubmitting = false,
+}) {
   const [bankName, setBankName] = useState('')
-  const [ifscCode, setIfscCode] = useState('')
   const [accountNumber, setAccountNumber] = useState('')
+  const [ifscCode, setIfscCode] = useState('')
+  const [ifscAutoFetched, setIfscAutoFetched] = useState(false)
   const [holderName, setHolderName] = useState('')
-  const [transferType, setTransferType] = useState('IMPS')
   const [error, setError] = useState('')
+
+  const { data: bankOptions = [], isLoading: isLoadingBanks } = useBanksQuery(isOpen)
 
   useEffect(() => {
     if (isOpen) {
       setBankName('')
-      setIfscCode('')
       setAccountNumber('')
+      setIfscCode('')
+      setIfscAutoFetched(false)
       setHolderName('')
-      setTransferType('IMPS')
       setError('')
     }
   }, [isOpen])
 
   if (!isOpen) return null
 
-  const handleSubmit = (e) => {
+  const handleBankChange = (e) => {
+    const nextBank = e.target.value
+    setBankName(nextBank)
+    setError('')
+
+    const matchedBank = bankOptions.find((b) => b.name === nextBank)
+    if (matchedBank?.defaultIfsc) {
+      setIfscCode(matchedBank.defaultIfsc)
+      setIfscAutoFetched(true)
+    } else {
+      setIfscCode('')
+      setIfscAutoFetched(false)
+    }
+  }
+
+  const handleAccountChange = (e) => {
+    const digits = e.target.value.replace(/\D/g, '')
+    setAccountNumber(digits)
+    setError('')
+  }
+
+  const handleSubmit = async (e) => {
     e.preventDefault()
     if (!bankName.trim()) {
-      setError('Please enter a bank name.')
-      return
-    }
-    if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifscCode.trim())) {
-      setError('Please enter a valid 11-character IFSC code (e.g. SBIN0004343).')
+      setError('Please select a bank.')
       return
     }
     if (accountNumber.length < 6) {
       setError('Please enter a valid account number (at least 6 digits).')
+      return
+    }
+    if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifscCode.trim())) {
+      setError('Please enter a valid 11-character IFSC code (e.g. PUNB0244200).')
       return
     }
     if (!holderName.trim()) {
@@ -58,14 +74,12 @@ export default function AddBankAccountModal({ isOpen, onClose, onAddAccount }) {
     }
 
     setError('')
-    onAddAccount({
+    await onAddAccount({
       bank: bankName.trim().toUpperCase(),
-      ifsc: ifscCode.trim().toUpperCase(),
       accountNumber,
+      ifsc: ifscCode.trim().toUpperCase(),
       name: holderName.trim(),
-      transferType,
     })
-    onClose()
   }
 
   return (
@@ -78,7 +92,7 @@ export default function AddBankAccountModal({ isOpen, onClose, onAddAccount }) {
               Add Bank Account
             </h3>
             <p className="text-[12px] text-inkMuted mt-0.5">
-              Enter beneficiary bank details.
+              Select bank and enter account details to link beneficiary.
             </p>
           </div>
 
@@ -102,53 +116,39 @@ export default function AddBankAccountModal({ isOpen, onClose, onAddAccount }) {
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
+          {/* 1. Select Bank (Live API) */}
           <div>
             <label
               htmlFor="add-bank-name"
               className="block text-[12px] font-semibold text-inkPrimary mb-1.5"
             >
-              Bank Name
+              Select Bank
             </label>
-            <input
+            <select
               id="add-bank-name"
-              type="text"
-              list="nyro-bank-suggestions"
               value={bankName}
-              onChange={(e) => setBankName(e.target.value)}
-              placeholder="e.g. STATE BANK OF INDIA"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-borderDefault bg-surface text-[13px] text-inkPrimary placeholder:text-inkMuted uppercase focus:outline-none focus:border-[#243C88] focus:ring-2 focus:ring-[#243C88]/15"
-            />
-            <datalist id="nyro-bank-suggestions">
-              {BANK_SUGGESTIONS.map((bank) => (
-                <option key={bank} value={bank} />
-              ))}
-            </datalist>
-          </div>
-
-          <div>
-            <label
-              htmlFor="add-bank-ifsc"
-              className="block text-[12px] font-semibold text-inkPrimary mb-1.5"
+              onChange={handleBankChange}
+              disabled={isLoadingBanks}
+              className="w-full px-3.5 py-2.5 rounded-xl border border-borderDefault bg-surface text-[13px] font-medium text-inkPrimary focus:outline-none focus:border-[#243C88] focus:ring-2 focus:ring-[#243C88]/15 cursor-pointer"
             >
-              IFSC Code
-            </label>
-            <input
-              id="add-bank-ifsc"
-              type="text"
-              maxLength={11}
-              value={ifscCode}
-              onChange={(e) => setIfscCode(e.target.value.toUpperCase())}
-              placeholder="e.g. SBIN0004343"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-borderDefault bg-surface text-[13px] text-inkPrimary placeholder:text-inkMuted uppercase focus:outline-none focus:border-[#243C88] focus:ring-2 focus:ring-[#243C88]/15 tabular-nums"
-            />
+              <option value="">
+                {isLoadingBanks ? 'Loading banks...' : '-- Select Bank --'}
+              </option>
+              {bankOptions.map((bank) => (
+                <option key={bank.id || bank.name} value={bank.name}>
+                  {bank.name}
+                </option>
+              ))}
+            </select>
           </div>
 
+          {/* 2. Bank Account Number */}
           <div>
             <label
               htmlFor="add-bank-acc"
               className="block text-[12px] font-semibold text-inkPrimary mb-1.5"
             >
-              Account Number
+              Bank Account Number
             </label>
             <input
               id="add-bank-acc"
@@ -156,12 +156,43 @@ export default function AddBankAccountModal({ isOpen, onClose, onAddAccount }) {
               inputMode="numeric"
               maxLength={18}
               value={accountNumber}
-              onChange={(e) => setAccountNumber(e.target.value.replace(/\D/g, ''))}
-              placeholder="e.g. 39794599135"
+              onChange={handleAccountChange}
+              placeholder="e.g. 9922000100063271"
               className="w-full px-3.5 py-2.5 rounded-xl border border-borderDefault bg-surface text-[13px] text-inkPrimary placeholder:text-inkMuted focus:outline-none focus:border-[#243C88] focus:ring-2 focus:ring-[#243C88]/15 tabular-nums"
             />
           </div>
 
+          {/* 3. IFSC Code (Auto-fetched from selected bank) */}
+          <div>
+            <div className="flex items-center justify-between mb-1.5">
+              <label
+                htmlFor="add-bank-ifsc"
+                className="block text-[12px] font-semibold text-inkPrimary"
+              >
+                IFSC Code
+              </label>
+              {ifscAutoFetched && (
+                <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                  Auto-fetched · Editable
+                </span>
+              )}
+            </div>
+            <input
+              id="add-bank-ifsc"
+              type="text"
+              maxLength={11}
+              value={ifscCode}
+              onChange={(e) => {
+                setIfscCode(e.target.value.toUpperCase())
+                setIfscAutoFetched(false)
+                setError('')
+              }}
+              placeholder="Auto-fills on bank selection"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-borderDefault bg-surface text-[13px] text-inkPrimary placeholder:text-inkMuted uppercase focus:outline-none focus:border-[#243C88] focus:ring-2 focus:ring-[#243C88]/15 tabular-nums"
+            />
+          </div>
+
+          {/* 4. Account Holder Name */}
           <div>
             <label
               htmlFor="add-bank-holder"
@@ -173,37 +204,14 @@ export default function AddBankAccountModal({ isOpen, onClose, onAddAccount }) {
               id="add-bank-holder"
               type="text"
               value={holderName}
-              onChange={(e) => setHolderName(e.target.value)}
-              placeholder="e.g. Mr. Viral Jain"
+              onChange={(e) => {
+                setHolderName(e.target.value)
+                setError('')
+              }}
+              placeholder="e.g. Vibhor"
               className="w-full px-3.5 py-2.5 rounded-xl border border-borderDefault bg-surface text-[13px] text-inkPrimary placeholder:text-inkMuted focus:outline-none focus:border-[#243C88] focus:ring-2 focus:ring-[#243C88]/15"
             />
           </div>
-
-          <div>
-            <label
-              htmlFor="add-bank-transfer-type"
-              className="block text-[12px] font-semibold text-inkPrimary mb-1.5"
-            >
-              Transfer Type
-            </label>
-            <select
-              id="add-bank-transfer-type"
-              value={transferType}
-              onChange={(e) => setTransferType(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-borderDefault bg-surface text-[13px] text-inkPrimary focus:outline-none focus:border-[#243C88] focus:ring-2 focus:ring-[#243C88]/15 cursor-pointer"
-            >
-              {TRANSFER_TYPES.map((type) => (
-                <option key={type} value={type}>
-                  {type}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <p className="rounded-xl bg-subtle/70 border border-borderSubtle px-3.5 py-2.5 text-[11.5px] text-inkMuted leading-relaxed">
-            IFSC is branch-specific. Enter the IFSC printed on the beneficiary&apos;s
-            bank details and verify it before processing a payout.
-          </p>
 
           {error && (
             <p className="text-[12px] font-medium text-rose-600 dark:text-rose-400">
@@ -211,19 +219,22 @@ export default function AddBankAccountModal({ isOpen, onClose, onAddAccount }) {
             </p>
           )}
 
+          {/* Actions */}
           <div className="flex items-center justify-end gap-2.5 pt-2">
             <button
               type="button"
               onClick={onClose}
+              disabled={isSubmitting}
               className="px-4 py-2 rounded-lg border border-borderDefault bg-surface hover:bg-subtle text-[13px] font-semibold text-inkPrimary transition-colors cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="px-4 py-2 rounded-lg text-white text-[13px] font-semibold transition-colors shadow-xs cursor-pointer btn-brand"
+              disabled={isSubmitting}
+              className="px-5 py-2 rounded-lg text-white text-[13px] font-semibold transition-colors shadow-xs cursor-pointer btn-brand disabled:opacity-60"
             >
-              Add Account
+              {isSubmitting ? 'Adding...' : 'Add Bank'}
             </button>
           </div>
         </form>
