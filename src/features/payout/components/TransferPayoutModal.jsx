@@ -10,6 +10,7 @@ const maskAccount = (val = '') => {
 
 export default function TransferPayoutModal({
   beneficiary,
+  remainingLimit = null,
   isSubmitting = false,
   submitError = '',
   onClose,
@@ -48,6 +49,17 @@ export default function TransferPayoutModal({
     const numericAmount = parseFloat(amount)
     if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
       setError('Please enter a valid payout amount.')
+      return
+    }
+    if (
+      remainingLimit !== null &&
+      remainingLimit !== undefined &&
+      Number.isFinite(Number(remainingLimit)) &&
+      numericAmount > Number(remainingLimit)
+    ) {
+      setError(
+        `Amount exceeds remaining customer limit (₹${Number(remainingLimit).toLocaleString('en-IN')}).`,
+      )
       return
     }
     setError('')

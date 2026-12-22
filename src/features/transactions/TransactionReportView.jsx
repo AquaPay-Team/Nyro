@@ -63,8 +63,11 @@ export default function TransactionReportView({
   const [statusCheckingTx, setStatusCheckingTx] = useState(null)
 
   const [remoteReports, setRemoteReports] = useState([])
+  const [remoteTotal, setRemoteTotal] = useState(0)
 
-  // Sync status filter default and fetch report rows from backend API
+  const limit = parseInt(pageSize, 10) || 50
+
+  // Reset filters & page when switching report type
   useEffect(() => {
     setStatusFilter(isRupayReport || isPayoutReport ? 'All' : 'All Statuses')
     setProductFilter('All Products')
@@ -76,25 +79,62 @@ export default function TransactionReportView({
     setToDate('')
     setSearch('')
     setCurrentPage(1)
+  }, [activeReport.id, activeReport.reportType, isRupayReport, isPayoutReport])
 
+  // Fetch current page & server-side filters from backend / statement API
+  useEffect(() => {
     let active = true
-    setIsLoading(true)
-    transactionService
-      .listReports({ reportType: activeReport.reportType || 'all' })
-      .then((res) => {
-        if (!active) return
-        setRemoteReports(Array.isArray(res?.items) ? res.items : [])
-      })
-      .catch(() => {
-        if (active) setRemoteReports([])
-      })
-      .finally(() => {
-        if (active) setIsLoading(false)
-      })
+    const cleanSearch = (search || txnIdFilter).trim()
+    const cleanStatus =
+      statusFilter && statusFilter !== 'All' && statusFilter !== 'All Statuses'
+        ? statusFilter
+        : undefined
+    const delayMs = cleanSearch ? 250 : 0
+
+    const timer = setTimeout(() => {
+      setIsLoading(true)
+      transactionService
+        .listReports({
+          reportType: activeReport.reportType || 'all',
+          page: currentPage,
+          limit,
+          status: cleanStatus,
+          search: cleanSearch || undefined,
+          fromDate: fromDate || undefined,
+          toDate: toDate || undefined,
+        })
+        .then((res) => {
+          if (!active) return
+          const items = Array.isArray(res?.items) ? res.items : []
+          setRemoteReports(items)
+          const totalNum = Number(res?.total)
+          setRemoteTotal(Number.isFinite(totalNum) && totalNum >= 0 ? totalNum : items.length)
+        })
+        .catch(() => {
+          if (!active) return
+          setRemoteReports([])
+          setRemoteTotal(0)
+        })
+        .finally(() => {
+          if (active) setIsLoading(false)
+        })
+    }, delayMs)
+
     return () => {
       active = false
+      clearTimeout(timer)
     }
-  }, [activeReport.id, activeReport.reportType, isRupayReport, isPayoutReport])
+  }, [
+    activeReport.id,
+    activeReport.reportType,
+    currentPage,
+    limit,
+    statusFilter,
+    search,
+    txnIdFilter,
+    fromDate,
+    toDate,
+  ])
 
   // Merge backend report rows with any session transactions passed from parent
   const baseTransactions = useMemo(() => {
@@ -139,7 +179,17 @@ export default function TransactionReportView({
       // Report type filter
       let matchesReport = true
       if (type === 'payout') {
-        matchesReport = product.includes('payout') || product.includes('settlement') || product.includes('imps') || operator.includes('payout')
+        const rawProduct = (tx.rawProduct || '').toLowerCase()
+        matchesReport =
+          tx.reportCategory === 'payout' ||
+          rawProduct === 'dmt' ||
+          rawProduct.includes('payout') ||
+          product.includes('payout') ||
+          product.includes('settlement') ||
+          product.includes('imps') ||
+          product.includes('dmt') ||
+          operator.includes('payout') ||
+          operator.includes('account verify')
       } else if (type === 'rupay' || isRupayReport) {
         matchesReport =
           tx.reportCategory === 'rupay' ||
@@ -335,16 +385,17 @@ export default function TransactionReportView({
     search,
   ])
 
-  const displayTotalResults = filteredTransactions.length
+  const isServerPaginated = remoteTotal > remoteReports.length || currentPage > 1
+  const displayTotalResults = isServerPaginated ? remoteTotal : filteredTransactions.length
 
   // Pagination calculation
-  const limit = parseInt(pageSize, 10) || 50
   const totalPages = Math.ceil(displayTotalResults / limit) || 1
 
   const paginatedTransactions = useMemo(() => {
+    if (isServerPaginated) return filteredTransactions
     const start = (currentPage - 1) * limit
     return filteredTransactions.slice(start, start + limit)
-  }, [filteredTransactions, currentPage, limit])
+  }, [isServerPaginated, filteredTransactions, currentPage, limit])
 
   const handleResetFilters = () => {
     setSearch('')
