@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   useAddBeneficiaryMutation,
   useBeneficiariesQuery,
+  useInitiatePayoutMutation,
   useLookupCustomerMutation,
   useVerifyBeneficiaryMutation,
   useVerifyCustomerKycMutation,
@@ -53,6 +54,7 @@ export default function PayoutManagementView() {
   const verifyKycMutation = useVerifyCustomerKycMutation()
   const addBeneficiaryMutation = useAddBeneficiaryMutation()
   const verifyBeneficiaryMutation = useVerifyBeneficiaryMutation()
+  const initiatePayoutMutation = useInitiatePayoutMutation()
 
   const beneficiariesQuery = useBeneficiariesQuery(
     activeMobile,
@@ -75,6 +77,14 @@ export default function PayoutManagementView() {
       return () => clearTimeout(timer)
     }
   }, [step, activeMobile])
+
+  useEffect(() => {
+    if (!actionBanner) return
+    const timer = setTimeout(() => {
+      setActionBanner(null)
+    }, 4000)
+    return () => clearTimeout(timer)
+  }, [actionBanner])
 
   const handleMobileChange = (value) => {
     const digitsOnly = value.replace(/\D/g, '').slice(0, 10)
@@ -191,17 +201,22 @@ export default function PayoutManagementView() {
     setActionBanner(null)
 
     try {
-      await verifyBeneficiaryMutation.mutateAsync({
+      const result = await verifyBeneficiaryMutation.mutateAsync({
         mobile: activeMobile,
         bankId: verifyTarget.id,
+        profileId: verifiedCustomer?.id || '',
+        account: verifyTarget,
       })
 
       setVerifyTarget(null)
       setActionBanner({
-        tone: 'info',
-        message: `Verification API not yet connected. ${verifyTarget.bank} (${maskAccount(verifyTarget.accountNumber)}) is only updated locally.`,
+        tone: 'success',
+        message:
+          result?.message ||
+          `${verifyTarget.bank} (${maskAccount(verifyTarget.accountNumber)}) verified successfully.`,
       })
     } catch (err) {
+      setVerifyTarget(null)
       setActionBanner({
         tone: 'error',
         message: getSafeErrorMessage(err, 'Account verification failed. Please try again.'),
@@ -209,13 +224,33 @@ export default function PayoutManagementView() {
     }
   }
 
-  const handleConfirmTransfer = ({ beneficiary, transferType, amount }) => {
+  const handleConfirmTransfer = async ({ beneficiary, transferType, amount }) => {
     if (!beneficiary) return
-    setActionBanner({
-      tone: 'info',
-      message: `Payout API not yet connected. Transfer request of ₹${Number(amount).toLocaleString('en-IN')} via ${transferType} for ${beneficiary.name} was not sent to backend.`,
-    })
-    setTransferTarget(null)
+
+    setActionBanner(null)
+
+    try {
+      const result = await initiatePayoutMutation.mutateAsync({
+        payoutId: beneficiary.id,
+        profileId: verifiedCustomer?.id || '',
+        amount,
+        mode: transferType,
+      })
+
+      setTransferTarget(null)
+      setActionBanner({
+        tone: 'success',
+        message:
+          result?.message ||
+          `₹${Number(amount).toLocaleString('en-IN')} sent via ${transferType} to ${beneficiary.name}.`,
+      })
+    } catch (err) {
+      setTransferTarget(null)
+      setActionBanner({
+        tone: 'error',
+        message: getSafeErrorMessage(err, 'Payout transaction failed. Please try again.'),
+      })
+    }
   }
 
   const safeBeneficiaryError = beneficiariesQuery.error
@@ -227,6 +262,28 @@ export default function PayoutManagementView() {
 
   return (
     <div className="space-y-5 pb-10">
+      {actionBanner && (
+        <div
+          role="alert"
+          className={`fixed right-5 top-5 z-[100] flex w-full max-w-sm items-start justify-between gap-3 rounded-lg border-l-4 px-4 py-3 text-xs font-medium shadow-lg transition-all ${
+            actionBanner.tone === 'error'
+              ? 'border-rose-600 bg-rose-50 text-rose-900'
+              : actionBanner.tone === 'info'
+              ? 'border-amber-500 bg-amber-50 text-amber-900'
+              : 'border-emerald-600 bg-emerald-50 text-emerald-900'
+          }`}
+        >
+          <span className="leading-relaxed">{actionBanner.message}</span>
+          <button
+            type="button"
+            onClick={() => setActionBanner(null)}
+            className="shrink-0 text-[11px] font-semibold opacity-70 hover:opacity-100"
+          >
+            ✕
+          </button>
+        </div>
+      )}
+
       <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-xl font-bold tracking-tight text-slate-900">
@@ -237,27 +294,6 @@ export default function PayoutManagementView() {
           </p>
         </div>
       </div>
-
-      {actionBanner && (
-        <div
-          className={`flex items-center justify-between border-l-4 px-4 py-3 text-xs font-medium shadow-xs ${
-            actionBanner.tone === 'error'
-              ? 'border-rose-600 bg-rose-50 text-rose-800'
-              : actionBanner.tone === 'info'
-              ? 'border-amber-500 bg-amber-50 text-amber-800'
-              : 'border-emerald-600 bg-emerald-50 text-emerald-800'
-          }`}
-        >
-          <span>{actionBanner.message}</span>
-          <button
-            type="button"
-            onClick={() => setActionBanner(null)}
-            className="ml-4 text-[11px] font-semibold underline opacity-80 hover:opacity-100"
-          >
-            Dismiss
-          </button>
-        </div>
-      )}
 
       {kycError && (
         <div className="border-l-4 border-rose-600 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-800">
@@ -323,6 +359,7 @@ export default function PayoutManagementView() {
 
       <TransferPayoutModal
         beneficiary={transferTarget}
+        isSubmitting={initiatePayoutMutation.isPending}
         onClose={() => setTransferTarget(null)}
         onSubmitPayout={handleConfirmTransfer}
       />

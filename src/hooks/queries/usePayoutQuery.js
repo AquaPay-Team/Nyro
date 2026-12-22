@@ -72,15 +72,18 @@ export function useVerifyBeneficiaryMutation() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (payload) => payoutService.verifyBeneficiary(payload),
-    onSuccess: (_, variables) => {
+    onSuccess: (result, variables) => {
       if (!variables?.mobile) return
       queryClient.setQueryData(
         PAYOUT_QUERY_KEYS.beneficiaries(variables.mobile),
-        (old = []) =>
-          old.map((item) =>
-            item.id === variables.bankId ? { ...item, verified: true } : item
-          )
+        Array.isArray(result?.beneficiaries) ? result.beneficiaries : []
       )
     },
+  })
+}
+
+export function useInitiatePayoutMutation() {
+  return useMutation({
+    mutationFn: (payload) => payoutService.initiatePayout(payload),
   })
 }

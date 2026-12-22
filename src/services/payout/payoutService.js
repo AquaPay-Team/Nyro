@@ -24,8 +24,18 @@ const normalizeBeneficiary = (item, index = 0) => ({
   bank: item?.bankname || item?.bank_name || item?.bank || '',
   accountNumber: String(item?.accountno || item?.account_number || item?.accountNumber || ''),
   ifsc: (item?.ifsccode || item?.ifsc || item?.ifsc_code || '').toUpperCase(),
-  verified: item?.is_verified === true,
+  verified:
+    item?.is_verified === true ||
+    item?.is_verified === 1 ||
+    String(item?.is_verified).toLowerCase() === 'true' ||
+    String(item?.is_verified) === '1',
 })
+
+const buildTxnId = (payoutId, profileId) => {
+  const safePayoutId = String(payoutId || 'TXN').replace(/\s+/g, '')
+  const safeProfileId = String(profileId || '').replace(/\s+/g, '')
+  return `${safePayoutId}${safeProfileId}${Date.now()}`
+}
 
 export const payoutService = {
   async lookupCustomer(mobile) {
@@ -62,6 +72,7 @@ export const payoutService = {
     return {
       mobile: String(mobile),
       customer: {
+        id: rawCustomer?.user_id || rawCustomer?.profile_id || rawCustomer?.id || '',
         mobile: String(rawCustomer?.mobile || mobile),
         fullName: rawCustomer?.name || rawCustomer?.fullName || rawCustomer?.full_name || '',
         dob: rawCustomer?.dob || '',
@@ -80,7 +91,7 @@ export const payoutService = {
       mobile: String(details.mobile),
       city: details.city,
       dob: details.dob,
-      aadhaar_number: String(details.aadhaar),
+      aadhaar_number: String(details.aadhaar || ''),
     })
     const payload = unwrapPayload(res)
 
@@ -139,11 +150,59 @@ export const payoutService = {
     return refreshed?.beneficiaries || []
   },
 
-  async verifyBeneficiary({ mobile, bankId }) {
-    return { success: true, mobile, bankId, verified: true }
+  async verifyBeneficiary({ mobile, bankId, profileId, account }) {
+    const url = getPayoutUrl()
+    const txnid = buildTxnId(bankId, profileId)
+
+    const res = await apiClient.post(url, {
+      type: 'payoutverify',
+      txnid,
+      payout_id: bankId,
+      id: bankId,
+      mobile: String(mobile),
+      bank_name: account?.bank || '',
+      ifsc: account?.ifsc || '',
+      account_number: String(account?.accountNumber || ''),
+      account_name: account?.name || '',
+    })
+    const payload = unwrapPayload(res)
+    const status = String(payload?.statuscode || '').toUpperCase()
+
+    if (status !== 'TXN') {
+      throw new Error(payload?.message || 'Bank account verification failed.')
+    }
+
+    const refreshed = await this.lookupCustomer(mobile)
+    return {
+      txnid,
+      message: payload?.message || 'Bank account verified successfully.',
+      beneficiaries: refreshed?.beneficiaries || [],
+    }
   },
 
-  async initiatePayout(payload) {
-    return { success: true, status: 'SUBMITTED', ...payload }
+  async initiatePayout({ payoutId, profileId, amount, mode = 'IMPS' }) {
+    const url = getPayoutUrl()
+    const txnid = buildTxnId(payoutId, profileId)
+
+    const res = await apiClient.post(url, {
+      type: 'transaction',
+      payout_id: payoutId,
+      amount: String(amount),
+      mode: String(mode || 'IMPS').toUpperCase(),
+      txnid,
+    })
+    const payload = unwrapPayload(res)
+    const status = String(payload?.statuscode || '').toUpperCase()
+
+    if (status !== 'TXN') {
+      throw new Error(payload?.message || 'Payout transaction failed.')
+    }
+
+    return {
+      txnid,
+      statuscode: status,
+      message: payload?.message || 'Payout initiated successfully.',
+      data: payload?.data || payload,
+    }
   },
 }
