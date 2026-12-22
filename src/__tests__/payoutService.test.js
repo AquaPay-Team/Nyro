@@ -1,0 +1,104 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { tokenStorage } from '../core/http/apiClient'
+import { payoutService } from '../services/payout/payoutService'
+
+const MOCK_BASE_URL = 'https://provider.example.test/api'
+const MOCK_ENDPOINT = '/payout-endpoint'
+const MOCK_TOKEN = 'test-provider-token-123'
+
+function makeResponse(body, status = 200) {
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    text: async () => JSON.stringify(body),
+  }
+}
+
+describe('payoutService', () => {
+  beforeEach(() => {
+    vi.stubEnv('VITE_DIGIPHONE_BASE_URL', MOCK_BASE_URL)
+    vi.stubEnv('VITE_PAYOUT_ENDPOINT', MOCK_ENDPOINT)
+    vi.stubEnv('VITE_PORTAL_TOKEN', MOCK_TOKEN)
+    vi.restoreAllMocks()
+    globalThis.fetch = vi.fn()
+  })
+
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    vi.restoreAllMocks()
+  })
+
+  it('sends POST FormData with Bearer token and does not clear tokenStorage on 401', async () => {
+    const clearSpy = vi.spyOn(tokenStorage, 'clear')
+    globalThis.fetch.mockResolvedValueOnce(
+      makeResponse({ statuscode: '401', message: 'Unauthorized provider token' }, 401),
+    )
+
+    await expect(payoutService.listBanks()).rejects.toThrow('Unauthorized provider token')
+
+    expect(globalThis.fetch).toHaveBeenCalledTimes(1)
+    const [url, options] = globalThis.fetch.mock.calls[0]
+    expect(url).toBe(`${MOCK_BASE_URL}${MOCK_ENDPOINT}`)
+    expect(options.method).toBe('POST')
+    expect(options.headers.Authorization).toBe(`Bearer ${MOCK_TOKEN}`)
+    expect(options.body).toBeInstanceOf(FormData)
+    expect(options.body.get('type')).toBe('allbanks')
+    expect(clearSpy).not.toHaveBeenCalled()
+  })
+
+  it('rejects upstream ERR/FAL/FAIL and 500 responses instead of returning empty arrays', async () => {
+    globalThis.fetch.mockResolvedValueOnce(
+      makeResponse({ statuscode: 'ERR', message: 'Upstream bank error' }, 200),
+    )
+    await expect(payoutService.listBanks()).rejects.toThrow('Upstream bank error')
+
+    globalThis.fetch.mockResolvedValueOnce(
+      makeResponse({ statuscode: 'FAL', message: 'Request failed' }, 200),
+    )
+    await expect(payoutService.listBanks()).rejects.toThrow('Request failed')
+
+    globalThis.fetch.mockResolvedValueOnce(
+      makeResponse({ statuscode: 'FAIL', message: 'Hard failure' }, 200),
+    )
+    await expect(payoutService.listBanks()).rejects.toThrow('Hard failure')
+
+    globalThis.fetch.mockResolvedValueOnce(
+      makeResponse({ message: 'Server error' }, 500),
+    )
+    await expect(payoutService.listBanks()).rejects.toThrow('Server error')
+  })
+
+  it('does not synthesize BNF-* fallback IDs when beneficiary ID is missing', async () => {
+    globalThis.fetch.mockResolvedValueOnce(
+      makeResponse({
+        statuscode: 'TXN',
+        data: [
+          {
+            name: 'Test Customer',
+            mobile: '7738647711',
+            bankname: 'STATE BANK OF INDIA',
+            accountno: '123456789012',
+            ifsccode: 'SBIN0004343',
+            is_verified: false,
+          },
+        ],
+      }),
+    )
+
+    const result = await payoutService.lookupCustomer('7738647711')
+    expect(result.beneficiaries).toHaveLength(1)
+    expect(result.beneficiaries[0].id).toBe('')
+  })
+
+  it('throws before calling fetch when beneficiary ID is missing in verifyBeneficiary and initiatePayout', async () => {
+    await expect(
+      payoutService.verifyBeneficiary({ mobile: '7738647711', bankId: '' }),
+    ).rejects.toThrow(/ID is missing/i)
+
+    await expect(
+      payoutService.initiatePayout({ payoutId: '', amount: 100, mode: 'IMPS' }),
+    ).rejects.toThrow(/ID is missing/i)
+
+    expect(globalThis.fetch).not.toHaveBeenCalled()
+  })
+})

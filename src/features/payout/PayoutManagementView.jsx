@@ -35,13 +35,20 @@ const getSafeErrorMessage = (err, fallback) => {
   return isTechnical ? fallback : msg
 }
 
-export default function PayoutManagementView() {
+export default function PayoutManagementView({
+  onBackToDashboard,
+  onSubmitEntry,
+  onShowToast,
+} = {}) {
   const [mobileInput, setMobileInput] = useState('')
   const [activeMobile, setActiveMobile] = useState('')
   const [step, setStep] = useState('idle')
   const [verifiedCustomer, setVerifiedCustomer] = useState(null)
   const [lookupError, setLookupError] = useState('')
   const [kycError, setKycError] = useState('')
+  const [addBankError, setAddBankError] = useState('')
+  const [verifyBankError, setVerifyBankError] = useState('')
+  const [transferError, setTransferError] = useState('')
   const [actionBanner, setActionBanner] = useState(null)
 
   const [isAddModalOpen, setIsAddModalOpen] = useState(false)
@@ -162,6 +169,9 @@ export default function PayoutManagementView() {
     setVerifiedCustomer(null)
     setLookupError('')
     setKycError('')
+    setAddBankError('')
+    setVerifyBankError('')
+    setTransferError('')
     setActionBanner(null)
     setIsAddModalOpen(false)
     setVerifyTarget(null)
@@ -170,6 +180,7 @@ export default function PayoutManagementView() {
 
   const handleAddAccount = async (accountPayload) => {
     setActionBanner(null)
+    setAddBankError('')
     try {
       await addBeneficiaryMutation.mutateAsync({
         mobile: activeMobile,
@@ -178,27 +189,29 @@ export default function PayoutManagementView() {
       })
 
       setIsAddModalOpen(false)
-      setActionBanner({
-        tone: 'success',
-        message: `${accountPayload.bank} (${maskAccount(accountPayload.accountNumber)}) added successfully.`,
-      })
+      const msg = `${accountPayload.bank} (${maskAccount(accountPayload.accountNumber)}) added successfully.`
+      setActionBanner({ tone: 'success', message: msg })
+      onShowToast?.(msg)
     } catch (err) {
-      setActionBanner({
-        tone: 'error',
-        message: getSafeErrorMessage(err, 'Unable to add bank account. Please try again.'),
-      })
+      setAddBankError(
+        getSafeErrorMessage(err, 'Unable to add bank account. Please try again.'),
+      )
     }
   }
 
   const handleOpenVerifyById = (bankId) => {
     const found = beneficiaries.find((b) => b.id === bankId)
-    if (found) setVerifyTarget(found)
+    if (found) {
+      setVerifyBankError('')
+      setVerifyTarget(found)
+    }
   }
 
   const handleConfirmVerifyAccount = async () => {
     if (!verifyTarget) return
 
     setActionBanner(null)
+    setVerifyBankError('')
 
     try {
       const result = await verifyBeneficiaryMutation.mutateAsync({
@@ -208,19 +221,16 @@ export default function PayoutManagementView() {
         account: verifyTarget,
       })
 
+      const msg =
+        result?.message ||
+        `${verifyTarget.bank} (${maskAccount(verifyTarget.accountNumber)}) verified successfully.`
       setVerifyTarget(null)
-      setActionBanner({
-        tone: 'success',
-        message:
-          result?.message ||
-          `${verifyTarget.bank} (${maskAccount(verifyTarget.accountNumber)}) verified successfully.`,
-      })
+      setActionBanner({ tone: 'success', message: msg })
+      onShowToast?.(msg)
     } catch (err) {
-      setVerifyTarget(null)
-      setActionBanner({
-        tone: 'error',
-        message: getSafeErrorMessage(err, 'Account verification failed. Please try again.'),
-      })
+      setVerifyBankError(
+        getSafeErrorMessage(err, 'Account verification failed. Please try again.'),
+      )
     }
   }
 
@@ -228,6 +238,7 @@ export default function PayoutManagementView() {
     if (!beneficiary) return
 
     setActionBanner(null)
+    setTransferError('')
 
     try {
       const result = await initiatePayoutMutation.mutateAsync({
@@ -237,19 +248,27 @@ export default function PayoutManagementView() {
         mode: transferType,
       })
 
+      const msg =
+        result?.message ||
+        `₹${Number(amount).toLocaleString('en-IN')} sent via ${transferType} to ${beneficiary.name}.`
       setTransferTarget(null)
-      setActionBanner({
-        tone: 'success',
-        message:
-          result?.message ||
-          `₹${Number(amount).toLocaleString('en-IN')} sent via ${transferType} to ${beneficiary.name}.`,
+      setActionBanner({ tone: 'success', message: msg })
+      onShowToast?.(msg)
+      await onSubmitEntry?.({
+        amount: String(amount),
+        product: `Payout · ${transferType} · ${beneficiary.bank}`,
+        type: 'debit',
+        metadata: {
+          txnid: result?.txnid,
+          payoutId: beneficiary.id,
+          mode: transferType,
+          beneficiaryName: beneficiary.name,
+        },
       })
     } catch (err) {
-      setTransferTarget(null)
-      setActionBanner({
-        tone: 'error',
-        message: getSafeErrorMessage(err, 'Payout transaction failed. Please try again.'),
-      })
+      setTransferError(
+        getSafeErrorMessage(err, 'Payout transaction failed. Please try again.'),
+      )
     }
   }
 
@@ -284,15 +303,24 @@ export default function PayoutManagementView() {
         </div>
       )}
 
-      <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-xl font-bold tracking-tight text-slate-900">
+          <h1 className="text-xl font-bold tracking-tight text-inkPrimary">
             Payout &amp; Beneficiary Management
           </h1>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-inkMuted">
             Verify customer KYC, manage up to 10 linked bank accounts, and initiate instant payouts.
           </p>
         </div>
+        {typeof onBackToDashboard === 'function' && (
+          <button
+            type="button"
+            onClick={onBackToDashboard}
+            className="self-start sm:self-auto px-3.5 py-2 rounded-xl border border-borderDefault bg-surface hover:bg-subtle text-xs font-semibold text-inkPrimary transition-colors cursor-pointer"
+          >
+            Back to Dashboard
+          </button>
+        )}
       </div>
 
       {kycError && (
@@ -329,18 +357,28 @@ export default function PayoutManagementView() {
             maxAccounts={10}
             isLoading={beneficiariesQuery.isLoading}
             error={safeBeneficiaryError}
-            onOpenAddBank={() => setIsAddModalOpen(true)}
+            onOpenAddBank={() => {
+              setAddBankError('')
+              setIsAddModalOpen(true)
+            }}
             onVerifyBank={handleOpenVerifyById}
-            onPayBank={(account) => setTransferTarget(account)}
+            onPayBank={(account) => {
+              setTransferError('')
+              setTransferTarget(account)
+            }}
           />
         </div>
       )}
 
       <AddBankAccountModal
         isOpen={isAddModalOpen}
-        onClose={() => setIsAddModalOpen(false)}
+        onClose={() => {
+          setAddBankError('')
+          setIsAddModalOpen(false)
+        }}
         onAddAccount={handleAddAccount}
         isSubmitting={addBeneficiaryMutation.isPending}
+        submitError={addBankError}
       />
 
       <ConfirmVerifyModal
@@ -353,14 +391,22 @@ export default function PayoutManagementView() {
         }
         confirmLabel="Verify Account"
         isSubmitting={verifyBeneficiaryMutation.isPending}
-        onClose={() => setVerifyTarget(null)}
+        error={verifyBankError}
+        onClose={() => {
+          setVerifyBankError('')
+          setVerifyTarget(null)
+        }}
         onConfirm={handleConfirmVerifyAccount}
       />
 
       <TransferPayoutModal
         beneficiary={transferTarget}
         isSubmitting={initiatePayoutMutation.isPending}
-        onClose={() => setTransferTarget(null)}
+        submitError={transferError}
+        onClose={() => {
+          setTransferError('')
+          setTransferTarget(null)
+        }}
         onSubmitPayout={handleConfirmTransfer}
       />
     </div>

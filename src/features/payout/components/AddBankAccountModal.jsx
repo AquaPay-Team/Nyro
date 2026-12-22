@@ -10,6 +10,7 @@ export default function AddBankAccountModal({
   onClose,
   onAddAccount,
   isSubmitting = false,
+  submitError = '',
 }) {
   const [bankName, setBankName] = useState('')
   const [accountNumber, setAccountNumber] = useState('')
@@ -18,7 +19,13 @@ export default function AddBankAccountModal({
   const [holderName, setHolderName] = useState('')
   const [error, setError] = useState('')
 
-  const { data: bankOptions = [], isLoading: isLoadingBanks } = useBanksQuery(isOpen)
+  const {
+    data: bankOptions = [],
+    isLoading: isLoadingBanks,
+    isError: isBanksError,
+    error: banksError,
+    refetch: refetchBanks,
+  } = useBanksQuery(isOpen)
 
   useEffect(() => {
     if (isOpen) {
@@ -30,6 +37,15 @@ export default function AddBankAccountModal({
       setError('')
     }
   }, [isOpen])
+
+  useEffect(() => {
+    if (!isOpen) return undefined
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape' && !isSubmitting) onClose?.()
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [isOpen, isSubmitting, onClose])
 
   if (!isOpen) return null
 
@@ -83,8 +99,18 @@ export default function AddBankAccountModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F1E3D]/60 backdrop-blur-[2px] p-4">
-      <div className="bg-surface border border-borderDefault rounded-2xl max-w-md w-full p-6 shadow-2xl">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F1E3D]/60 backdrop-blur-[2px] p-4"
+      onClick={() => {
+        if (!isSubmitting) onClose?.()
+      }}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        onClick={(e) => e.stopPropagation()}
+        className="bg-surface border border-borderDefault rounded-2xl max-w-md w-full p-6 shadow-2xl"
+      >
         {/* Header */}
         <div className="flex items-start justify-between gap-3 pb-4 mb-5 border-b border-borderSubtle">
           <div>
@@ -140,6 +166,18 @@ export default function AddBankAccountModal({
                 </option>
               ))}
             </select>
+            {isBanksError && (
+              <div className="mt-1.5 flex items-center justify-between gap-2 text-[11.5px] text-rose-600 dark:text-rose-400">
+                <span>{banksError?.message || 'Unable to load bank list.'}</span>
+                <button
+                  type="button"
+                  onClick={() => refetchBanks()}
+                  className="font-semibold underline cursor-pointer shrink-0"
+                >
+                  Retry
+                </button>
+              </div>
+            )}
           </div>
 
           {/* 2. Bank Account Number */}
@@ -213,9 +251,9 @@ export default function AddBankAccountModal({
             />
           </div>
 
-          {error && (
+          {(error || submitError) && (
             <p className="text-[12px] font-medium text-rose-600 dark:text-rose-400">
-              {error}
+              {error || submitError}
             </p>
           )}
 

@@ -11,6 +11,7 @@ const maskAccount = (val = '') => {
 export default function TransferPayoutModal({
   beneficiary,
   isSubmitting = false,
+  submitError = '',
   onClose,
   onSubmitPayout,
 }) {
@@ -26,13 +27,26 @@ export default function TransferPayoutModal({
     }
   }, [beneficiary])
 
+  useEffect(() => {
+    if (!beneficiary) return undefined
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape' && !isSubmitting) onClose?.()
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [beneficiary, isSubmitting, onClose])
+
   if (!beneficiary) return null
 
   const handleSubmit = (e) => {
     e.preventDefault()
     if (isSubmitting) return
+    if (beneficiary.id === undefined || beneficiary.id === null || String(beneficiary.id).trim() === '') {
+      setError('Beneficiary ID is missing. Please refresh the list and try again.')
+      return
+    }
     const numericAmount = parseFloat(amount)
-    if (!numericAmount || numericAmount <= 0) {
+    if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
       setError('Please enter a valid payout amount.')
       return
     }
@@ -45,8 +59,18 @@ export default function TransferPayoutModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F1E3D]/60 backdrop-blur-[2px] p-4">
-      <div className="bg-surface border border-borderDefault rounded-2xl max-w-md w-full p-6 shadow-2xl">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F1E3D]/60 backdrop-blur-[2px] p-4"
+      onClick={() => {
+        if (!isSubmitting) onClose?.()
+      }}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        onClick={(e) => e.stopPropagation()}
+        className="bg-surface border border-borderDefault rounded-2xl max-w-md w-full p-6 shadow-2xl"
+      >
         <div className="flex items-center justify-between pb-4 mb-5 border-b border-borderSubtle">
           <h3 className="text-[16px] font-bold text-inkPrimary leading-snug">
             Transfer Payout
@@ -161,9 +185,9 @@ export default function TransferPayoutModal({
             />
           </div>
 
-          {error && (
+          {(error || submitError) && (
             <p className="text-[12px] font-medium text-rose-600 dark:text-rose-400">
-              {error}
+              {error || submitError}
             </p>
           )}
 
