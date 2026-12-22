@@ -133,6 +133,7 @@ export const services = [
   {
     id: 'payout',
     name: 'Payout',
+    portalCode: 'upipayout',
     description: 'Direct bank & IMPS disbursements to any beneficiary',
     actionName: 'Send Money',
     category: 'Disbursement',
@@ -142,6 +143,7 @@ export const services = [
   {
     id: 'add-money',
     name: 'Add Money',
+    portalCode: 'addmoney',
     description: 'Load your operating wallet instantly via UPI or Netbanking',
     actionName: 'Top-up Wallet',
     category: 'Wallet Load',
@@ -151,6 +153,7 @@ export const services = [
   {
     id: 'bbps',
     name: 'BBPS',
+    portalCode: 'bbps',
     description: 'Credit card bill fetch and instant BBPS bill payments',
     actionName: 'Pay Bills',
     category: 'Bharat Connect',
@@ -160,6 +163,7 @@ export const services = [
   {
     id: 'offline-credit-card',
     name: 'Offline Credit Card',
+    portalCode: 'creditcard',
     description: 'Clear credit card dues with verified bank settlement',
     actionName: 'Pay Credit Card',
     category: 'Card Dues',

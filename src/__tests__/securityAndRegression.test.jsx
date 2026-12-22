@@ -17,6 +17,7 @@ import { ROLES } from '../constants/roles'
 afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
+  vi.unstubAllEnvs()
 })
 
 describe('Frontend Audit Security & Regression Suite', () => {
@@ -104,6 +105,7 @@ describe('Frontend Audit Security & Regression Suite', () => {
   })
 
   it('NYRO-FE-002: authService rejects missing tokens & unrecognized roles from backend', async () => {
+    vi.stubEnv('VITE_AUTH_MODE', 'backend')
     vi.spyOn(apiClient, 'post').mockResolvedValueOnce({ data: {} })
     await expect(
       authService.authenticateWithMe({ identifier: 'user@example.test', password: 'secret' }),

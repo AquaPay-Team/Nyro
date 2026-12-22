@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { CheckCircle2, ExternalLink, Loader2, RefreshCw, RotateCcw, ShieldCheck } from 'lucide-react'
 import { useAadhaarSession } from '../hooks/useAadhaarSession'
 import { isSafeUrl } from '../../../utils/formatters'
@@ -15,6 +15,22 @@ export default function Step2AadhaarAuth({ formData, onChange, onStepComplete })
     initialSessionId: formData.aadhaarSessionId || '',
   })
 
+  const applyVerifiedResult = useCallback(
+    (result) => {
+      if (!result?.verified) return
+      const hasRealAadhaarName = Boolean(result.name && !isSyntheticPlaceholderName(result.name))
+      const resolvedName = resolveActualPersonName(result.name, formData.fullName)
+      onChange({
+        aadhaarVerified: true,
+        aadhaarVerifiedName: hasRealAadhaarName ? result.name : resolvedName,
+        aadhaarMasked: result.maskedAadhaar || formData.aadhaarMasked || '',
+        ...(hasRealAadhaarName ? { fullName: result.name } : {}),
+      })
+      onStepComplete?.(2, false)
+    },
+    [formData.aadhaarMasked, formData.fullName, onChange, onStepComplete],
+  )
+
   const handleLaunch = async () => {
     if (!consent) return
     const res = await aadhaar.initiate({ consent: true })
@@ -25,18 +41,51 @@ export default function Step2AadhaarAuth({ formData, onChange, onStepComplete })
 
   const handleCheckStatus = async () => {
     const result = await aadhaar.checkStatus()
-    if (result?.verified) {
-      const hasRealAadhaarName = Boolean(result.name && !isSyntheticPlaceholderName(result.name))
-      const resolvedName = resolveActualPersonName(result.name, formData.fullName)
-      onChange({
-        aadhaarVerified: true,
-        aadhaarVerifiedName: hasRealAadhaarName ? result.name : resolvedName,
-        aadhaarMasked: result.maskedAadhaar || formData.aadhaarMasked || '',
-        ...(hasRealAadhaarName ? { fullName: result.name } : {}),
-      })
-      onStepComplete?.(2, false)
-    }
+    applyVerifiedResult(result)
   }
+
+  useEffect(() => {
+    if (formData.aadhaarVerified || aadhaar.status === 'verified') return undefined
+
+    let active = true
+    const syncStatusSilently = async () => {
+      const result = await aadhaar.checkStatus({ silent: true })
+      if (active && result?.verified) {
+        applyVerifiedResult(result)
+      }
+    }
+
+    const onFocus = () => {
+      syncStatusSilently()
+    }
+    const onVisibilityChange = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        syncStatusSilently()
+      }
+    }
+    const onMessage = (event) => {
+      if (event?.data?.type === 'DIGILOCKER_COMPLETED') {
+        syncStatusSilently()
+      }
+    }
+
+    window.addEventListener('focus', onFocus)
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    window.addEventListener('message', onMessage)
+
+    const pollTimer =
+      aadhaar.status === 'initiated' ? window.setInterval(syncStatusSilently, 3000) : null
+
+    return () => {
+      active = false
+      window.removeEventListener('focus', onFocus)
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+      window.removeEventListener('message', onMessage)
+      if (pollTimer) {
+        window.clearInterval(pollTimer)
+      }
+    }
+  }, [aadhaar.checkStatus, aadhaar.status, applyVerifiedResult, formData.aadhaarVerified])
 
   const handleReset = async () => {
     await aadhaar.reset()

@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react'
+import { useState, useCallback, useRef } from 'react'
 import { toast } from 'sonner'
 import { isBackendConfigured } from '../../../core/http/apiClient'
 import { kycApi, parseApiError } from '../api/kycApi'
@@ -13,10 +13,15 @@ export function useAadhaarSession({ initialVerified = false, initialName = '', i
   const [verifiedName, setVerifiedName] = useState(initialName)
   const [error, setError] = useState('')
   const [isInitiating, setIsInitiating] = useState(false)
+  const checkingRef = useRef(false)
 
-  const checkStatus = useCallback(async () => {
-    setStatus('checking')
-    setError('')
+  const checkStatus = useCallback(async ({ silent = false } = {}) => {
+    if (checkingRef.current) return { verified: false, skipped: true }
+    checkingRef.current = true
+    if (!silent) {
+      setStatus('checking')
+      setError('')
+    }
     try {
       const res = await kycApi.getAadhaarStatus({ sessionId })
       const normalizedStatus = String(res?.status || '').toLowerCase()
@@ -47,6 +52,7 @@ export function useAadhaarSession({ initialVerified = false, initialName = '', i
         const resolvedName = name || 'Verified Merchant'
         setVerifiedName(resolvedName)
         setStatus('verified')
+        setError('')
         toast.success('Aadhaar verified via DigiLocker.')
         return { verified: true, name: resolvedName, maskedAadhaar, data: res }
       }
@@ -57,15 +63,22 @@ export function useAadhaarSession({ initialVerified = false, initialName = '', i
         return { verified: false }
       }
 
-      setStatus('initiated')
-      toast.info('DigiLocker authentication is still pending completion.')
+      if (!silent) {
+        setStatus('initiated')
+        toast.info('DigiLocker authentication is still pending completion.')
+      }
       return { verified: false }
     } catch (err) {
+      if (silent) {
+        return { verified: false }
+      }
       const { message } = parseApiError(err, 'Failed to check DigiLocker status.')
       setError(message)
       setStatus('failed')
       toast.error(message)
       return { verified: false }
+    } finally {
+      checkingRef.current = false
     }
   }, [sessionId])
 

@@ -152,13 +152,7 @@ export default function PayoutManagementView({
           Back to Dashboard
         </button>
       </div>
-
-      {/* Demo Mode Notice Banner */}
-      <div className="rounded-xl bg-brandTint border border-brand/20 px-4 py-3 text-[12.5px] font-medium text-brand">
-        Demo mode: Customer lookup and bank verification are simulated. Do not enter
-        real customer or bank details.
-      </div>
-
+      
       {/* Top Two-Column Grid: Find Customer + Customer Verification */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
         <FindCustomerCard

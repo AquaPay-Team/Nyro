@@ -2,6 +2,7 @@ import { Suspense, lazy } from 'react'
 import { Navigate, Route, Routes, useNavigate, useSearchParams } from 'react-router-dom'
 import ErrorBoundary from '../../components/common/ErrorBoundary'
 import FeatureGuard from '../auth/FeatureGuard'
+import PortalServiceGuard from '../auth/PortalServiceGuard'
 import AdminProtectedRoute from '../auth/AdminProtectedRoute'
 import UserProtectedRoute from '../auth/UserProtectedRoute'
 import AdminLayout from '../../layouts/AdminLayout'
@@ -542,13 +543,15 @@ export default function AppRoutes({
                     </div>
                   }
                 >
-                  <Suspense fallback={<FormPageSkeleton />}>
-                    <RupayUpiView
-                      onBackToDashboard={() => navigate(PATHS.USER_DASHBOARD)}
-                      onSubmitEntry={onSimulateTransaction}
-                      onShowToast={onShowToast}
-                    />
-                  </Suspense>
+                  <PortalServiceGuard portalCode="rupayqr" serviceName="Rupay UPI Load Request">
+                    <Suspense fallback={<FormPageSkeleton />}>
+                      <RupayUpiView
+                        onBackToDashboard={() => navigate(PATHS.USER_DASHBOARD)}
+                        onSubmitEntry={onSimulateTransaction}
+                        onShowToast={onShowToast}
+                      />
+                    </Suspense>
+                  </PortalServiceGuard>
                 </FeatureGuard>
               </ErrorBoundary>
             }
@@ -580,13 +583,15 @@ export default function AppRoutes({
             path="services/add-money"
             element={
               <ErrorBoundary name="AddMoneyBoundary">
-                <Suspense fallback={<ReportPageSkeleton />}>
-                  <AddMoneyView
-                    onBackToDashboard={() => navigate(PATHS.USER_DASHBOARD)}
-                    onSelectPlanModal={(serviceLabel) => onOpenModal?.(serviceLabel)}
-                    onShowToast={onShowToast}
-                  />
-                </Suspense>
+                <PortalServiceGuard portalCode="addmoney" serviceName="Add Money">
+                  <Suspense fallback={<ReportPageSkeleton />}>
+                    <AddMoneyView
+                      onBackToDashboard={() => navigate(PATHS.USER_DASHBOARD)}
+                      onSelectPlanModal={(serviceLabel) => onOpenModal?.(serviceLabel)}
+                      onShowToast={onShowToast}
+                    />
+                  </Suspense>
+                </PortalServiceGuard>
               </ErrorBoundary>
             }
           />
@@ -594,13 +599,15 @@ export default function AppRoutes({
             path="services/payout"
             element={
               <ErrorBoundary name="PayoutBoundary">
-                <Suspense fallback={<FormPageSkeleton />}>
-                  <PayoutManagementView
-                    onBackToDashboard={() => navigate(PATHS.USER_DASHBOARD)}
-                    onSubmitEntry={onSimulateTransaction}
-                    onShowToast={onShowToast}
-                  />
-                </Suspense>
+                <PortalServiceGuard portalCode="upipayout" serviceName="Payout">
+                  <Suspense fallback={<FormPageSkeleton />}>
+                    <PayoutManagementView
+                      onBackToDashboard={() => navigate(PATHS.USER_DASHBOARD)}
+                      onSubmitEntry={onSimulateTransaction}
+                      onShowToast={onShowToast}
+                    />
+                  </Suspense>
+                </PortalServiceGuard>
               </ErrorBoundary>
             }
           />
@@ -617,12 +624,14 @@ export default function AppRoutes({
                     </div>
                   }
                 >
-                  <Suspense fallback={<FormPageSkeleton />}>
-                    <BbpsBillPaymentPage
-                      onSubmitEntry={onSimulateTransaction}
-                      onShowToast={onShowToast}
-                    />
-                  </Suspense>
+                  <PortalServiceGuard portalCode="bbps" serviceName="BBPS">
+                    <Suspense fallback={<FormPageSkeleton />}>
+                      <BbpsBillPaymentPage
+                        onSubmitEntry={onSimulateTransaction}
+                        onShowToast={onShowToast}
+                      />
+                    </Suspense>
+                  </PortalServiceGuard>
                 </FeatureGuard>
               </ErrorBoundary>
             }

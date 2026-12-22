@@ -1,18 +1,29 @@
 import { apiClient, tokenStorage, isBackendConfigured } from '../../core/http/apiClient'
 import { isAdminRole, isNormalUserRole } from '../../constants/roles'
+import { digiPhoneAuthService } from './digiPhoneAuthService'
+
+export function isDigiPhoneAuthEnabled() {
+  const modeOverride = String(import.meta.env.VITE_AUTH_MODE || '').trim().toLowerCase()
+  if (modeOverride === 'digiphonepay') return true
+  if (modeOverride === 'backend') return false
+  return import.meta.env.MODE !== 'test'
+}
 
 /**
- * Production Auth Service
- * Communicates strictly with /auth/* backend endpoints.
+ * Auth Service
+ * Uses DigiPhonePay /auth/login directly (RT role, zero backend /api hits) when
+ * enabled, while preserving the backend apiClient auth flow when VITE_AUTH_MODE=backend.
  */
 export const authService = {
-  /**
-   * Phase 1 two-step credential verification:
-   * 1) POST /auth/login -> accessToken
-   * 2) GET /auth/me (with Bearer accessToken) -> authoritative role & kyc.status
-   */
-  async authenticateWithMe({ identifier, password }) {
-    const cleanId = String(identifier || '').trim()
+  isDigiPhoneAuthEnabled,
+
+  async authenticateWithMe({ identifier, mobile, password }) {
+    const cleanId = String(mobile || identifier || '').trim()
+
+    if (isDigiPhoneAuthEnabled()) {
+      return digiPhoneAuthService.sendLoginOtp({ mobile: cleanId, password })
+    }
+
     const loginRes = await apiClient.post('/auth/login', {
       identifier: cleanId,
       password,
@@ -41,6 +52,10 @@ export const authService = {
 
   async loginWithPassword({ identifier, email, password }) {
     const cleanId = String(identifier || email || '').trim()
+    if (isDigiPhoneAuthEnabled()) {
+      return digiPhoneAuthService.sendLoginOtp({ mobile: cleanId, password })
+    }
+
     const res = await apiClient.post('/auth/login', { identifier: cleanId, password })
     const data = res?.data || res
     const token = data?.accessToken || data?.token
@@ -56,11 +71,21 @@ export const authService = {
     return res?.data || res
   },
 
-  async requestOtp({ mobile, email }) {
+  async requestOtp({ mobile, email, password }) {
+    if (isDigiPhoneAuthEnabled()) {
+      if (password) {
+        return digiPhoneAuthService.sendLoginOtp({ mobile: mobile || email, password })
+      }
+      return { success: true }
+    }
     return apiClient.post('/auth/otp/request', { mobile, email })
   },
 
-  async verifyOtp({ mobile, otp }) {
+  async verifyOtp({ mobile, password, otp }) {
+    if (isDigiPhoneAuthEnabled() || password) {
+      return digiPhoneAuthService.verifyLoginOtp({ mobile, password, otp })
+    }
+
     const res = await apiClient.post('/auth/otp/verify', { mobile, otp })
     const data = res?.data || res
     const token = data?.accessToken || data?.token
@@ -70,6 +95,11 @@ export const authService = {
   },
 
   async getMe() {
+    const storedUser = tokenStorage.getUser()
+    if (isDigiPhoneAuthEnabled() || storedUser?.authProvider === 'digiphonepay') {
+      return storedUser
+    }
+
     const res = await apiClient.get('/auth/me')
     const data = res?.data || res
     const user = data?.user || data
@@ -99,7 +129,13 @@ export const authService = {
 
   async logout() {
     try {
-      if (tokenStorage.getToken() && isBackendConfigured()) {
+      const storedUser = tokenStorage.getUser()
+      if (
+        !isDigiPhoneAuthEnabled() &&
+        storedUser?.authProvider !== 'digiphonepay' &&
+        tokenStorage.getToken() &&
+        isBackendConfigured()
+      ) {
         await apiClient.post('/auth/logout').catch(() => {})
       }
     } finally {

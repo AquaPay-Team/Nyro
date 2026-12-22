@@ -2,6 +2,8 @@ import { httpClient, tokenStorage } from '../../../core/http/apiClient'
 import { kycApi, parseApiError } from '../../kyc/api/kycApi'
 import { KYC_STATUSES } from '../../../constants/kycStatus'
 import { getRoleMeta } from '../../../constants/roles'
+import { isDigiPhoneAuthEnabled } from '../../../services/auth/authService'
+import { digiPhoneDashboardService } from '../../../services/dashboard/digiPhoneDashboardService'
 
 export { parseApiError }
 
@@ -108,6 +110,15 @@ export async function fetchBackendUserById(id) {
 }
 
 export async function getCurrentUser() {
+  const storedUser = tokenStorage.getUser()
+  if (
+    storedUser?.authProvider === 'digiphonepay' ||
+    (isDigiPhoneAuthEnabled() && digiPhoneDashboardService.hasCredentials())
+  ) {
+    const profile = await digiPhoneDashboardService.getProfile()
+    return normalizeUserProfile(profile)
+  }
+
   const res = await httpClient.get('/auth/me')
   const raw = res?.user || res?.data || res
   if (raw) {

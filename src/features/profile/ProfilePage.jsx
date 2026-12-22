@@ -14,6 +14,7 @@ import { KYC_STATUSES, isKycApproved, isKycRejected, normalizeKycStatus } from '
 import { PATHS } from '../../routes/paths'
 import { userService } from '../../services/users/userService'
 import { fetchBackendUserById, getCurrentUser, updateBackendUser } from '../users/api/usersApi'
+import { isDigiPhoneAuthEnabled } from '../../services/auth/authService'
 
 const buildInitial = (u = {}) => ({
   name: u?.name || '',
@@ -70,9 +71,11 @@ export default function ProfilePage({ onBack }) {
   const [updated, setUpdated] = useState('Today, 09:30 AM')
   const [notice, setNotice] = useState('')
 
-  // Hydrate own profile directly from GET /auth/me when backend is configured
+  // Hydrate own profile directly from DigiPhonePay member/transaction or GET /auth/me
   useEffect(() => {
-    if (inspectedId || !isBackendConfigured()) return undefined
+    const useDigiPhoneProfile =
+      authUser?.authProvider === 'digiphonepay' || isDigiPhoneAuthEnabled()
+    if (inspectedId || (!isBackendConfigured() && !useDigiPhoneProfile)) return undefined
     let cancelled = false
     getCurrentUser()
       .then((fresh) => {
@@ -88,7 +91,7 @@ export default function ProfilePage({ onBack }) {
     return () => {
       cancelled = true
     }
-  }, [inspectedId])
+  }, [inspectedId, authUser?.authProvider])
 
   useEffect(() => {
     if (!inspectedId) {
@@ -268,14 +271,13 @@ export default function ProfilePage({ onBack }) {
             {roleMeta.name} account &amp; verification settings
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${kycBadgeClass}`}>
-            <i className="size-1.5 rounded-full bg-current" />
+        <div className="flex flex-wrap items-center gap-2"> 
+          {/* <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${kycBadgeClass}`}>
             {kycBadgeText}
-          </span>
-          <span className="rounded-full border border-line bg-panel px-3 py-1 font-mono text-xs text-muted">
+          </span> */}
+          {/* <span className="rounded-full border border-line bg-panel px-3 py-1 font-mono text-xs text-muted">
             ID: #{user.id}
-          </span>
+          </span> */}
           <button
             type="button"
             onClick={handleBackClick}

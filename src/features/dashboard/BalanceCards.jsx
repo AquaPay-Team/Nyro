@@ -3,6 +3,7 @@ import Icon from '../../components/common/Icon'
 import ErrorBoundary from '../../components/common/ErrorBoundary'
 import { BalanceCardsSkeleton } from '../../components/common/SkeletonLoaders'
 import { useBalancesQuery } from '../../hooks/queries/useTransactionsQuery'
+import { usePortalServices } from '../../hooks/usePortalServices'
 import { defaultBalances } from '../../data/dashboardData'
 
 const CARD_THEMES = {
@@ -46,7 +47,10 @@ const CARD_THEMES = {
 
 export default function BalanceCards({ onAction, onTransfer, onShowToast }) {
   const { data: balances = defaultBalances, isLoading, refetch } = useBalancesQuery()
+  const { isPortalServiceEnabled } = usePortalServices()
   const [hiddenMap, setHiddenMap] = useState({})
+  const addMoneyEnabled = isPortalServiceEnabled('addmoney')
+  const payoutEnabled = isPortalServiceEnabled('upipayout')
 
   useEffect(() => {
     const handleWalletUpdated = () => {
@@ -182,24 +186,28 @@ export default function BalanceCards({ onAction, onTransfer, onShowToast }) {
                   <div className="relative z-10 flex items-center gap-2 mt-4 pt-3 border-t border-white/10">
                     <button
                       type="button"
+                      disabled={!addMoneyEnabled}
+                      title={!addMoneyEnabled ? 'Add Money is turned off in Service Manager' : undefined}
                       onClick={() =>
                         onAction
                           ? onAction(card)
                           : onShowToast?.(`Opening ${card.primaryAction || 'Add'}...`)
                       }
-                      className="flex-1 h-9 rounded-xl bg-white hover:bg-slate-100 text-slate-900 text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition-all cursor-pointer active:scale-[0.98]"
+                      className="flex-1 h-9 rounded-xl bg-white hover:bg-slate-100 text-slate-900 text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition-all cursor-pointer active:scale-[0.98] disabled:opacity-45 disabled:cursor-not-allowed"
                     >
                       <span>+ {card.primaryAction || theme.primaryLabel}</span>
                     </button>
 
                     <button
                       type="button"
+                      disabled={!payoutEnabled}
+                      title={!payoutEnabled ? 'Payout is turned off in Service Manager' : undefined}
                       onClick={() =>
                         onTransfer
                           ? onTransfer(card)
                           : onShowToast?.(`Initiating Transfer from ${card.label}`)
                       }
-                      className="flex-1 h-9 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-white text-xs font-semibold flex items-center justify-center gap-1.5 backdrop-blur-xs transition-all cursor-pointer active:scale-[0.98]"
+                      className="flex-1 h-9 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-white text-xs font-semibold flex items-center justify-center gap-1.5 backdrop-blur-xs transition-all cursor-pointer active:scale-[0.98] disabled:opacity-45 disabled:cursor-not-allowed"
                     >
                       <svg className="w-3.5 h-3.5 rotate-45" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
                         <path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z" />

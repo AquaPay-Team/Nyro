@@ -2,10 +2,12 @@ import { useRef, useEffect, useState, useMemo } from 'react'
 import Icon from '../../components/common/Icon'
 import { services } from '../../data/dashboardData'
 import ErrorBoundary from '../../components/common/ErrorBoundary'
+import { usePortalServices } from '../../hooks/usePortalServices'
 
 const SCROLL_SPEED_PX_PER_SEC = 35 // Configurable speed (30-40 px/sec)
 
 export default function ServicesSection({ onOpenModal, onShowToast }) {
+  const { isPortalServiceEnabled } = usePortalServices()
   const scrollRef = useRef(null)
   const animFrameRef = useRef(null)
   const lastTimeRef = useRef(null)
@@ -17,13 +19,28 @@ export default function ServicesSection({ onOpenModal, onShowToast }) {
   const dragStartScrollLeftRef = useRef(0)
   const [isReducedMotion, setIsReducedMotion] = useState(false)
 
+  const visibleServices = useMemo(
+    () =>
+      services.filter((s) => !s.portalCode || isPortalServiceEnabled(s.portalCode)),
+    [isPortalServiceEnabled],
+  )
+
   // Duplicate items for a seamless, continuous infinite scroll loop
   const duplicatedServices = useMemo(() => {
-    return [...services, ...services]
-  }, [])
+    return visibleServices.length > 0 ? [...visibleServices, ...visibleServices] : []
+  }, [visibleServices])
+
+  useEffect(() => {
+    if (scrollRef.current) {
+      scrollRef.current.scrollLeft = 0
+    }
+  }, [visibleServices.length])
 
   // Check prefers-reduced-motion media query
   useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+      return undefined
+    }
     const mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)')
     setIsReducedMotion(mediaQuery.matches)
 
@@ -221,82 +238,88 @@ export default function ServicesSection({ onOpenModal, onShowToast }) {
       </div>
 
       {/* Seamless Auto-Scrolling & Draggable Carousel Track */}
-      <div
-        ref={scrollRef}
-        onScroll={handleInfiniteWrap}
-        onWheel={handleWheel}
-        onMouseDown={handleMouseDown}
-        onMouseMove={handleMouseMove}
-        onMouseUp={handleMouseUp}
-        onTouchStart={() => {
-          isInteractingRef.current = true
-        }}
-        onTouchEnd={() => {
-          isInteractingRef.current = false
-          handleInfiniteWrap()
-          lastTimeRef.current = performance.now()
-        }}
-        className="flex gap-4 overflow-x-auto pb-2 pt-0.5 select-none cursor-grab active:cursor-grabbing no-scrollbar [&::-webkit-scrollbar]:hidden"
-        style={{
-          scrollBehavior: 'auto', // Avoid CSS animation conflicts with requestAnimationFrame
-          scrollbarWidth: 'none',
-          msOverflowStyle: 'none',
-        }}
-      >
-        {duplicatedServices.map((s, index) => (
-          <ErrorBoundary
-            key={`${s.id}-${index}`}
-            name={`ServiceCard-${s.id}-${index}`}
-            fallback={
-              <div className="w-[270px] sm:w-[285px] shrink-0 rounded-2xl border border-blue-100/80 bg-gradient-to-br from-[#F5F8FF] via-[#F0F4FF] to-[#EEF3FF] p-5 min-h-[162px] flex flex-col justify-between text-center shadow-xs">
-                <div className="text-sm font-bold text-slate-900">{s.name}</div>
-                <div className="text-xs text-slate-500">Temporarily unavailable</div>
-              </div>
-            }
-          >
-            <button
-              type="button"
-              draggable="false"
-              onClick={() => {
-                // Ignore click if user was dragging/swiping
-                if (!dragMovedRef.current) {
-                  onOpenModal(s.name)
-                }
-              }}
-              className="w-[270px] sm:w-[285px] shrink-0 relative overflow-hidden rounded-2xl border border-blue-100/80 dark:border-blue-900/40 bg-gradient-to-br from-[#F5F8FF] via-[#F0F4FF] to-[#EEF3FF] dark:from-[#131F3B] dark:via-[#162548] dark:to-[#192A52] p-5 flex flex-col justify-between text-left shadow-[0_4px_18px_rgba(72,111,190,0.06)] hover:shadow-[0_8px_24px_rgba(72,111,190,0.12)] hover:border-blue-300/80 dark:hover:border-blue-500/60 hover:-translate-y-1 transition-all duration-300 cursor-pointer group"
+      {visibleServices.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-borderDefault bg-surface/80 p-6 text-center text-xs text-inkMuted">
+          No services are currently active. Enable services from Admin Service Manager.
+        </div>
+      ) : (
+        <div
+          ref={scrollRef}
+          onScroll={handleInfiniteWrap}
+          onWheel={handleWheel}
+          onMouseDown={handleMouseDown}
+          onMouseMove={handleMouseMove}
+          onMouseUp={handleMouseUp}
+          onTouchStart={() => {
+            isInteractingRef.current = true
+          }}
+          onTouchEnd={() => {
+            isInteractingRef.current = false
+            handleInfiniteWrap()
+            lastTimeRef.current = performance.now()
+          }}
+          className="flex gap-4 overflow-x-auto pb-2 pt-0.5 select-none cursor-grab active:cursor-grabbing no-scrollbar [&::-webkit-scrollbar]:hidden"
+          style={{
+            scrollBehavior: 'auto', // Avoid CSS animation conflicts with requestAnimationFrame
+            scrollbarWidth: 'none',
+            msOverflowStyle: 'none',
+          }}
+        >
+          {duplicatedServices.map((s, index) => (
+            <ErrorBoundary
+              key={`${s.id}-${index}`}
+              name={`ServiceCard-${s.id}-${index}`}
+              fallback={
+                <div className="w-[270px] sm:w-[285px] shrink-0 rounded-2xl border border-blue-100/80 bg-gradient-to-br from-[#F5F8FF] via-[#F0F4FF] to-[#EEF3FF] p-5 min-h-[162px] flex flex-col justify-between text-center shadow-xs">
+                  <div className="text-sm font-bold text-slate-900">{s.name}</div>
+                  <div className="text-xs text-slate-500">Temporarily unavailable</div>
+                </div>
+              }
             >
-              {/* Top Row: Elevated Icon */}
-              <div className="flex items-center justify-between w-full pointer-events-none">
-                <div className="size-10 rounded-xl bg-[#DDE9FF] dark:bg-blue-500/20 border border-blue-200/60 dark:border-blue-400/20 flex items-center justify-center text-[#1769E8] dark:text-blue-400 group-hover:bg-[#1769E8] group-hover:text-white transition-all duration-300 shadow-2xs">
-                  <Icon name={s.icon} size={18} strokeWidth={2} />
+              <button
+                type="button"
+                draggable="false"
+                onClick={() => {
+                  // Ignore click if user was dragging/swiping
+                  if (!dragMovedRef.current) {
+                    onOpenModal(s.name)
+                  }
+                }}
+                className="w-[270px] sm:w-[285px] shrink-0 relative overflow-hidden rounded-2xl border border-blue-100/80 dark:border-blue-900/40 bg-gradient-to-br from-[#F5F8FF] via-[#F0F4FF] to-[#EEF3FF] dark:from-[#131F3B] dark:via-[#162548] dark:to-[#192A52] p-5 flex flex-col justify-between text-left shadow-[0_4px_18px_rgba(72,111,190,0.06)] hover:shadow-[0_8px_24px_rgba(72,111,190,0.12)] hover:border-blue-300/80 dark:hover:border-blue-500/60 hover:-translate-y-1 transition-all duration-300 cursor-pointer group"
+              >
+                {/* Top Row: Elevated Icon */}
+                <div className="flex items-center justify-between w-full pointer-events-none">
+                  <div className="size-10 rounded-xl bg-[#DDE9FF] dark:bg-blue-500/20 border border-blue-200/60 dark:border-blue-400/20 flex items-center justify-center text-[#1769E8] dark:text-blue-400 group-hover:bg-[#1769E8] group-hover:text-white transition-all duration-300 shadow-2xs">
+                    <Icon name={s.icon} size={18} strokeWidth={2} />
+                  </div>
                 </div>
-              </div>
 
-              {/* Middle: Title & Clear Description */}
-              <div className="my-3.5 pointer-events-none">
-                <div className="text-[15px] font-bold text-slate-900 dark:text-white group-hover:text-[#1769E8] dark:group-hover:text-blue-400 transition-colors">
-                  {s.name}
+                {/* Middle: Title & Clear Description */}
+                <div className="my-3.5 pointer-events-none">
+                  <div className="text-[15px] font-bold text-slate-900 dark:text-white group-hover:text-[#1769E8] dark:group-hover:text-blue-400 transition-colors">
+                    {s.name}
+                  </div>
+                  <div className="text-xs text-slate-600 dark:text-slate-300 mt-1 leading-relaxed line-clamp-2 min-h-[34px]">
+                    {s.description}
+                  </div>
                 </div>
-                <div className="text-xs text-slate-600 dark:text-slate-300 mt-1 leading-relaxed line-clamp-2 min-h-[34px]">
-                  {s.description}
-                </div>
-              </div>
 
-              {/* Bottom: Action Pill Bar */}
-              <div className="w-full pt-3 border-t border-blue-100/80 dark:border-blue-900/40 flex items-center justify-between pointer-events-none">
-                <span className="text-xs font-semibold text-[#1769E8] dark:text-blue-400 group-hover:translate-x-0.5 transition-transform">
-                  {s.actionName}
-                </span>
-                <span className="size-6 rounded-full bg-white dark:bg-white/10 text-[#1769E8] dark:text-blue-300 group-hover:bg-[#1769E8] group-hover:text-white flex items-center justify-center transition-all duration-200 shadow-2xs">
-                  <svg className="w-3 h-3 transition-transform group-hover:translate-x-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                    <path d="M5 12h14M12 5l7 7-7 7" />
-                  </svg>
-                </span>
-              </div>
-            </button>
-          </ErrorBoundary>
-        ))}
-      </div>
+                {/* Bottom: Action Pill Bar */}
+                <div className="w-full pt-3 border-t border-blue-100/80 dark:border-blue-900/40 flex items-center justify-between pointer-events-none">
+                  <span className="text-xs font-semibold text-[#1769E8] dark:text-blue-400 group-hover:translate-x-0.5 transition-transform">
+                    {s.actionName}
+                  </span>
+                  <span className="size-6 rounded-full bg-white dark:bg-white/10 text-[#1769E8] dark:text-blue-300 group-hover:bg-[#1769E8] group-hover:text-white flex items-center justify-center transition-all duration-200 shadow-2xs">
+                    <svg className="w-3 h-3 transition-transform group-hover:translate-x-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                      <path d="M5 12h14M12 5l7 7-7 7" />
+                    </svg>
+                  </span>
+                </div>
+              </button>
+            </ErrorBoundary>
+          ))}
+        </div>
+      )}
     </section>
   )
 }
