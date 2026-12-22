@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { payoutService } from '../../services/payout/payoutService'
+import { TRANSACTION_QUERY_KEYS } from './useTransactionsQuery'
 
 export const PAYOUT_QUERY_KEYS = Object.freeze({
   banks: ['payout', 'banks'],
@@ -83,7 +84,12 @@ export function useVerifyBeneficiaryMutation() {
 }
 
 export function useInitiatePayoutMutation() {
+  const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (payload) => payoutService.initiatePayout(payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: TRANSACTION_QUERY_KEYS.balances })
+      queryClient.invalidateQueries({ queryKey: ['transactions', 'list'] })
+    },
   })
 }

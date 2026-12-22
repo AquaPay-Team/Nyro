@@ -1,59 +1,168 @@
-import { apiClient } from '../../core/http/apiClient'
+import { tokenStorage } from '../../core/http/apiClient'
 
-const BASE_URL = (import.meta.env.VITE_DIGIPHONE_BASE_URL || '').replace(/\/$/, '')
-const PAYOUT_ENDPOINT = import.meta.env.VITE_PAYOUT_ENDPOINT || ''
+function cleanEnvValue(value) {
+  return String(value || '')
+    .trim()
+    .replace(/^['"]+|['"]+$/g, '')
+}
 
-const getPayoutUrl = () => {
-  if (!PAYOUT_ENDPOINT) {
+function getPayoutUrl() {
+  const endpoint = cleanEnvValue(import.meta.env.VITE_PAYOUT_ENDPOINT)
+  if (!endpoint) {
     throw new Error('VITE_PAYOUT_ENDPOINT is missing in .env.local')
   }
-  return PAYOUT_ENDPOINT.startsWith('http')
-    ? PAYOUT_ENDPOINT
-    : `${BASE_URL}${PAYOUT_ENDPOINT.startsWith('/') ? PAYOUT_ENDPOINT : `/${PAYOUT_ENDPOINT}`}`
+  if (/^https?:\/\//i.test(endpoint)) {
+    return endpoint
+  }
+  const baseUrl = cleanEnvValue(
+    import.meta.env.VITE_DIGIPHONE_BASE_URL ||
+      import.meta.env.VITE_PORTAL_BASE_URL ||
+      import.meta.env.VITE_BBPS_BASE_URL,
+  ).replace(/\/+$/, '')
+
+  if (!baseUrl) {
+    throw new Error('Provider base URL is missing in .env.local')
+  }
+  return `${baseUrl}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`
 }
 
-const unwrapPayload = (res) => {
-  if (res && res.statuscode !== undefined) return res
-  if (res?.data && res.data.statuscode !== undefined) return res.data
-  return res?.data || res
+function getPayoutToken() {
+  const storedUser = tokenStorage.getUser()
+  const sessionToken =
+    storedUser?.authProvider === 'digiphonepay' ? tokenStorage.getToken() || '' : ''
+
+  return cleanEnvValue(
+    sessionToken ||
+      import.meta.env.VITE_PORTAL_TOKEN ||
+      import.meta.env.VITE_BBPS_TOKEN ||
+      tokenStorage.getToken() ||
+      '',
+  )
+    .replace(/^Bearer\s+/i, '')
+    .trim()
 }
 
-const normalizeBeneficiary = (item, index = 0) => ({
-  id: item?.id || item?.payout_id || item?.beneficiary_id || `BNF-${index + 1}`,
-  name: item?.account_name || item?.name || item?.holder_name || '',
-  bank: item?.bankname || item?.bank_name || item?.bank || '',
-  accountNumber: String(item?.accountno || item?.account_number || item?.accountNumber || ''),
-  ifsc: (item?.ifsccode || item?.ifsc || item?.ifsc_code || '').toUpperCase(),
-  verified:
-    item?.is_verified === true ||
-    item?.is_verified === 1 ||
-    String(item?.is_verified).toLowerCase() === 'true' ||
-    String(item?.is_verified) === '1',
-})
+function isUpstreamFailure(payload, httpOk) {
+  if (!httpOk) return true
+  if (!payload || typeof payload !== 'object') return false
+  if (payload.status === false || payload.success === false) return true
+
+  const statusStr = String(payload.status || '').trim().toLowerCase()
+  if (statusStr === 'error' || statusStr === 'failed' || statusStr === 'fail') {
+    return true
+  }
+
+  const codeStr = String(payload.statuscode || payload.statusCode || '')
+    .trim()
+    .toUpperCase()
+  if (
+    codeStr === 'ERR' ||
+    codeStr === 'FAL' ||
+    codeStr === 'FAIL' ||
+    /^[45]\d{2}$/.test(codeStr)
+  ) {
+    return true
+  }
+
+  return false
+}
+
+async function postPayout(fields) {
+  const url = getPayoutUrl()
+  const token = getPayoutToken()
+  if (!token) {
+    throw new Error('Authentication token is required for payout service.')
+  }
+
+  const formData = new FormData()
+  Object.entries(fields || {}).forEach(([key, value]) => {
+    if (value !== undefined && value !== null) {
+      formData.append(key, String(value))
+    }
+  })
+
+  let response
+  let rawText = ''
+  try {
+    response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: 'application/json',
+      },
+      body: formData,
+    })
+    rawText = await response.text()
+  } catch {
+    throw new Error('Unable to reach payout service right now. Please try again.')
+  }
+
+  let payload = {}
+  try {
+    payload = rawText ? JSON.parse(rawText) : {}
+  } catch {
+    throw new Error('Payout service returned an invalid response.')
+  }
+
+  if (payload && payload.statuscode !== undefined) return { response, payload }
+  if (payload?.data && payload.data.statuscode !== undefined) {
+    return { response, payload: payload.data }
+  }
+  return { response, payload: payload?.data && !Array.isArray(payload.data) ? payload : payload }
+}
+
+function assertPayoutOk(response, payload, fallbackMessage) {
+  const codeStr = String(payload?.statuscode || payload?.statusCode || '').trim()
+  if (response.status === 401 || response.status === 403 || codeStr === '401' || codeStr === '403') {
+    throw new Error(payload?.message || 'Payout authentication failed. Please check your token.')
+  }
+  if (isUpstreamFailure(payload, response.ok)) {
+    throw new Error(payload?.message || payload?.error || fallbackMessage)
+  }
+}
+
+const normalizeBeneficiary = (item) => {
+  const rawId = item?.id ?? item?.payout_id ?? item?.beneficiary_id ?? ''
+  return {
+    id: rawId !== '' && rawId !== null && rawId !== undefined ? rawId : '',
+    name: item?.account_name || item?.name || item?.holder_name || '',
+    bank: item?.bankname || item?.bank_name || item?.bank || '',
+    accountNumber: String(item?.accountno || item?.account_number || item?.accountNumber || ''),
+    ifsc: (item?.ifsccode || item?.ifsc || item?.ifsc_code || '').toUpperCase(),
+    verified:
+      item?.is_verified === true ||
+      item?.is_verified === 1 ||
+      String(item?.is_verified).toLowerCase() === 'true' ||
+      String(item?.is_verified) === '1',
+  }
+}
 
 const buildTxnId = (payoutId, profileId) => {
-  const safePayoutId = String(payoutId || 'TXN').replace(/\s+/g, '')
-  const safeProfileId = String(profileId || '').replace(/\s+/g, '')
-  return `${safePayoutId}${safeProfileId}${Date.now()}`
+  const safePayoutId = String(payoutId || 'TXN').replace(/[^A-Za-z0-9]/g, '').slice(0, 8)
+  const safeProfileId = String(profileId || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 6)
+  const ts = Date.now().toString(36).toUpperCase()
+  const rand = Math.random().toString(36).slice(2, 6).toUpperCase()
+  return `NYR${safePayoutId}${safeProfileId}${ts}${rand}`.slice(0, 32)
 }
 
 export const payoutService = {
   async lookupCustomer(mobile) {
-    const url = getPayoutUrl()
-    const res = await apiClient.post(url, {
+    const cleanMobile = String(mobile || '').trim()
+    const { response, payload } = await postPayout({
       type: 'payoutlist',
-      mobile: String(mobile),
+      mobile: cleanMobile,
     })
-    const payload = unwrapPayload(res)
 
     if (String(payload?.statuscode || '').toUpperCase() === 'KYC') {
       return {
-        mobile: String(mobile),
+        mobile: cleanMobile,
         customer: null,
         beneficiaries: [],
         message: payload?.message || 'Mobile not found. Please complete KYC',
       }
     }
+
+    assertPayoutOk(response, payload, 'Unable to fetch customer details right now.')
 
     const dataArray = Array.isArray(payload?.data) ? payload.data : []
     const rawCustomer =
@@ -62,30 +171,29 @@ export const payoutService = {
       (payload?.data && !Array.isArray(payload?.data) ? payload.data : null)
 
     if (!rawCustomer || (!rawCustomer?.name && !rawCustomer?.fullName && !rawCustomer?.mobile)) {
-      return { mobile: String(mobile), customer: null, beneficiaries: [] }
+      return { mobile: cleanMobile, customer: null, beneficiaries: [] }
     }
 
     const rawBanks = dataArray.filter((row) =>
-      Boolean(row?.accountno || row?.account_number || row?.bankname || row?.bank_name)
+      Boolean(row?.accountno || row?.account_number || row?.bankname || row?.bank_name),
     )
 
     return {
-      mobile: String(mobile),
+      mobile: cleanMobile,
       customer: {
         id: rawCustomer?.user_id || rawCustomer?.profile_id || rawCustomer?.id || '',
-        mobile: String(rawCustomer?.mobile || mobile),
+        mobile: String(rawCustomer?.mobile || cleanMobile),
         fullName: rawCustomer?.name || rawCustomer?.fullName || rawCustomer?.full_name || '',
         dob: rawCustomer?.dob || '',
         city: rawCustomer?.city || '',
         aadhaar: String(rawCustomer?.aadhaar_number || rawCustomer?.aadhaar || ''),
       },
-      beneficiaries: rawBanks.map((b, idx) => normalizeBeneficiary(b, idx)),
+      beneficiaries: rawBanks.map((b) => normalizeBeneficiary(b)),
     }
   },
 
   async verifyCustomerKyc(details) {
-    const url = getPayoutUrl()
-    const res = await apiClient.post(url, {
+    const { response, payload } = await postPayout({
       type: 'addpayout',
       name: details.fullName,
       mobile: String(details.mobile),
@@ -93,26 +201,24 @@ export const payoutService = {
       dob: details.dob,
       aadhaar_number: String(details.aadhaar || ''),
     })
-    const payload = unwrapPayload(res)
 
-    if (String(payload?.statuscode || '').toUpperCase() === 'ERR') {
-      throw new Error(payload?.message || 'Customer KYC verification failed.')
-    }
+    assertPayoutOk(response, payload, 'Customer KYC verification failed.')
 
     return this.lookupCustomer(details.mobile)
   },
 
   async listBanks() {
-    const url = getPayoutUrl()
-    const res = await apiClient.post(url, {
+    const { response, payload } = await postPayout({
       type: 'allbanks',
     })
-    const payload = unwrapPayload(res)
+
+    assertPayoutOk(response, payload, 'Unable to load bank list right now.')
+
     const rawList = Array.isArray(payload?.data)
       ? payload.data
       : Array.isArray(payload)
-      ? payload
-      : []
+        ? payload
+        : []
 
     return rawList
       .filter((item) => item?.name)
@@ -130,8 +236,7 @@ export const payoutService = {
   },
 
   async addBeneficiary({ mobile, aadhaar, account }) {
-    const url = getPayoutUrl()
-    const res = await apiClient.post(url, {
+    const { response, payload } = await postPayout({
       type: 'addbank',
       bank_name: account.bank,
       ifsc: account.ifsc,
@@ -140,21 +245,21 @@ export const payoutService = {
       mobile: String(mobile),
       aadhaar_number: String(aadhaar || ''),
     })
-    const payload = unwrapPayload(res)
 
-    if (String(payload?.statuscode || '').toUpperCase() === 'ERR') {
-      throw new Error(payload?.message || 'Unable to add bank account.')
-    }
+    assertPayoutOk(response, payload, 'Unable to add bank account.')
 
     const refreshed = await this.lookupCustomer(mobile)
     return refreshed?.beneficiaries || []
   },
 
   async verifyBeneficiary({ mobile, bankId, profileId, account }) {
-    const url = getPayoutUrl()
+    if (bankId === undefined || bankId === null || String(bankId).trim() === '') {
+      throw new Error('Beneficiary bank ID is missing. Please refresh the list and try again.')
+    }
+
     const txnid = buildTxnId(bankId, profileId)
 
-    const res = await apiClient.post(url, {
+    const { response, payload } = await postPayout({
       type: 'payoutverify',
       txnid,
       payout_id: bankId,
@@ -165,10 +270,10 @@ export const payoutService = {
       account_number: String(account?.accountNumber || ''),
       account_name: account?.name || '',
     })
-    const payload = unwrapPayload(res)
-    const status = String(payload?.statuscode || '').toUpperCase()
 
-    if (status !== 'TXN') {
+    assertPayoutOk(response, payload, 'Bank account verification failed.')
+    const status = String(payload?.statuscode || '').toUpperCase()
+    if (status && status !== 'TXN') {
       throw new Error(payload?.message || 'Bank account verification failed.')
     }
 
@@ -181,26 +286,34 @@ export const payoutService = {
   },
 
   async initiatePayout({ payoutId, profileId, amount, mode = 'IMPS' }) {
-    const url = getPayoutUrl()
+    if (payoutId === undefined || payoutId === null || String(payoutId).trim() === '') {
+      throw new Error('Beneficiary payout ID is missing. Please refresh the list and try again.')
+    }
+
+    const numericAmount = Number(amount)
+    if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
+      throw new Error('Please enter a valid payout amount.')
+    }
+
     const txnid = buildTxnId(payoutId, profileId)
 
-    const res = await apiClient.post(url, {
+    const { response, payload } = await postPayout({
       type: 'transaction',
       payout_id: payoutId,
-      amount: String(amount),
+      amount: numericAmount.toFixed(2),
       mode: String(mode || 'IMPS').toUpperCase(),
       txnid,
     })
-    const payload = unwrapPayload(res)
-    const status = String(payload?.statuscode || '').toUpperCase()
 
-    if (status !== 'TXN') {
+    assertPayoutOk(response, payload, 'Payout transaction failed.')
+    const status = String(payload?.statuscode || '').toUpperCase()
+    if (status && status !== 'TXN') {
       throw new Error(payload?.message || 'Payout transaction failed.')
     }
 
     return {
       txnid,
-      statuscode: status,
+      statuscode: status || 'TXN',
       message: payload?.message || 'Payout initiated successfully.',
       data: payload?.data || payload,
     }
