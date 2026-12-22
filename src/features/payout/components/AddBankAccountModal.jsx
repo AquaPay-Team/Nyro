@@ -3,20 +3,18 @@ import { useBanksQuery } from '../../../hooks/queries/usePayoutQuery'
 
 /**
  * Modal dialog for adding a new beneficiary bank account:
- * 1. Live Bank Select -> 2. Account Number -> 3. Auto-fetched IFSC -> 4. Holder Name -> Add Bank
+ * 1. Live Bank Select -> 2. Account Number -> 3. Auto-fetched IFSC (Read-only) -> 4. Holder Name -> Add Bank
  */
 export default function AddBankAccountModal({
   isOpen,
   onClose,
   onAddAccount,
-  defaultHolderName = '',
   isSubmitting = false,
   submitError = '',
 }) {
   const [bankName, setBankName] = useState('')
   const [accountNumber, setAccountNumber] = useState('')
   const [ifscCode, setIfscCode] = useState('')
-  const [ifscAutoFetched, setIfscAutoFetched] = useState(false)
   const [holderName, setHolderName] = useState('')
   const [error, setError] = useState('')
 
@@ -33,11 +31,10 @@ export default function AddBankAccountModal({
       setBankName('')
       setAccountNumber('')
       setIfscCode('')
-      setIfscAutoFetched(false)
-      setHolderName(defaultHolderName || '')
+      setHolderName('')
       setError('')
     }
-  }, [isOpen, defaultHolderName])
+  }, [isOpen])
 
   useEffect(() => {
     if (!isOpen) return undefined
@@ -58,10 +55,8 @@ export default function AddBankAccountModal({
     const matchedBank = bankOptions.find((b) => b.name === nextBank)
     if (matchedBank?.defaultIfsc) {
       setIfscCode(matchedBank.defaultIfsc)
-      setIfscAutoFetched(true)
     } else {
       setIfscCode('')
-      setIfscAutoFetched(false)
     }
   }
 
@@ -142,7 +137,7 @@ export default function AddBankAccountModal({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} autoComplete="off" className="space-y-4">
           {/* 1. Select Bank (Live API) */}
           <div>
             <label
@@ -191,8 +186,10 @@ export default function AddBankAccountModal({
             </label>
             <input
               id="add-bank-acc"
+              name="bank_account_number_no_autofill"
               type="text"
               inputMode="numeric"
+              autoComplete="off"
               maxLength={18}
               value={accountNumber}
               onChange={handleAccountChange}
@@ -201,53 +198,43 @@ export default function AddBankAccountModal({
             />
           </div>
 
-          {/* 3. IFSC Code (Auto-fetched from selected bank) */}
+          {/* 3. IFSC Code (Read-only) */}
           <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label
-                htmlFor="add-bank-ifsc"
-                className="block text-[12px] font-semibold text-inkPrimary"
-              >
-                IFSC Code
-              </label>
-              {ifscAutoFetched && (
-                <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
-                  Auto-fetched · Editable
-                </span>
-              )}
-            </div>
+            <label
+              htmlFor="add-bank-ifsc"
+              className="block text-[12px] font-semibold text-inkPrimary mb-1.5"
+            >
+              IFSC Code
+            </label>
             <input
               id="add-bank-ifsc"
               type="text"
               maxLength={11}
               value={ifscCode}
-              onChange={(e) => {
-                setIfscCode(e.target.value.toUpperCase())
-                setIfscAutoFetched(false)
-                setError('')
-              }}
-              placeholder="Auto-fills on bank selection"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-borderDefault bg-surface text-[13px] text-inkPrimary placeholder:text-inkMuted uppercase focus:outline-none focus:border-[#243C88] focus:ring-2 focus:ring-[#243C88]/15 tabular-nums"
+              readOnly
+              className="w-full px-3.5 py-2.5 rounded-xl border border-borderDefault bg-subtle/50 text-[13px] font-medium text-inkSecondary uppercase focus:outline-none cursor-not-allowed tabular-nums"
             />
           </div>
 
           {/* 4. Account Holder Name */}
           <div>
             <label
-              htmlFor="add-bank-holder"
+              htmlFor="beneficiary-holder-field"
               className="block text-[12px] font-semibold text-inkPrimary mb-1.5"
             >
               Account Holder Name
             </label>
             <input
-              id="add-bank-holder"
+              id="beneficiary-holder-field"
+              name="beneficiary_holder_no_autofill"
               type="text"
+              autoComplete="new-password"
               value={holderName}
               onChange={(e) => {
                 setHolderName(e.target.value)
                 setError('')
               }}
-              placeholder="e.g. Vibhor"
+              placeholder="e.g. Shubham"
               className="w-full px-3.5 py-2.5 rounded-xl border border-borderDefault bg-surface text-[13px] text-inkPrimary placeholder:text-inkMuted focus:outline-none focus:border-[#243C88] focus:ring-2 focus:ring-[#243C88]/15"
             />
           </div>

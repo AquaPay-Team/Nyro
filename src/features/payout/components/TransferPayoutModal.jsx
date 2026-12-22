@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react'
 
-const TRANSFER_TYPES = ['IMPS', 'NEFT', 'RTGS']
+const TRANSFER_TYPES = ['IMPS']
+const MIN_PAYOUT_AMOUNT = 100
+const MAX_PAYOUT_AMOUNT = 100000
 
 const maskAccount = (val = '') => {
   const clean = String(val).trim()
@@ -17,13 +19,13 @@ export default function TransferPayoutModal({
   onSubmitPayout,
 }) {
   const [transferType, setTransferType] = useState('IMPS')
-  const [amount, setAmount] = useState('1000.00')
+  const [amount, setAmount] = useState('')
   const [error, setError] = useState('')
 
   useEffect(() => {
     if (beneficiary) {
-      setTransferType(beneficiary.transferType || 'IMPS')
-      setAmount('1000.00')
+      setTransferType('IMPS')
+      setAmount('')
       setError('')
     }
   }, [beneficiary])
@@ -51,6 +53,10 @@ export default function TransferPayoutModal({
       setError('Please enter a valid payout amount.')
       return
     }
+    if (numericAmount < MIN_PAYOUT_AMOUNT || numericAmount > MAX_PAYOUT_AMOUNT) {
+      setError(`Amount must be between ₹${MIN_PAYOUT_AMOUNT} and ₹${MAX_PAYOUT_AMOUNT.toLocaleString('en-IN')}.`)
+      return
+    }
     if (
       remainingLimit !== null &&
       remainingLimit !== undefined &&
@@ -65,7 +71,7 @@ export default function TransferPayoutModal({
     setError('')
     onSubmitPayout({
       beneficiary,
-      transferType,
+      transferType: 'IMPS',
       amount: numericAmount.toFixed(2),
     })
   }
@@ -188,11 +194,15 @@ export default function TransferPayoutModal({
             <input
               id="transfer-payout-amount"
               type="number"
-              min="1"
+              min={MIN_PAYOUT_AMOUNT}
+              max={MAX_PAYOUT_AMOUNT}
               step="0.01"
               value={amount}
               disabled={isSubmitting}
-              onChange={(e) => setAmount(e.target.value)}
+              onChange={(e) => {
+                setAmount(e.target.value)
+                if (error) setError('')
+              }}
               className="w-full px-3.5 py-2.5 rounded-xl border border-borderDefault bg-surface text-[13px] font-semibold text-inkPrimary focus:outline-none focus:border-[#243C88] focus:ring-2 focus:ring-[#243C88]/15 tabular-nums disabled:opacity-60"
             />
           </div>
