@@ -1,102 +1,139 @@
-/**
- * Payouts Beneficiary List table card shown after customer verification.
- */
+const maskAccountNumber = (val = '') => {
+  const clean = String(val).trim()
+  if (clean.length <= 4) return clean
+  return `${'X'.repeat(Math.max(4, clean.length - 4))}${clean.slice(-4)}`
+}
+
 export default function BeneficiaryListCard({
-  beneficiaries,
+  beneficiaries = [],
   maxAccounts = 10,
+  isLoading = false,
+  error = '',
   onOpenAddBank,
   onVerifyBank,
   onPayBank,
 }) {
   const isLimitReached = beneficiaries.length >= maxAccounts
+  const remainingSlots = Math.max(0, maxAccounts - beneficiaries.length)
 
   return (
     <div className="bg-surface border border-borderDefault rounded-2xl shadow-xs overflow-hidden">
-      {/* Card Header */}
-      <div className="px-6 py-5 flex flex-wrap items-center justify-between gap-3 border-b border-borderSubtle">
-        <div>
-          <h2 className="text-[15.5px] font-bold text-inkPrimary leading-snug">
-            Payouts Beneficiary List
-          </h2>
-          <p className="text-[12px] text-inkMuted mt-0.5">
-            Manage and verify customer bank accounts ({beneficiaries.length} of {maxAccounts})
-          </p>
+      <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-b border-borderSubtle">
+        <div className="flex items-center gap-2.5">
+          <span className="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-[#243C88]/10 text-[#243C88] dark:text-blue-400 text-[12px] font-bold">
+            3
+          </span>
+          <div>
+            <h2 className="text-[15.5px] font-bold text-inkPrimary leading-snug">
+              Payouts Beneficiary List
+            </h2>
+            <p className="text-[12px] text-inkMuted tabular-nums">
+              Manage and verify customer bank accounts ({beneficiaries.length} of {maxAccounts})
+            </p>
+          </div>
         </div>
 
         <button
           type="button"
           disabled={isLimitReached}
           onClick={onOpenAddBank}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg disabled:opacity-50 text-white text-[12.5px] font-semibold transition-colors shadow-xs cursor-pointer disabled:cursor-not-allowed btn-brand"
+          className={`px-5 py-2.5 rounded-xl text-[13px] font-semibold text-white transition-all whitespace-nowrap ${
+            isLimitReached
+              ? 'bg-slate-300 dark:bg-slate-700 text-slate-500 cursor-not-allowed'
+              : 'btn-brand cursor-pointer shadow-xs'
+          }`}
         >
-          <span>+</span>
-          <span>Add Bank</span>
+          + Add Bank
         </button>
       </div>
 
-      {/* Table */}
+      {error && (
+        <div className="px-6 py-3 bg-rose-50 border-b border-rose-100 text-[12px] font-medium text-rose-700">
+          {error}
+        </div>
+      )}
+
       <div className="overflow-x-auto">
         <table className="w-full text-left border-collapse">
           <thead>
-            <tr className="bg-subtle/70 border-b border-borderSubtle text-[11px] font-semibold uppercase tracking-wider text-inkMuted">
-              <th className="py-3 px-6">ID</th>
-              <th className="py-3 px-4">Name</th>
-              <th className="py-3 px-4">Bank</th>
-              <th className="py-3 px-4">Account Number</th>
-              <th className="py-3 px-4">IFSC</th>
-              <th className="py-3 px-6 text-left">Action</th>
+            <tr className="bg-subtle/60 border-b border-borderSubtle text-[11px] font-bold uppercase tracking-wider text-inkMuted">
+              <th className="px-6 py-3.5">ID</th>
+              <th className="px-6 py-3.5">Name</th>
+              <th className="px-6 py-3.5">Bank</th>
+              <th className="px-6 py-3.5">Account Number</th>
+              <th className="px-6 py-3.5">IFSC</th>
+              <th className="px-6 py-3.5 text-right">Action</th>
             </tr>
           </thead>
-
-          <tbody className="divide-y divide-borderSubtle text-[12.5px]">
-            {beneficiaries.map((item) => (
-              <tr
-                key={item.id}
-                className="hover:bg-subtle/50 transition-colors"
-              >
-                <td className="py-3.5 px-6 text-inkSecondary tabular-nums">
-                  {item.id}
-                </td>
-                <td className="py-3.5 px-4 font-semibold text-inkPrimary">
-                  {item.name}
-                </td>
-                <td className="py-3.5 px-4 text-inkSecondary">
-                  {item.bank}
-                </td>
-                <td className="py-3.5 px-4 text-inkPrimary font-medium tabular-nums">
-                  {item.accountNumber}
-                </td>
-                <td className="py-3.5 px-4 text-inkSecondary font-medium tabular-nums">
-                  {item.ifsc}
-                </td>
-                <td className="py-3.5 px-6">
-                  {item.verified ? (
-                    <button
-                      type="button"
-                      onClick={() => onPayBank(item)}
-                      className="px-3 py-1 rounded-md text-[11.5px] font-semibold bg-[#D1FAE5] text-[#047857] dark:bg-emerald-500/15 dark:text-emerald-300 hover:brightness-95 transition-all cursor-pointer"
-                    >
-                      Pay
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => onVerifyBank(item.id)}
-                      className="px-3 py-1 rounded-md text-[11.5px] font-semibold bg-[#FEF3C7] text-[#B45309] dark:bg-amber-500/15 dark:text-amber-300 hover:brightness-95 transition-all cursor-pointer"
-                    >
-                      Verify
-                    </button>
-                  )}
+          <tbody className="divide-y divide-borderSubtle text-[13px]">
+            {isLoading ? (
+              <tr>
+                <td colSpan={6} className="px-6 py-10 text-center text-inkMuted">
+                  Loading beneficiary bank accounts...
                 </td>
               </tr>
-            ))}
+            ) : beneficiaries.length === 0 ? (
+              <tr>
+                <td colSpan={6} className="px-6 py-10 text-center text-inkMuted">
+                  No bank accounts linked yet. Click <span className="font-semibold text-inkPrimary">+ Add Bank</span> to add one.
+                </td>
+              </tr>
+            ) : (
+              beneficiaries.map((account) => {
+                const isVerified = Boolean(account.verified)
+
+                return (
+                  <tr
+                    key={account.id}
+                    className="hover:bg-subtle/40 transition-colors"
+                  >
+                    <td className="px-6 py-4 text-inkSecondary tabular-nums">
+                      {account.id}
+                    </td>
+                    <td className="px-6 py-4 font-semibold text-inkPrimary">
+                      {account.name}
+                    </td>
+                    <td className="px-6 py-4 text-inkSecondary">
+                      {account.bank}
+                    </td>
+                    <td className="px-6 py-4 font-semibold text-inkPrimary tabular-nums">
+                      {maskAccountNumber(account.accountNumber)}
+                    </td>
+                    <td className="px-6 py-4 text-inkSecondary tabular-nums uppercase">
+                      {account.ifsc}
+                    </td>
+                    <td className="px-6 py-4 text-right whitespace-nowrap">
+                      {isVerified ? (
+                        <button
+                          type="button"
+                          onClick={() => onPayBank?.(account)}
+                          className="px-4 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[12.5px] font-semibold transition-colors cursor-pointer"
+                        >
+                          Pay
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => onVerifyBank?.(account.id)}
+                          className="px-4 py-1.5 rounded-lg bg-[#243C88]/10 hover:bg-[#243C88]/20 text-[#243C88] dark:text-blue-400 border border-[#243C88]/20 text-[12.5px] font-semibold transition-colors cursor-pointer"
+                        >
+                          Verify
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                )
+              })
+            )}
           </tbody>
         </table>
       </div>
 
-      {/* Footer Note */}
-      <div className="px-6 py-3.5 border-t border-borderSubtle text-[11.5px] text-inkMuted">
-        Maximum {maxAccounts} bank accounts allowed per mobile number.
+      <div className="flex flex-wrap items-center justify-between gap-2 px-6 py-3.5 bg-subtle/30 border-t border-borderSubtle text-[12px] text-inkMuted">
+        <span>Verify bank account before initiating a payout transfer.</span>
+        <span className="font-semibold text-inkSecondary tabular-nums">
+          {remainingSlots} {remainingSlots === 1 ? 'slot' : 'slots'} remaining
+        </span>
       </div>
     </div>
   )
