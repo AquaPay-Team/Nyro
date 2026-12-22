@@ -93,8 +93,15 @@ async function postPayout(fields) {
       body: formData,
     })
     rawText = await response.text()
-  } catch {
-    throw new Error('Unable to reach payout service right now. Please try again.')
+  } catch (err) {
+    const isTimeout = err?.name === 'AbortError' || /timeout/i.test(String(err?.message || ''))
+    const wrapped = new Error(
+      isTimeout
+        ? 'Request timed out. Please check Transaction Report before retrying.'
+        : 'Unable to reach payout service right now. Please try again.',
+    )
+    wrapped.status = isTimeout ? 408 : 0
+    throw wrapped
   }
 
   let payload = {}
@@ -138,11 +145,14 @@ const normalizeBeneficiary = (item) => {
 }
 
 const buildTxnId = (payoutId, profileId) => {
+  const safeProfileId = String(profileId || '').replace(/[^A-Za-z0-9]/g, '')
+  if (safeProfileId) {
+    return `NYR${safeProfileId}${Date.now()}`.slice(0, 32)
+  }
   const safePayoutId = String(payoutId || 'TXN').replace(/[^A-Za-z0-9]/g, '').slice(0, 8)
-  const safeProfileId = String(profileId || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 6)
   const ts = Date.now().toString(36).toUpperCase()
   const rand = Math.random().toString(36).slice(2, 6).toUpperCase()
-  return `NYR${safePayoutId}${safeProfileId}${ts}${rand}`.slice(0, 32)
+  return `NYR${safePayoutId}${ts}${rand}`.slice(0, 32)
 }
 
 export const payoutService = {
@@ -187,6 +197,18 @@ export const payoutService = {
         dob: rawCustomer?.dob || '',
         city: rawCustomer?.city || '',
         aadhaar: String(rawCustomer?.aadhaar_number || rawCustomer?.aadhaar || ''),
+        totalLimit:
+          rawCustomer?.total_limit !== undefined && rawCustomer?.total_limit !== null
+            ? Number(rawCustomer.total_limit)
+            : null,
+        usedLimit:
+          rawCustomer?.used_limit !== undefined && rawCustomer?.used_limit !== null
+            ? Number(rawCustomer.used_limit)
+            : null,
+        remainingLimit:
+          rawCustomer?.remaining_limit !== undefined && rawCustomer?.remaining_limit !== null
+            ? Number(rawCustomer.remaining_limit)
+            : null,
       },
       beneficiaries: rawBanks.map((b) => normalizeBeneficiary(b)),
     }
@@ -296,26 +318,76 @@ export const payoutService = {
     }
 
     const txnid = buildTxnId(payoutId, profileId)
+    const cleanMode = String(mode || 'IMPS').trim().toLowerCase()
 
     const { response, payload } = await postPayout({
       type: 'transaction',
       payout_id: payoutId,
       amount: numericAmount.toFixed(2),
-      mode: String(mode || 'IMPS').toUpperCase(),
+      mode: cleanMode,
       txnid,
     })
 
-    assertPayoutOk(response, payload, 'Payout transaction failed.')
-    const status = String(payload?.statuscode || '').toUpperCase()
-    if (status && status !== 'TXN') {
-      throw new Error(payload?.message || 'Payout transaction failed.')
+    if (response.status === 401 || response.status === 403) {
+      throw new Error(payload?.message || 'Payout authentication failed. Please check your token.')
+    }
+    if (!response.ok) {
+      const err = new Error(payload?.message || payload?.error || 'Payout transaction failed.')
+      err.status = response.status
+      throw err
+    }
+
+    const outerCode = String(payload?.statuscode || payload?.statusCode || '')
+      .trim()
+      .toUpperCase()
+    const innerStatusCode = String(payload?.data?.statuscode || payload?.data?.statusCode || '')
+      .trim()
+      .toUpperCase()
+    const innerData =
+      payload?.data?.data && typeof payload.data.data === 'object'
+        ? payload.data.data
+        : payload?.data && typeof payload.data === 'object'
+          ? payload.data
+          : {}
+    const isInnerFailure = ['ERR', 'TXF', 'FAILED', 'FAILURE', 'REJECTED'].includes(
+      innerStatusCode,
+    )
+
+    if (outerCode === 'ERR' || outerCode === 'FAL' || outerCode === 'FAIL' || isInnerFailure) {
+      throw new Error(
+        payload?.data?.message || payload?.message || 'Unable to process transaction',
+      )
+    }
+
+    const isInitiated = outerCode === 'TXP' || outerCode === 'TXN'
+    if (!isInitiated) {
+      return {
+        txnid,
+        statuscode: outerCode || 'UNKNOWN',
+        outcome: 'unclear',
+        message:
+          payload?.message ||
+          'Transaction status is unclear. Please check Reports before retrying.',
+        apiTxnId: innerData?.apiTxnId || innerData?.requestId || '',
+        utr: innerData?.utr || '',
+        data: innerData,
+      }
     }
 
     return {
       txnid,
-      statuscode: status || 'TXN',
-      message: payload?.message || 'Payout initiated successfully.',
-      data: payload?.data || payload,
+      statuscode: outerCode,
+      outcome: 'initiated',
+      message:
+        payload?.message ||
+        'Your transaction has been initiated successfully. Please check Reports for more details.',
+      apiTxnId: innerData?.apiTxnId || innerData?.requestId || '',
+      utr: innerData?.utr || '',
+      amount: innerData?.amount ?? numericAmount.toFixed(2),
+      beneficiaryName: innerData?.beneficiaryName || '',
+      bankName: innerData?.bankName || '',
+      accountNumber: innerData?.accountNumber || '',
+      data: innerData,
     }
   },
 }

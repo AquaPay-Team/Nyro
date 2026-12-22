@@ -13,6 +13,7 @@ import BeneficiaryListCard from './components/BeneficiaryListCard'
 import AddBankAccountModal from './components/AddBankAccountModal'
 import ConfirmVerifyModal from './components/ConfirmVerifyModal'
 import TransferPayoutModal from './components/TransferPayoutModal'
+import TransactionResultModal from './components/TransactionResultModal'
 
 const maskAccount = (val = '') => {
   const clean = String(val).trim()
@@ -54,8 +55,19 @@ export default function PayoutManagementView({
   const [isAddModalOpen, setIsAddModalOpen] = useState(false)
   const [verifyTarget, setVerifyTarget] = useState(null)
   const [transferTarget, setTransferTarget] = useState(null)
+  const [payoutResult, setPayoutResult] = useState({
+    isOpen: false,
+    status: 'pending',
+    title: '',
+    message: '',
+    amount: null,
+    details: [],
+  })
 
   const beneficiarySectionRef = useRef(null)
+  const addBankLockRef = useRef(false)
+  const verifyLockRef = useRef(false)
+  const payoutLockRef = useRef(false)
 
   const lookupMutation = useLookupCustomerMutation()
   const verifyKycMutation = useVerifyCustomerKycMutation()
@@ -179,6 +191,8 @@ export default function PayoutManagementView({
   }
 
   const handleAddAccount = async (accountPayload) => {
+    if (addBankLockRef.current || addBeneficiaryMutation.isPending) return
+    addBankLockRef.current = true
     setActionBanner(null)
     setAddBankError('')
     try {
@@ -196,6 +210,8 @@ export default function PayoutManagementView({
       setAddBankError(
         getSafeErrorMessage(err, 'Unable to add bank account. Please try again.'),
       )
+    } finally {
+      addBankLockRef.current = false
     }
   }
 
@@ -208,7 +224,8 @@ export default function PayoutManagementView({
   }
 
   const handleConfirmVerifyAccount = async () => {
-    if (!verifyTarget) return
+    if (!verifyTarget || verifyLockRef.current || verifyBeneficiaryMutation.isPending) return
+    verifyLockRef.current = true
 
     setActionBanner(null)
     setVerifyBankError('')
@@ -231,11 +248,14 @@ export default function PayoutManagementView({
       setVerifyBankError(
         getSafeErrorMessage(err, 'Account verification failed. Please try again.'),
       )
+    } finally {
+      verifyLockRef.current = false
     }
   }
 
   const handleConfirmTransfer = async ({ beneficiary, transferType, amount }) => {
-    if (!beneficiary) return
+    if (!beneficiary || payoutLockRef.current || initiatePayoutMutation.isPending) return
+    payoutLockRef.current = true
 
     setActionBanner(null)
     setTransferError('')
@@ -248,27 +268,100 @@ export default function PayoutManagementView({
         mode: transferType,
       })
 
+      if (result?.outcome === 'unclear') {
+        setTransferTarget(null)
+        setPayoutResult({
+          isOpen: true,
+          status: 'pending',
+          title: 'Status Pending Verification',
+          message:
+            result.message ||
+            'Transaction status is unclear. Please check Transaction Report before retrying.',
+          amount,
+          details: [
+            { label: 'Beneficiary', value: beneficiary.name || '-' },
+            { label: 'Bank', value: beneficiary.bank || '-' },
+            { label: 'Mode', value: transferType },
+            { label: 'TXN ID', value: result.apiTxnId || result.txnid || '-' },
+          ],
+        })
+        return
+      }
+
+      const displayTxnId = result?.apiTxnId || result?.txnid || '-'
+      const details = [
+        { label: 'Beneficiary', value: result?.beneficiaryName || beneficiary.name || '-' },
+        { label: 'Bank', value: result?.bankName || beneficiary.bank || '-' },
+        {
+          label: 'Account No.',
+          value: result?.accountNumber || maskAccount(beneficiary.accountNumber) || '-',
+        },
+        { label: 'Mode', value: transferType },
+        { label: 'TXN ID', value: displayTxnId },
+      ]
+      if (result?.utr) {
+        details.push({ label: 'UTR', value: result.utr })
+      }
+
       const msg =
         result?.message ||
         `₹${Number(amount).toLocaleString('en-IN')} sent via ${transferType} to ${beneficiary.name}.`
       setTransferTarget(null)
       setActionBanner({ tone: 'success', message: msg })
       onShowToast?.(msg)
-      await onSubmitEntry?.({
-        amount: String(amount),
-        product: `Payout · ${transferType} · ${beneficiary.bank}`,
-        type: 'debit',
-        metadata: {
-          txnid: result?.txnid,
-          payoutId: beneficiary.id,
-          mode: transferType,
-          beneficiaryName: beneficiary.name,
-        },
+      setPayoutResult({
+        isOpen: true,
+        status: 'pending',
+        title: 'Transaction Initiated',
+        message:
+          'Your transaction has been initiated successfully. Please check Reports for more details.',
+        amount: result?.amount ?? amount,
+        details,
       })
+
+      // Refresh customer lookup in background so remainingLimit stays up to date
+      if (activeMobile) {
+        lookupMutation
+          .mutateAsync(activeMobile)
+          .then((fresh) => {
+            if (fresh?.customer) setVerifiedCustomer(fresh.customer)
+          })
+          .catch(() => {})
+      }
+
+      // Decoupled secondary ledger log: never turn a succeeded payout into a transfer error
+      try {
+        await onSubmitEntry?.({
+          amount: String(amount),
+          product: `Payout · ${transferType} · ${beneficiary.bank}`,
+          type: 'debit',
+          metadata: {
+            txnid: displayTxnId,
+            payoutId: beneficiary.id,
+            mode: transferType,
+            beneficiaryName: beneficiary.name,
+            utr: result?.utr || undefined,
+          },
+        })
+      } catch {
+        // Non-blocking: payout already succeeded at provider
+      }
     } catch (err) {
-      setTransferError(
-        getSafeErrorMessage(err, 'Payout transaction failed. Please try again.'),
-      )
+      const isUncertain = err?.status === 408 || err?.status === 0
+      if (isUncertain) {
+        setTransferTarget(null)
+        setActionBanner({
+          tone: 'info',
+          message:
+            'Request timed out or network interrupted. Please check Transaction Report before retrying.',
+        })
+      } else {
+        setTransferError(
+          getSafeErrorMessage(err, 'Payout transaction failed. Please try again.'),
+        )
+      }
+    } finally {
+      payoutLockRef.current = false
     }
   }
 
@@ -377,6 +470,7 @@ export default function PayoutManagementView({
           setIsAddModalOpen(false)
         }}
         onAddAccount={handleAddAccount}
+        defaultHolderName={verifiedCustomer?.fullName || ''}
         isSubmitting={addBeneficiaryMutation.isPending}
         submitError={addBankError}
       />
@@ -401,6 +495,7 @@ export default function PayoutManagementView({
 
       <TransferPayoutModal
         beneficiary={transferTarget}
+        remainingLimit={verifiedCustomer?.remainingLimit}
         isSubmitting={initiatePayoutMutation.isPending}
         submitError={transferError}
         onClose={() => {
@@ -408,6 +503,16 @@ export default function PayoutManagementView({
           setTransferTarget(null)
         }}
         onSubmitPayout={handleConfirmTransfer}
+      />
+
+      <TransactionResultModal
+        isOpen={payoutResult.isOpen}
+        status={payoutResult.status}
+        title={payoutResult.title}
+        message={payoutResult.message}
+        amount={payoutResult.amount}
+        details={payoutResult.details}
+        onClose={() => setPayoutResult((prev) => ({ ...prev, isOpen: false }))}
       />
     </div>
   )

@@ -101,4 +101,79 @@ describe('payoutService', () => {
 
     expect(globalThis.fetch).not.toHaveBeenCalled()
   })
+
+  it('uses lowercase mode, NYR<profileId> txnid, accepts TXP, and rejects inner TXF', async () => {
+    globalThis.fetch.mockResolvedValueOnce(
+      makeResponse({
+        statuscode: 'TXP',
+        message: 'Transaction pending',
+        data: {
+          statuscode: 'TXP',
+          data: {
+            apiTxnId: 'API-TXN-999',
+            utr: 'UTR123456789',
+            amount: '250.00',
+            beneficiaryName: 'Vibhor',
+          },
+        },
+      }),
+    )
+
+    const res = await payoutService.initiatePayout({
+      payoutId: 19517,
+      profileId: 132,
+      amount: 250,
+      mode: 'IMPS',
+    })
+
+    const [, opts] = globalThis.fetch.mock.calls[0]
+    expect(opts.body.get('mode')).toBe('imps')
+    expect(opts.body.get('txnid')).toMatch(/^NYR132\d+$/)
+    expect(res.outcome).toBe('initiated')
+    expect(res.statuscode).toBe('TXP')
+    expect(res.apiTxnId).toBe('API-TXN-999')
+    expect(res.utr).toBe('UTR123456789')
+
+    globalThis.fetch.mockResolvedValueOnce(
+      makeResponse({
+        statuscode: 'TXN',
+        data: {
+          statuscode: 'TXF',
+          message: 'Bank rejected transfer',
+        },
+      }),
+    )
+    await expect(
+      payoutService.initiatePayout({
+        payoutId: 19517,
+        profileId: 132,
+        amount: 250,
+        mode: 'IMPS',
+      }),
+    ).rejects.toThrow('Bank rejected transfer')
+  })
+
+  it('preserves customer limit fields from payoutlist', async () => {
+    globalThis.fetch.mockResolvedValueOnce(
+      makeResponse({
+        statuscode: 'TXN',
+        data: [
+          {
+            id: 19516,
+            user_id: 132,
+            name: 'Shubham diwakar',
+            mobile: '7738647711',
+            total_limit: 200000,
+            used_limit: '500.00',
+            remaining_limit: 199500,
+          },
+        ],
+      }),
+    )
+
+    const result = await payoutService.lookupCustomer('7738647711')
+    expect(result.customer.totalLimit).toBe(200000)
+    expect(result.customer.usedLimit).toBe(500)
+    expect(result.customer.remainingLimit).toBe(199500)
+  })
 })

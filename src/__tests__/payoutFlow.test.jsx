@@ -172,8 +172,10 @@ describe('PayoutManagementView multi-step workflow', () => {
     expect(await screen.findByText('Insufficient wallet balance')).toBeTruthy()
     expect(onSubmitEntry).not.toHaveBeenCalled()
 
-    // Retry Pay -> succeeds and calls onSubmitEntry
+    // Retry Pay -> succeeds, opens Transaction Result Modal with TXN ID, and calls onSubmitEntry
     fireEvent.click(screen.getByRole('button', { name: 'Process Payout' }))
+    expect(await screen.findByText('Transaction Initiated')).toBeTruthy()
+    expect(screen.getByText('NYR10PAY1')).toBeTruthy()
     await waitFor(() => {
       expect(onSubmitEntry).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -182,6 +184,65 @@ describe('PayoutManagementView multi-step workflow', () => {
         }),
       )
     })
+  })
+
+  it('does not show a payout error if secondary onSubmitEntry fails after provider success', async () => {
+    const onSubmitEntry = vi.fn().mockRejectedValue(new Error('Local backend offline'))
+    payoutService.lookupCustomer.mockResolvedValue({
+      mobile: '7738647711',
+      customer: {
+        id: 'CUST-1',
+        mobile: '7738647711',
+        fullName: 'Shubham diwakar',
+        dob: '2000-06-05',
+        city: 'Vadodara',
+        aadhaar: '123456789781',
+        remainingLimit: 50000,
+      },
+      beneficiaries: [
+        {
+          id: 10,
+          name: 'Mr. Viral Jain',
+          bank: 'STATE BANK OF INDIA',
+          accountNumber: '39794599135',
+          ifsc: 'SBIN0004343',
+          verified: true,
+        },
+      ],
+    })
+    payoutService.listBeneficiaries.mockResolvedValue([
+      {
+        id: 10,
+        name: 'Mr. Viral Jain',
+        bank: 'STATE BANK OF INDIA',
+        accountNumber: '39794599135',
+        ifsc: 'SBIN0004343',
+        verified: true,
+      },
+    ])
+    payoutService.initiatePayout.mockResolvedValue({
+      txnid: 'T1321700000',
+      apiTxnId: 'API-777',
+      utr: 'UTR999',
+      statuscode: 'TXP',
+      outcome: 'initiated',
+      message: 'Transaction initiated',
+    })
+
+    renderPayout({ onSubmitEntry })
+
+    fireEvent.change(screen.getByPlaceholderText('Enter 10-digit number'), {
+      target: { value: '7738647711' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Fetch Customer' }))
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Pay' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Process Payout' }))
+
+    expect(await screen.findByText('Transaction Initiated')).toBeTruthy()
+    expect(screen.getByText('API-777')).toBeTruthy()
+    expect(screen.getByText('UTR999')).toBeTruthy()
+    expect(screen.queryByText('Local backend offline')).toBeNull()
   })
 
   it('keeps Add Bank modal open and displays inline error on submit failure', async () => {

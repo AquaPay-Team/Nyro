@@ -9,6 +9,7 @@ export default function AddBankAccountModal({
   isOpen,
   onClose,
   onAddAccount,
+  defaultHolderName = '',
   isSubmitting = false,
   submitError = '',
 }) {
@@ -33,10 +34,10 @@ export default function AddBankAccountModal({
       setAccountNumber('')
       setIfscCode('')
       setIfscAutoFetched(false)
-      setHolderName('')
+      setHolderName(defaultHolderName || '')
       setError('')
     }
-  }, [isOpen])
+  }, [isOpen, defaultHolderName])
 
   useEffect(() => {
     if (!isOpen) return undefined
