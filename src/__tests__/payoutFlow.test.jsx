@@ -161,13 +161,19 @@ describe('PayoutManagementView multi-step workflow', () => {
     expect(await screen.findByText('Verification provider timeout')).toBeTruthy()
     expect(verifyDialog).toBeTruthy()
 
-    // Retry Verify -> succeeds and reveals Pay button
+    // Retry Verify -> succeeds, opens verification result modal with TXN ID, then close it
     fireEvent.click(within(verifyDialog).getByRole('button', { name: 'Verify Account' }))
+    expect(await screen.findByText('Bank Account Verified')).toBeTruthy()
+    expect(screen.getByText('NYR10CUST1')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }))
     expect(await screen.findByRole('button', { name: 'Pay' })).toBeTruthy()
 
-    // Click Pay -> first attempt fails -> modal stays open with inline error
+    // Click Pay -> enter amount -> first attempt fails -> modal stays open with inline error
     fireEvent.click(screen.getByRole('button', { name: 'Pay' }))
     expect(await screen.findByText('Transfer Payout')).toBeTruthy()
+    fireEvent.change(screen.getByLabelText('Amount (INR)'), {
+      target: { value: '1000' },
+    })
     fireEvent.click(screen.getByRole('button', { name: 'Process Payout' }))
     expect(await screen.findByText('Insufficient wallet balance')).toBeTruthy()
     expect(onSubmitEntry).not.toHaveBeenCalled()
@@ -237,6 +243,9 @@ describe('PayoutManagementView multi-step workflow', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Fetch Customer' }))
 
     fireEvent.click(await screen.findByRole('button', { name: 'Pay' }))
+    fireEvent.change(screen.getByLabelText('Amount (INR)'), {
+      target: { value: '1000' },
+    })
     fireEvent.click(screen.getByRole('button', { name: 'Process Payout' }))
 
     expect(await screen.findByText('Transaction Initiated')).toBeTruthy()

@@ -238,12 +238,28 @@ export default function PayoutManagementView({
         account: verifyTarget,
       })
 
-      const msg =
+      const baseMsg =
         result?.message ||
         `${verifyTarget.bank} (${maskAccount(verifyTarget.accountNumber)}) verified successfully.`
+      const msg = result?.txnid ? `${baseMsg} (TXN ID: ${result.txnid})` : baseMsg
+      const details = [
+        { label: 'Beneficiary', value: verifyTarget.name || '-' },
+        { label: 'Bank', value: verifyTarget.bank || '-' },
+        { label: 'Account No.', value: maskAccount(verifyTarget.accountNumber) || '-' },
+        { label: 'IFSC', value: verifyTarget.ifsc || '-' },
+        { label: 'TXN ID', value: result?.txnid || '-' },
+      ]
       setVerifyTarget(null)
       setActionBanner({ tone: 'success', message: msg })
       onShowToast?.(msg)
+      setPayoutResult({
+        isOpen: true,
+        status: 'success',
+        title: 'Bank Account Verified',
+        message: baseMsg,
+        amount: null,
+        details,
+      })
     } catch (err) {
       setVerifyBankError(
         getSafeErrorMessage(err, 'Account verification failed. Please try again.'),
