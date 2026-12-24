@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Loader2, RefreshCw } from 'lucide-react'
 import { walletService } from '../../services/wallet/walletService'
+import { addMoneyService } from '../../services/wallet/addMoneyService'
+import { tokenStorage } from '../../core/http/apiClient'
 
 function SettlementPlanCard({ plan, categories = [], isSelected, onSelectPlan }) {
   const planRows = Array.isArray(plan.categories) ? plan.categories : categories
+  const isLivePlan = plan.mode === 'live'
 
   return (
     <div
@@ -22,30 +25,50 @@ function SettlementPlanCard({ plan, categories = [], isSelected, onSelectPlan })
         </div>
 
         <div className="mb-5">
-          <div className="grid grid-cols-[1.4fr_1fr_0.9fr] gap-2 pb-2 text-[11px] font-medium text-inkMuted border-b border-borderSubtle/80">
-            <span>Payment Category</span>
-            <span className="text-right">T+1 Settlement</span>
-            <span className="text-right">Instant Extra</span>
-          </div>
-
-          <div className="divide-y divide-borderSubtle/60">
-            {planRows.map((row) => (
-              <div
-                key={row.label}
-                className="grid grid-cols-[1.4fr_1fr_0.9fr] gap-2 py-2.5 text-[12.5px] items-center"
-              >
-                <span className="text-inkSecondary font-medium truncate">
-                  {row.label}
-                </span>
-                <span className="text-right font-semibold text-inkPrimary tabular-nums">
-                  {row.tPlusOne}
-                </span>
-                <span className="text-right font-semibold text-inkPrimary tabular-nums">
-                  {row.instantExtra}
-                </span>
+          {isLivePlan ? (
+            <div className="divide-y divide-borderSubtle/60">
+              {planRows.map((row) => (
+                <div
+                  key={row.label}
+                  className="flex items-center justify-between gap-3 py-2.5 text-[12.5px]"
+                >
+                  <span className="text-inkSecondary font-medium truncate">
+                    {row.label}
+                  </span>
+                  <span className="text-right font-semibold text-inkPrimary tabular-nums shrink-0">
+                    {row.charge || row.tPlusOne}
+                  </span>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <>
+              <div className="grid grid-cols-[1.4fr_1fr_0.9fr] gap-2 pb-2 text-[11px] font-medium text-inkMuted border-b border-borderSubtle/80">
+                <span>Payment Category</span>
+                <span className="text-right">T+1 Settlement</span>
+                <span className="text-right">Instant Extra</span>
               </div>
-            ))}
-          </div>
+
+              <div className="divide-y divide-borderSubtle/60">
+                {planRows.map((row) => (
+                  <div
+                    key={row.label}
+                    className="grid grid-cols-[1.4fr_1fr_0.9fr] gap-2 py-2.5 text-[12.5px] items-center"
+                  >
+                    <span className="text-inkSecondary font-medium truncate">
+                      {row.label}
+                    </span>
+                    <span className="text-right font-semibold text-inkPrimary tabular-nums">
+                      {row.tPlusOne}
+                    </span>
+                    <span className="text-right font-semibold text-inkPrimary tabular-nums">
+                      {row.instantExtra}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
         </div>
       </div>
 
@@ -78,7 +101,11 @@ export default function AddMoneyView({ onBackToDashboard, onSelectPlanModal, onS
     setLoading(true)
     setLoadError('')
     try {
-      const data = await walletService.getSettlementPlans()
+      const useLive =
+        tokenStorage.getUser()?.authProvider === 'digiphonepay' && addMoneyService.isConfigured()
+      const data = useLive
+        ? await addMoneyService.getLivePlans()
+        : await walletService.getSettlementPlans()
       setPlans(Array.isArray(data?.plans) ? data.plans : [])
       setCategories(Array.isArray(data?.categories) ? data.categories : [])
     } catch (err) {

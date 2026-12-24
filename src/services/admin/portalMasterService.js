@@ -297,15 +297,15 @@ export const portalMasterService = {
     return statusMap
   },
 
-  async ensureServicesLoaded() {
+  async ensureServicesLoaded({ force = false } = {}) {
     if (import.meta.env.MODE === 'test') {
       return null
     }
-    if (!this.hasPortalToken() || this.hasCachedServices()) {
+    if (!this.hasPortalToken() || (!force && this.hasCachedServices())) {
       return null
     }
     if (!inflightListPromise) {
-      inflightListPromise = this.listServices({ sync: false })
+      inflightListPromise = this.listServices({ sync: force })
         .catch(() => null)
         .finally(() => {
           inflightListPromise = null
