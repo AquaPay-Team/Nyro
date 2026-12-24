@@ -2,17 +2,17 @@ import { useEffect, useMemo, useState } from 'react'
 import { X } from 'lucide-react'
 
 const SUGGESTION_COUNT = 5
-const MIN_RANGE_RATIO = 0.85
+const MAX_DIFF_AMOUNT = 15
 
 /**
- * Generates 5 unique random whole-number amounts between 85% and 100%
- * of the user-entered amount (inclusive), sorted ascending.
+ * Generates 5 unique random whole-number amounts between
+ * (enteredAmount - 15) and enteredAmount (inclusive), sorted ascending.
  */
 function generateRandomAmounts(baseAmount) {
   const max = Math.floor(Number(baseAmount))
   if (!Number.isFinite(max) || max < 1) return []
 
-  const min = Math.max(1, Math.floor(max * MIN_RANGE_RATIO))
+  const min = Math.max(1, max - MAX_DIFF_AMOUNT)
   const rangeSize = max - min + 1
 
   if (rangeSize <= SUGGESTION_COUNT) {
@@ -36,7 +36,7 @@ export default function AddMoneyAmountModal({
   isOpen,
   plan,
   onClose,
-  onSubmitPayment,
+  onProceedToGateway,
 }) {
   const [enteredAmount, setEnteredAmount] = useState('')
   const [selectedAmount, setSelectedAmount] = useState(null)
@@ -65,8 +65,7 @@ export default function AddMoneyAmountModal({
   )
 
   const handleAmountChange = (event) => {
-    const raw = event.target.value
-    setEnteredAmount(raw)
+    setEnteredAmount(event.target.value)
     setSelectedAmount(null)
     if (error) setError('')
   }
@@ -83,17 +82,18 @@ export default function AddMoneyAmountModal({
       return
     }
 
-    if (suggestedAmounts.length > 0 && selectedAmount === null) {
+    if (selectedAmount === null) {
       setError('Please select one amount from the options above.')
       return
     }
 
-    const finalAmount = selectedAmount ?? Math.floor(numericEntered)
-    onSubmitPayment?.({
-      plan,
-      amount: finalAmount.toFixed(2),
-      settlementType,
-      product: `Add Money (${plan?.name || 'Plan'}) - ${settlementType}`,
+    onProceedToGateway?.({
+      planId: plan?.id,
+      planCode: plan?.code || plan?.id,
+      planName: plan?.name,
+      portalId: plan?.portalId,
+      amount: selectedAmount,
+      settlementType, // 'INSTANT' | 'T_PLUS_1'
     })
     onClose?.()
   }
@@ -114,17 +114,12 @@ export default function AddMoneyAmountModal({
       >
         {/* Header */}
         <div className="flex items-center justify-between pb-4 border-b border-borderSubtle">
-          <div>
-            <h2
-              id="add-money-modal-title"
-              className="text-[17px] font-bold text-inkPrimary leading-tight"
-            >
-              {plan.name}
-            </h2>
-            {plan.subtitle && (
-              <p className="text-[12px] text-inkMuted mt-0.5">{plan.subtitle}</p>
-            )}
-          </div>
+          <h2
+            id="add-money-modal-title"
+            className="text-[17px] font-bold text-inkPrimary leading-tight"
+          >
+            {plan.name}
+          </h2>
           <button
             type="button"
             onClick={onClose}
@@ -151,7 +146,7 @@ export default function AddMoneyAmountModal({
               <input
                 id="add-money-amount-input"
                 type="number"
-                inputMode="decimal"
+                inputMode="numeric"
                 min="1"
                 step="1"
                 autoComplete="off"
@@ -197,7 +192,7 @@ export default function AddMoneyAmountModal({
           <div className="grid grid-cols-2 gap-3 pt-1">
             <button
               type="button"
-              onClick={() => handlePay('Instant Pay')}
+              onClick={() => handlePay('INSTANT')}
               className="h-11 rounded-xl text-[13.5px] font-semibold text-white transition-all hover:opacity-95 shadow-xs cursor-pointer"
               style={{
                 background: 'linear-gradient(135deg, #0F1E3D 0%, #243C88 100%)',
@@ -207,7 +202,7 @@ export default function AddMoneyAmountModal({
             </button>
             <button
               type="button"
-              onClick={() => handlePay('T+1 Pay')}
+              onClick={() => handlePay('T_PLUS_1')}
               className="h-11 rounded-xl border border-[#243C88] bg-surface hover:bg-brandTint text-[13.5px] font-semibold text-[#243C88] transition-colors cursor-pointer"
             >
               T+1 Pay
