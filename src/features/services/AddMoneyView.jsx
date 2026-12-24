@@ -3,6 +3,7 @@ import { Loader2, RefreshCw } from 'lucide-react'
 import { walletService } from '../../services/wallet/walletService'
 import { addMoneyService } from '../../services/wallet/addMoneyService'
 import { tokenStorage } from '../../core/http/apiClient'
+import AddMoneyAmountModal from './AddMoneyAmountModal'
 
 function SettlementPlanCard({ plan, categories = [], isSelected, onSelectPlan }) {
   const planRows = Array.isArray(plan.categories) ? plan.categories : categories
@@ -96,6 +97,7 @@ export default function AddMoneyView({ onBackToDashboard, onSelectPlanModal, onS
   const [categories, setCategories] = useState([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
+  const [activePlan, setActivePlan] = useState(null)
 
   const loadPlans = async () => {
     setLoading(true)
@@ -122,8 +124,13 @@ export default function AddMoneyView({ onBackToDashboard, onSelectPlanModal, onS
 
   const handleSelectPlan = (plan) => {
     setSelectedPlanId(plan.id)
+    setActivePlan(plan)
     onShowToast?.(`${plan.name} settlement plan selected`)
-    onSelectPlanModal?.(`Add Money (${plan.name})`)
+  }
+
+  const handlePaymentSubmit = ({ plan, amount, settlementType, product }) => {
+    onShowToast?.(`₹${amount} selected via ${plan.name} (${settlementType})`)
+    onSelectPlanModal?.(product)
   }
 
   return (
@@ -218,6 +225,13 @@ export default function AddMoneyView({ onBackToDashboard, onSelectPlanModal, onS
           ))}
         </div>
       )}
+
+      <AddMoneyAmountModal
+        isOpen={Boolean(activePlan)}
+        plan={activePlan}
+        onClose={() => setActivePlan(null)}
+        onSubmitPayment={handlePaymentSubmit}
+      />
     </section>
   )
 }
