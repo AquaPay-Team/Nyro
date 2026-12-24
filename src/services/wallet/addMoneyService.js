@@ -75,6 +75,11 @@ async function postForm(url, token, fields) {
   return payload
 }
 
+let inflightPlansPromise = null
+let cachedPlans = null
+let cachedAt = 0
+const PLANS_CACHE_TTL_MS = 60 * 1000
+
 /**
  * Fetches active Add Money / PG gateways from master/portal
  * and hydrates each gateway's live % charges from master/scheme.
@@ -86,7 +91,25 @@ export const addMoneyService = {
     return Boolean(portalUrl && schemeUrl && getProviderToken())
   },
 
-  async getLivePlans() {
+  clearCache() {
+    cachedPlans = null
+    cachedAt = 0
+  },
+
+  async getLivePlans({ force = false } = {}) {
+    if (
+      !force &&
+      import.meta.env.MODE !== 'test' &&
+      cachedPlans &&
+      Date.now() - cachedAt < PLANS_CACHE_TTL_MS
+    ) {
+      return cachedPlans
+    }
+
+    if (inflightPlansPromise) {
+      return inflightPlansPromise
+    }
+
     const portalUrl = resolveEndpointUrl(import.meta.env.VITE_PORTAL_MASTER_ENDPOINT)
     const schemeUrl = resolveEndpointUrl(import.meta.env.VITE_SCHEME_MASTER_ENDPOINT)
     const token = getProviderToken()
@@ -98,51 +121,60 @@ export const addMoneyService = {
       throw new Error('Authentication token is required to load Add Money plans.')
     }
 
-    const portalPayload = await postForm(portalUrl, token, { type: 'list' })
-    const portalRows = Array.isArray(portalPayload?.data) ? portalPayload.data : []
-    const enabledByCode = new Map()
-    portalRows.forEach((row) => {
-      const code = String(row?.code || '').trim().toLowerCase()
-      const enabled = String(row?.value ?? '0').trim() === '1'
-      if (code) enabledByCode.set(code, enabled)
+    inflightPlansPromise = (async () => {
+      const portalPayload = await postForm(portalUrl, token, { type: 'list' })
+      const portalRows = Array.isArray(portalPayload?.data) ? portalPayload.data : []
+      const enabledByCode = new Map()
+      portalRows.forEach((row) => {
+        const code = String(row?.code || '').trim().toLowerCase()
+        const enabled = String(row?.value ?? '0').trim() === '1'
+        if (code) enabledByCode.set(code, enabled)
+      })
+
+      const activeGateways = ADD_MONEY_GATEWAYS.filter(
+        (gw) => enabledByCode.get(gw.code) === true,
+      )
+
+      const settled = await Promise.all(
+        activeGateways.map(async (gw) => {
+          try {
+            const schemePayload = await postForm(schemeUrl, token, {
+              type: 'getusercommission',
+              provider_type: gw.code,
+            })
+            const rows = Array.isArray(schemePayload?.data) ? schemePayload.data : []
+            const categories = rows
+              .filter((item) => item?.provider?.name)
+              .map((item) => ({
+                label: String(item.provider.name).trim(),
+                charge: formatCharge(item.servicecharge, item.chargetype),
+                tPlusOne: formatCharge(item.servicecharge, item.chargetype),
+                instantExtra: formatCharge(item.instantcharge, item.instantchargetype),
+              }))
+            return {
+              id: gw.code,
+              portalId: gw.id,
+              code: gw.code,
+              name: gw.name,
+              subtitle: gw.subtitle,
+              categories,
+              mode: 'live',
+            }
+          } catch {
+            return null
+          }
+        }),
+      )
+
+      const plans = settled.filter((plan) => plan && plan.categories.length > 0)
+      const result = { plans, categories: [] }
+      cachedPlans = result
+      cachedAt = Date.now()
+      return result
+    })().finally(() => {
+      inflightPlansPromise = null
     })
 
-    const activeGateways = ADD_MONEY_GATEWAYS.filter(
-      (gw) => enabledByCode.get(gw.code) === true,
-    )
-
-    const settled = await Promise.all(
-      activeGateways.map(async (gw) => {
-        try {
-          const schemePayload = await postForm(schemeUrl, token, {
-            type: 'getusercommission',
-            provider_type: gw.code,
-          })
-          const rows = Array.isArray(schemePayload?.data) ? schemePayload.data : []
-          const categories = rows
-            .filter((item) => item?.provider?.name)
-            .map((item) => ({
-              label: String(item.provider.name).trim(),
-              charge: formatCharge(item.servicecharge, item.chargetype),
-              tPlusOne: formatCharge(item.servicecharge, item.chargetype),
-              instantExtra: formatCharge(item.instantcharge, item.instantchargetype),
-            }))
-          return {
-            id: gw.code,
-            portalId: gw.id,
-            code: gw.code,
-            name: gw.name,
-            subtitle: gw.subtitle,
-            categories,
-            mode: 'live',
-          }
-        } catch {
-          return null
-        }
-      }),
-    )
-
-    const plans = settled.filter((plan) => plan && plan.categories.length > 0)
-    return { plans, categories: [] }
+    return inflightPlansPromise
   },
 }
