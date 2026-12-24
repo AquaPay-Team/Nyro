@@ -91,7 +91,7 @@ function SettlementPlanCard({ plan, categories = [], isSelected, onSelectPlan })
 /**
  * Dedicated Services -> Add Money view fetching dynamic settlement plans from backend.
  */
-export default function AddMoneyView({ onBackToDashboard, onSelectPlanModal, onShowToast }) {
+export default function AddMoneyView({ onBackToDashboard, onShowToast }) {
   const [selectedPlanId, setSelectedPlanId] = useState(null)
   const [plans, setPlans] = useState([])
   const [categories, setCategories] = useState([])
@@ -125,12 +125,14 @@ export default function AddMoneyView({ onBackToDashboard, onSelectPlanModal, onS
   const handleSelectPlan = (plan) => {
     setSelectedPlanId(plan.id)
     setActivePlan(plan)
-    onShowToast?.(`${plan.name} settlement plan selected`)
   }
 
-  const handlePaymentSubmit = ({ plan, amount, settlementType, product }) => {
-    onShowToast?.(`₹${amount} selected via ${plan.name} (${settlementType})`)
-    onSelectPlanModal?.(product)
+  const handleProceedToGateway = ({ planName, amount, settlementType }) => {
+    const modeLabel = settlementType === 'INSTANT' ? 'Instant Pay' : 'T+1 Pay'
+    onShowToast?.(
+      `Ready to redirect to PG for ₹${Number(amount).toLocaleString('en-IN')} (${planName} · ${modeLabel})`,
+    )
+    // TODO: Wire third-party PG redirect API (walletService.initiateAddMoney) here
   }
 
   return (
@@ -230,7 +232,7 @@ export default function AddMoneyView({ onBackToDashboard, onSelectPlanModal, onS
         isOpen={Boolean(activePlan)}
         plan={activePlan}
         onClose={() => setActivePlan(null)}
-        onSubmitPayment={handlePaymentSubmit}
+        onProceedToGateway={handleProceedToGateway}
       />
     </section>
   )
