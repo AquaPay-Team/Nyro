@@ -22,7 +22,6 @@ function SettlementPlanCard({ plan, categories = [], isSelected, onSelectPlan })
           <h3 className="text-[15.5px] font-bold text-inkPrimary leading-snug">
             {plan.name}
           </h3>
-          <p className="text-[12px] text-inkMuted mt-0.5">{plan.subtitle || 'Settlement Plan'}</p>
         </div>
 
         <div className="mb-5">

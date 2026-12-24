@@ -114,17 +114,12 @@ export default function AddMoneyAmountModal({
       >
         {/* Header */}
         <div className="flex items-center justify-between pb-4 border-b border-borderSubtle">
-          <div>
-            <h2
-              id="add-money-modal-title"
-              className="text-[17px] font-bold text-inkPrimary leading-tight"
-            >
-              {plan.name}
-            </h2>
-            {plan.subtitle && (
-              <p className="text-[12px] text-inkMuted mt-0.5">{plan.subtitle}</p>
-            )}
-          </div>
+          <h2
+            id="add-money-modal-title"
+            className="text-[17px] font-bold text-inkPrimary leading-tight"
+          >
+            {plan.name}
+          </h2>
           <button
             type="button"
             onClick={onClose}

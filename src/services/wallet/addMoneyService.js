@@ -1,12 +1,12 @@
 import { tokenStorage } from '../../core/http/apiClient'
 
 const ADD_MONEY_GATEWAYS = Object.freeze([
-  { id: 4, code: 'payueducation', name: 'Silver 1', subtitle: 'Payu Education' },
-  { id: 5, code: 'zwitch', name: 'Silver 2', subtitle: 'Zwitch' },
-  { id: 6, code: 'easebuzz', name: 'Silver 3', subtitle: 'Paytm' },
-  { id: 12, code: 'payucruise', name: 'Silver 4', subtitle: 'Payu Cruise' },
-  { id: 24, code: 'premiumpg4', name: 'Premium 3', subtitle: 'Premium PG 4' },
-  { id: 27, code: 'premiumpg7', name: 'Premium 5', subtitle: 'Premium PG 15' },
+  { id: 4, code: 'payueducation', name: 'NYRO 1' },
+  { id: 5, code: 'zwitch', name: 'NYRO 2' },
+  { id: 6, code: 'easebuzz', name: 'NYRO 3' },
+  { id: 12, code: 'payucruise', name: 'NYRO 4' },
+  { id: 24, code: 'premiumpg4', name: 'Premium 3' },
+  { id: 27, code: 'premiumpg7', name: 'Premium 5' },
 ])
 
 function cleanEnvValue(value) {
@@ -156,7 +156,6 @@ export const addMoneyService = {
               portalId: gw.id,
               code: gw.code,
               name: gw.name,
-              subtitle: gw.subtitle,
               categories,
               mode: 'live',
             }
