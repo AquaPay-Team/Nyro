@@ -46,7 +46,7 @@ export function usePortalServices() {
         }
       }
 
-      const loaded = await portalMasterService.ensureServicesLoaded()
+      const loaded = await portalMasterService.ensureServicesLoaded({ force })
       if (Array.isArray(loaded)) {
         refreshStatusMap()
       }
