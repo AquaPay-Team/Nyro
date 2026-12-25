@@ -180,4 +180,40 @@ describe('addMoneyService', () => {
     expect(body.get('customer_email')).toBe('test@example.com')
     expect(body.get('redirect_url')).toContain('/user/services/add-money')
   })
+
+  it('fetches and normalizes invoice via verifyPaymentStatus without leaking sensitive fields', async () => {
+    vi.stubEnv('VITE_ADD_MONEY_STATUS_ENDPOINT', '/invoice-endpoint')
+    globalThis.fetch.mockResolvedValueOnce(
+      makeResponse({
+        statuscode: 'TXN',
+        message: 'Report Fetch successfully!',
+        data: {
+          id: 397852,
+          txnid: 'T1321798195560767',
+          amount: '103.00',
+          charge: '0.00',
+          status: 'pending',
+          product: 'payu-education',
+          created_at: '25/12/26 16:16',
+          user: {
+            name: 'Chirag Bambhaniya',
+            shopname: 'chiragartist',
+            mobile: '9104202120',
+            password_old: 'should-not-leak',
+            tpin: 1234,
+          },
+        },
+      }),
+    )
+
+    const invoice = await addMoneyService.verifyPaymentStatus('T1321798195560767')
+    const [url, opts] = globalThis.fetch.mock.calls[0]
+    expect(url).toBe(`${MOCK_BASE_URL}/invoice-endpoint`)
+    expect(opts.body.get('txnid')).toBe('T1321798195560767')
+    expect(invoice.txnId).toBe('T1321798195560767')
+    expect(invoice.product).toBe('Add Money (NYRO 1)')
+    expect(invoice.shopName).toBe('chiragartist')
+    expect(invoice.status).toBe('Pending')
+    expect(JSON.stringify(invoice)).not.toContain('should-not-leak')
+  })
 })

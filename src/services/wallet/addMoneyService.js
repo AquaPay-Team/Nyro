@@ -1,4 +1,5 @@
 import { tokenStorage } from '../../core/http/apiClient'
+import { normalizeStatementRow } from '../transactions/transactionService'
 
 const ADD_MONEY_GATEWAYS = Object.freeze([
   {
@@ -366,8 +367,13 @@ export const addMoneyService = {
 
     const payload = await postForm(statusEndpoint, token, {
       txnid: txnId,
-      txn_id: txnId,
     })
-    return payload?.data || payload
+    const rawRow = payload?.data && typeof payload.data === 'object' ? payload.data : null
+    if (!rawRow) return null
+    const normalized = normalizeStatementRow(rawRow)
+    return {
+      ...normalized,
+      shopName: rawRow?.user?.shopname || rawRow?.user?.shopName || '—',
+    }
   },
 }
