@@ -41,6 +41,12 @@ export function AuthProvider({ children }) {
     if (!token) return null
 
     const storedUser = tokenStorage.getUser()
+    if (
+      typeof window !== 'undefined' &&
+      window.location.pathname.startsWith('/user/invoice')
+    ) {
+      return storedUser
+    }
     if (authService.isDigiPhoneAuthEnabled?.() || storedUser?.authProvider === 'digiphonepay') {
       if (import.meta.env.MODE === 'test' || !digiPhoneDashboardService.hasCredentials()) {
         return storedUser

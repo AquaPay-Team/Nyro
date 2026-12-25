@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Loader2 } from 'lucide-react'
 import { addMoneyService } from '../../services/wallet/addMoneyService'
-import { transactionService } from '../../services/transactions/transactionService'
 import { tokenStorage } from '../../core/http/apiClient'
 import { PATHS } from '../../routes/paths'
 import InvoiceModal from '../transactions/components/InvoiceModal'
@@ -84,26 +83,14 @@ export default function InvoicePage() {
 
     const loadInvoice = async () => {
       try {
-        if (resolvedTxnId && storedUser?.authProvider === 'digiphonepay') {
-          if (import.meta.env.VITE_ADD_MONEY_STATUS_ENDPOINT) {
-            const invoiceRow = await addMoneyService.verifyPaymentStatus(resolvedTxnId)
-            if (active && invoiceRow) {
-              setInvoiceTx(invoiceRow)
-              clearLastAttempt()
-              return
-            }
-          }
-
-          const res = await transactionService.listReports({
-            reportType: 'all',
-            search: resolvedTxnId,
-            limit: 10,
-          })
-          const match = (res?.items || []).find(
-            (item) => String(item?.txnId || '').toLowerCase() === resolvedTxnId.toLowerCase(),
-          )
-          if (active && match) {
-            setInvoiceTx(match)
+        if (
+          resolvedTxnId &&
+          storedUser?.authProvider === 'digiphonepay' &&
+          import.meta.env.VITE_ADD_MONEY_STATUS_ENDPOINT
+        ) {
+          const invoiceRow = await addMoneyService.verifyPaymentStatus(resolvedTxnId)
+          if (active && invoiceRow) {
+            setInvoiceTx(invoiceRow)
             clearLastAttempt()
             return
           }
