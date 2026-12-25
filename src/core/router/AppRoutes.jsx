@@ -516,6 +516,16 @@ export default function AppRoutes({
 
       {/* User Portal: KYC-Gated Routes (requireKyc = true) */}
       <Route element={<UserProtectedRoute requireKyc />}>
+        <Route
+          path={PATHS.USER_INVOICE}
+          element={
+            <ErrorBoundary name="InvoiceBoundary">
+              <Suspense fallback={<ReportPageSkeleton />}>
+                <InvoicePage />
+              </Suspense>
+            </ErrorBoundary>
+          }
+        />
         <Route path={PATHS.USER_ROOT} element={<UserLayout {...layoutProps} />}>
           <Route index element={<Navigate to={PATHS.USER_DASHBOARD} replace />} />
           <Route path="dashboard" element={dashboardContent} />
@@ -577,16 +587,6 @@ export default function AppRoutes({
                     />
                   </Suspense>
                 </FeatureGuard>
-              </ErrorBoundary>
-            }
-          />
-          <Route
-            path="invoice"
-            element={
-              <ErrorBoundary name="InvoiceBoundary">
-                <Suspense fallback={<ReportPageSkeleton />}>
-                  <InvoicePage />
-                </Suspense>
               </ErrorBoundary>
             }
           />
