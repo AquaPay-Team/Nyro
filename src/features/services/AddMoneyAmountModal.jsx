@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { X } from 'lucide-react'
+import { Loader2, X } from 'lucide-react'
 
 const SUGGESTION_COUNT = 5
 const MAX_DIFF_AMOUNT = 15
@@ -35,17 +35,20 @@ function formatInr(value) {
 export default function AddMoneyAmountModal({
   isOpen,
   plan,
+  isSubmitting = false,
   onClose,
   onProceedToGateway,
 }) {
   const [enteredAmount, setEnteredAmount] = useState('')
   const [selectedAmount, setSelectedAmount] = useState(null)
+  const [activeMode, setActiveMode] = useState(null)
   const [error, setError] = useState('')
 
   useEffect(() => {
     if (!isOpen) {
       setEnteredAmount('')
       setSelectedAmount(null)
+      setActiveMode(null)
       setError('')
     }
   }, [isOpen, plan?.id])
@@ -53,11 +56,11 @@ export default function AddMoneyAmountModal({
   useEffect(() => {
     if (!isOpen) return undefined
     const handleEsc = (event) => {
-      if (event.key === 'Escape') onClose?.()
+      if (event.key === 'Escape' && !isSubmitting) onClose?.()
     }
     window.addEventListener('keydown', handleEsc)
     return () => window.removeEventListener('keydown', handleEsc)
-  }, [isOpen, onClose])
+  }, [isOpen, isSubmitting, onClose])
 
   const suggestedAmounts = useMemo(
     () => generateRandomAmounts(enteredAmount),
@@ -76,6 +79,8 @@ export default function AddMoneyAmountModal({
   }
 
   const handlePay = (settlementType) => {
+    if (isSubmitting) return
+
     const numericEntered = Number(enteredAmount)
     if (!Number.isFinite(numericEntered) || numericEntered < 1) {
       setError('Please enter a valid amount.')
@@ -87,6 +92,7 @@ export default function AddMoneyAmountModal({
       return
     }
 
+    setActiveMode(settlementType)
     onProceedToGateway?.({
       planId: plan?.id,
       planCode: plan?.code || plan?.id,
@@ -95,7 +101,6 @@ export default function AddMoneyAmountModal({
       amount: selectedAmount,
       settlementType, // 'INSTANT' | 'T_PLUS_1'
     })
-    onClose?.()
   }
 
   if (!isOpen || !plan) return null
@@ -103,7 +108,7 @@ export default function AddMoneyAmountModal({
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F1E3D]/50 backdrop-blur-[2px] p-4"
-      onClick={onClose}
+      onClick={() => !isSubmitting && onClose?.()}
     >
       <div
         role="dialog"
@@ -122,9 +127,10 @@ export default function AddMoneyAmountModal({
           </h2>
           <button
             type="button"
-            onClick={onClose}
+            disabled={isSubmitting}
+            onClick={() => onClose?.()}
             aria-label="Close"
-            className="p-1.5 rounded-lg text-inkMuted hover:text-inkPrimary hover:bg-subtle transition-colors cursor-pointer"
+            className="p-1.5 rounded-lg text-inkMuted hover:text-inkPrimary hover:bg-subtle transition-colors cursor-pointer disabled:opacity-50"
           >
             <X className="w-4 h-4" />
           </button>
@@ -150,9 +156,10 @@ export default function AddMoneyAmountModal({
                 min="1"
                 step="1"
                 autoComplete="off"
+                disabled={isSubmitting}
                 value={enteredAmount}
                 onChange={handleAmountChange}
-                className="w-full h-11 pl-8 pr-4 rounded-xl bg-subtle border border-borderDefault text-[15px] font-semibold tabular-nums text-inkPrimary focus:outline-none focus:bg-surface focus:border-[#243C88] transition-colors"
+                className="w-full h-11 pl-8 pr-4 rounded-xl bg-subtle border border-borderDefault text-[15px] font-semibold tabular-nums text-inkPrimary focus:outline-none focus:bg-surface focus:border-[#243C88] transition-colors disabled:opacity-60"
               />
             </div>
           </div>
@@ -169,8 +176,9 @@ export default function AddMoneyAmountModal({
                     <button
                       key={value}
                       type="button"
+                      disabled={isSubmitting}
                       onClick={() => handleSelectSuggestion(value)}
-                      className={`h-10 rounded-lg border text-[13px] font-semibold tabular-nums transition-all cursor-pointer ${
+                      className={`h-10 rounded-lg border text-[13px] font-semibold tabular-nums transition-all cursor-pointer disabled:opacity-60 ${
                         isActive
                           ? 'bg-[#243C88] border-[#243C88] text-white shadow-sm'
                           : 'bg-surface border-borderDefault text-inkPrimary hover:border-[#243C88]/60 hover:bg-brandTint/50'
@@ -192,20 +200,28 @@ export default function AddMoneyAmountModal({
           <div className="grid grid-cols-2 gap-3 pt-1">
             <button
               type="button"
+              disabled={isSubmitting}
               onClick={() => handlePay('INSTANT')}
-              className="h-11 rounded-xl text-[13.5px] font-semibold text-white transition-all hover:opacity-95 shadow-xs cursor-pointer"
+              className="h-11 rounded-xl text-[13.5px] font-semibold text-white transition-all hover:opacity-95 shadow-xs cursor-pointer disabled:opacity-60 flex items-center justify-center gap-2"
               style={{
                 background: 'linear-gradient(135deg, #0F1E3D 0%, #243C88 100%)',
               }}
             >
-              Instant Pay
+              {isSubmitting && activeMode === 'INSTANT' && (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              )}
+              <span>Instant Pay</span>
             </button>
             <button
               type="button"
+              disabled={isSubmitting}
               onClick={() => handlePay('T_PLUS_1')}
-              className="h-11 rounded-xl border border-[#243C88] bg-surface hover:bg-brandTint text-[13.5px] font-semibold text-[#243C88] transition-colors cursor-pointer"
+              className="h-11 rounded-xl border border-[#243C88] bg-surface hover:bg-brandTint text-[13.5px] font-semibold text-[#243C88] transition-colors cursor-pointer disabled:opacity-60 flex items-center justify-center gap-2"
             >
-              T+1 Pay
+              {isSubmitting && activeMode === 'T_PLUS_1' && (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              )}
+              <span>T+1 Pay</span>
             </button>
           </div>
         </div>

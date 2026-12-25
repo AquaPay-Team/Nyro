@@ -1,13 +1,28 @@
-import { useState, useRef, useEffect } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 
 export const PERIODS = ['7 Days', '30 Days', '90 Days', '1 Year']
 
-export default function TransactionVolumeChart({ period, chartData = {} }) {
+function formatAxisLabel(num) {
+  if (num >= 10000000) return `${(num / 10000000).toFixed(1)}Cr`
+  if (num >= 100000) return `${(num / 100000).toFixed(1)}L`
+  if (num >= 1000) return `${(num / 1000).toFixed(num % 1000 === 0 ? 0 : 1)}K`
+  return String(Math.round(num))
+}
+
+function formatFullRupee(num) {
+  return `₹${Number(num || 0).toLocaleString('en-IN', {
+    maximumFractionDigits: 2,
+  })}`
+}
+
+export default function TransactionVolumeChart({ period, chartData = {}, isLoading = false }) {
   const dataset = chartData?.[period] || { points: [], xLabels: [] }
-  const dataPoints = Array.isArray(dataset.points) ? dataset.points : []
+  const dataPoints = useMemo(
+    () => (Array.isArray(dataset.points) ? dataset.points : []),
+    [dataset.points]
+  )
   const labels = Array.isArray(dataset.xLabels) ? dataset.xLabels : []
 
-  const defaultIndex = Math.max(dataPoints.length - 1, 0)
   const [hoveredIndex, setHoveredIndex] = useState(null)
   const [pinnedIndex, setPinnedIndex] = useState(null)
   const svgRef = useRef(null)
@@ -17,60 +32,92 @@ export default function TransactionVolumeChart({ period, chartData = {} }) {
     setPinnedIndex(null)
   }, [period])
 
-  const width = 660
-  const height = 225
-  const left = 52
-  const right = 24
-  const top = 26
-  const bottom = 32
+  const stats = useMemo(() => {
+    let total = 0
+    let peakVal = 0
+    let peakLabel = '—'
+    let peakIndex = Math.max(dataPoints.length - 1, 0)
 
-  const chartWidth = width - left - right
-  const chartHeight = height - top - bottom
-  const yLabels = ['100K', '75K', '50K', '25K', '0']
+    dataPoints.forEach((p, idx) => {
+      const v = Number(p.value) || 0
+      total += v
+      if (v > peakVal) {
+        peakVal = v
+        peakLabel = p.label || '—'
+        peakIndex = idx
+      }
+    })
 
-  if (dataPoints.length === 0) {
+    return { total, peakVal, peakLabel, peakIndex }
+  }, [dataPoints])
+
+  if (isLoading) {
     return (
-      <div className="w-full h-[215px] flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 dark:border-borderDefault bg-slate-50/60 dark:bg-subtle/30 text-center px-4">
-        <p className="text-[12.5px] font-semibold text-slate-600 dark:text-inkSecondary">
-          No telemetry volume recorded for {period}
+      <div className="w-full space-y-3">
+        <div className="grid grid-cols-3 gap-2.5">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="h-[52px] rounded-xl bg-slate-100 animate-pulse" />
+          ))}
+        </div>
+        <div className="h-[195px] w-full rounded-xl border border-slate-200/70 bg-slate-50/70 animate-pulse" />
+      </div>
+    )
+  }
+
+  if (dataPoints.length === 0 || stats.total === 0) {
+    return (
+      <div className="w-full h-[220px] flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/60 text-center px-4">
+        <p className="text-[12.5px] font-semibold text-slate-700">
+          No successful volume recorded for {period}
         </p>
-        <p className="text-[11px] text-slate-400 dark:text-inkMuted mt-1">
-          Daily settlement points will appear automatically once transactions are processed.
+        <p className="text-[11px] text-slate-400 mt-1">
+          Settled transactions will appear here automatically.
         </p>
       </div>
     )
   }
 
-  const maxValue = Math.max(...dataPoints.map((d) => Number(d.value) || 0), 100)
-  const activeIndex = hoveredIndex ?? pinnedIndex ?? defaultIndex
+  const maxValue = Math.max(stats.peakVal, 100)
+  const activeIndex = hoveredIndex ?? pinnedIndex ?? stats.peakIndex
+  const activePoint = dataPoints[Math.min(activeIndex, dataPoints.length - 1)]
+
+  const width = 660
+  const height = 200
+  const left = 48
+  const right = 18
+  const top = 22
+  const bottom = 28
+
+  const chartWidth = width - left - right
+  const chartHeight = height - top - bottom
   const divisor = Math.max(dataPoints.length - 1, 1)
 
-  const points = dataPoints.map((item, index) => ({
+  const coords = dataPoints.map((item, index) => ({
     ...item,
     x: left + (index / divisor) * chartWidth,
     y: top + ((maxValue - (Number(item.value) || 0)) / maxValue) * chartHeight,
   }))
 
-  const linePath = points
-    .map((point, index) => {
-      if (index === 0) return `M ${point.x} ${point.y}`
-      const previous = points[index - 1]
-      const middleX = (previous.x + point.x) / 2
-      return `C ${middleX} ${previous.y}, ${middleX} ${point.y}, ${point.x} ${point.y}`
+  const linePath = coords
+    .map((pt, idx) => {
+      if (idx === 0) return `M ${pt.x} ${pt.y}`
+      const prev = coords[idx - 1]
+      const midX = (prev.x + pt.x) / 2
+      return `C ${midX} ${prev.y}, ${midX} ${pt.y}, ${pt.x} ${pt.y}`
     })
     .join(' ')
 
-  const areaPath = `${linePath} L ${points[points.length - 1].x} ${top + chartHeight} L ${left} ${top + chartHeight} Z`
-  const activePoint = points[Math.min(activeIndex, points.length - 1)]
+  const areaPath = `${linePath} L ${coords[coords.length - 1].x} ${top + chartHeight} L ${left} ${top + chartHeight} Z`
+  const current = coords[Math.min(activeIndex, coords.length - 1)]
 
-  const updateHoveredFromPointer = (clientX) => {
+  const handlePointer = (clientX) => {
     if (!svgRef.current) return null
     const rect = svgRef.current.getBoundingClientRect()
     if (!rect.width) return null
     const svgX = ((clientX - rect.left) / rect.width) * width
     let nearestIdx = 0
     let nearestDist = Infinity
-    points.forEach((pt, idx) => {
+    coords.forEach((pt, idx) => {
       const dist = Math.abs(svgX - pt.x)
       if (dist < nearestDist) {
         nearestDist = dist
@@ -81,179 +128,137 @@ export default function TransactionVolumeChart({ period, chartData = {} }) {
     return nearestIdx
   }
 
-  const tooltipW = 104
-  const tooltipH = 30
-  const tooltipX = Math.min(Math.max(activePoint.x - tooltipW / 2, left), width - right - tooltipW)
-  const placeBelow = activePoint.y - tooltipH - 14 < 2
-  const tooltipY = placeBelow ? activePoint.y + 14 : activePoint.y - tooltipH - 12
+  const yTicks = [maxValue, maxValue * 0.5, 0]
 
   return (
-    <div className="w-full overflow-hidden select-none">
-      <svg
-        ref={svgRef}
-        viewBox={`0 0 ${width} ${height}`}
-        className="block h-auto w-full cursor-crosshair"
-        role="img"
-        aria-label={`Transaction volume for ${period}`}
-        onMouseMove={(e) => updateHoveredFromPointer(e.clientX)}
-        onMouseLeave={() => setHoveredIndex(null)}
-        onTouchMove={(e) => {
-          if (e.touches[0]) updateHoveredFromPointer(e.touches[0].clientX)
-        }}
-        onClick={(e) => {
-          const idx = updateHoveredFromPointer(e.clientX)
-          if (idx !== null) setPinnedIndex(idx)
-        }}
-      >
-        <defs>
-          <linearGradient id="nyroChartGradient" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#2878EA" stopOpacity="0.28" />
-            <stop offset="100%" stopColor="#2878EA" stopOpacity="0.015" />
-          </linearGradient>
-          <filter id="nyroTooltipShadow" x="-20%" y="-20%" width="140%" height="150%">
-            <feDropShadow dx="0" dy="4" stdDeviation="4" floodColor="#1559C8" floodOpacity="0.22" />
-          </filter>
-        </defs>
+    <div className="w-full space-y-2.5 select-none">
+      {/* Clean Top Metrics Row */}
+      <div className="grid grid-cols-3 gap-2.5">
+        <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 px-3 py-2">
+          <p className="text-[10px] font-medium text-slate-500">Total Volume</p>
+          <p className="text-[13px] font-bold text-slate-900 tabular-nums truncate">
+            {formatFullRupee(stats.total)}
+          </p>
+        </div>
+        <div className="rounded-xl border border-blue-100 bg-blue-50/60 px-3 py-2">
+          <p className="text-[10px] font-medium text-blue-600">Peak · {stats.peakLabel}</p>
+          <p className="text-[13px] font-bold text-blue-700 tabular-nums truncate">
+            {formatFullRupee(stats.peakVal)}
+          </p>
+        </div>
+        <div className="rounded-xl border border-slate-200/80 bg-white px-3 py-2">
+          <p className="text-[10px] font-medium text-slate-500">{activePoint?.label}</p>
+          <p className="text-[13px] font-bold text-slate-900 tabular-nums truncate">
+            {formatFullRupee(activePoint?.value)}
+          </p>
+        </div>
+      </div>
 
-        {yLabels.map((label, index) => {
-          const y = top + (index / 4) * chartHeight
-          return (
-            <g key={label}>
-              <text x="2" y={y + 4} fill="#64748B" fontSize="12">
+      {/* Sleek Smooth Area Chart */}
+      <div className="w-full overflow-hidden rounded-xl border border-slate-200/70 bg-white p-1.5">
+        <svg
+          ref={svgRef}
+          viewBox={`0 0 ${width} ${height}`}
+          className="block h-auto w-full cursor-crosshair"
+          role="img"
+          aria-label={`Transaction volume for ${period}`}
+          onMouseMove={(e) => handlePointer(e.clientX)}
+          onMouseLeave={() => setHoveredIndex(null)}
+          onClick={(e) => {
+            const idx = handlePointer(e.clientX)
+            if (idx !== null) setPinnedIndex(idx)
+          }}
+        >
+          <defs>
+            <linearGradient id="cleanAreaFill" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#2563EB" stopOpacity="0.18" />
+              <stop offset="100%" stopColor="#2563EB" stopOpacity="0.01" />
+            </linearGradient>
+          </defs>
+
+          {/* Subtle Horizontal Gridlines */}
+          {yTicks.map((tick, idx) => {
+            const y = top + (idx / (yTicks.length - 1)) * chartHeight
+            return (
+              <g key={`y-${idx}`}>
+                <text
+                  x={left - 8}
+                  y={y + 3.5}
+                  textAnchor="end"
+                  fill="#94A3B8"
+                  fontSize="10.5"
+                  fontWeight="500"
+                >
+                  {formatAxisLabel(tick)}
+                </text>
+                <line
+                  x1={left}
+                  y1={y}
+                  x2={width - right}
+                  y2={y}
+                  stroke="#E2E8F0"
+                  strokeWidth="1"
+                  strokeDasharray={idx === yTicks.length - 1 ? undefined : '4 4'}
+                />
+              </g>
+            )
+          })}
+
+          {/* Area Fill & Crisp Line */}
+          <path d={areaPath} fill="url(#cleanAreaFill)" />
+          <path
+            d={linePath}
+            fill="none"
+            stroke="#2563EB"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+
+          {/* Vertical Hover Indicator */}
+          <line
+            x1={current.x}
+            y1={top}
+            x2={current.x}
+            y2={top + chartHeight}
+            stroke="#2563EB"
+            strokeWidth="1"
+            strokeDasharray="3 3"
+            strokeOpacity="0.45"
+          />
+
+          {/* Active Point Dot */}
+          <circle cx={current.x} cy={current.y} r="9" fill="#2563EB" fillOpacity="0.12" />
+          <circle
+            cx={current.x}
+            cy={current.y}
+            r="4.5"
+            fill="#FFFFFF"
+            stroke="#2563EB"
+            strokeWidth="2.5"
+          />
+
+          {/* X-Axis Labels */}
+          {labels.map((label, index) => {
+            const x = left + (index / Math.max(labels.length - 1, 1)) * chartWidth
+            const isFirst = index === 0
+            const isLast = index === labels.length - 1
+            return (
+              <text
+                key={`x-${index}-${label}`}
+                x={isFirst ? x + 2 : isLast ? x - 2 : x}
+                y={height - 6}
+                textAnchor={isFirst ? 'start' : isLast ? 'end' : 'middle'}
+                fill="#64748B"
+                fontSize="10.5"
+                fontWeight="500"
+              >
                 {label}
               </text>
-              <line
-                x1={left}
-                y1={y}
-                x2={width - right}
-                y2={y}
-                stroke="#E7ECF4"
-                strokeWidth="1"
-              />
-            </g>
-          )
-        })}
-
-        {labels.map((label, index) => {
-          const x = left + (index / Math.max(labels.length - 1, 1)) * chartWidth
-          return (
-            <line
-              key={label}
-              x1={x}
-              y1={top}
-              x2={x}
-              y2={top + chartHeight}
-              stroke="#EEF1F7"
-              strokeWidth="1"
-            />
-          )
-        })}
-
-        <path d={areaPath} fill="url(#nyroChartGradient)" />
-
-        <path
-          d={linePath}
-          fill="none"
-          stroke="#2878EA"
-          strokeWidth="3"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-
-        <line
-          x1={activePoint.x}
-          y1={activePoint.y}
-          x2={activePoint.x}
-          y2={top + chartHeight}
-          stroke="#2878EA"
-          strokeDasharray="5 5"
-          strokeOpacity="0.55"
-        />
-
-        {points.map((point, index) => {
-          const isActive = index === activeIndex
-          return (
-            <g
-              key={index}
-              className="cursor-pointer"
-              onMouseEnter={() => setHoveredIndex(index)}
-              onClick={(e) => {
-                e.stopPropagation()
-                setPinnedIndex(index)
-                setHoveredIndex(index)
-              }}
-            >
-              {isActive && (
-                <circle cx={point.x} cy={point.y} r="10" fill="#2878EA" fillOpacity="0.14" />
-              )}
-              <circle
-                cx={point.x}
-                cy={point.y}
-                r={isActive ? 6 : 3}
-                fill={isActive ? '#FFFFFF' : '#2878EA'}
-                stroke="#2878EA"
-                strokeWidth={isActive ? 3 : 1}
-              />
-              <circle cx={point.x} cy={point.y} r="14" fill="transparent" />
-            </g>
-          )
-        })}
-
-        <g filter="url(#nyroTooltipShadow)" className="pointer-events-none">
-          <rect
-            x={tooltipX}
-            y={tooltipY}
-            width={tooltipW}
-            height={tooltipH}
-            rx="8"
-            fill="#1559C8"
-          />
-          {!placeBelow && (
-            <polygon
-              points={`${Math.min(Math.max(activePoint.x - 5, tooltipX + 10), tooltipX + tooltipW - 15)},${tooltipY + tooltipH} ${Math.min(Math.max(activePoint.x + 5, tooltipX + 20), tooltipX + tooltipW - 5)},${tooltipY + tooltipH} ${Math.min(Math.max(activePoint.x, tooltipX + 15), tooltipX + tooltipW - 10)},${tooltipY + tooltipH + 5}`}
-              fill="#1559C8"
-            />
-          )}
-          <text
-            x={tooltipX + tooltipW / 2}
-            y={tooltipY + 13}
-            textAnchor="middle"
-            fontSize="12"
-            fontWeight="700"
-            fill="#FFFFFF"
-          >
-            ₹ {activePoint.amount}
-          </text>
-          <text
-            x={tooltipX + tooltipW / 2}
-            y={tooltipY + 24}
-            textAnchor="middle"
-            fontSize="8.5"
-            fontWeight="500"
-            fill="#DCEAFF"
-          >
-            {activePoint.label}
-          </text>
-        </g>
-
-        {labels.map((label, index) => {
-          const x = left + (index / Math.max(labels.length - 1, 1)) * chartWidth
-          const isFirst = index === 0
-          const isLast = index === labels.length - 1
-          return (
-            <text
-              key={label}
-              x={isFirst ? x + 3 : isLast ? x - 3 : x}
-              y={height - 7}
-              textAnchor={isFirst ? 'start' : isLast ? 'end' : 'middle'}
-              fill="#64748B"
-              fontSize="11"
-            >
-              {label}
-            </text>
-          )
-        })}
-      </svg>
+            )
+          })}
+        </svg>
+      </div>
     </div>
   )
 }

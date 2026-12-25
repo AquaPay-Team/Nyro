@@ -5,6 +5,23 @@ import { addMoneyService } from '../../services/wallet/addMoneyService'
 import { tokenStorage } from '../../core/http/apiClient'
 import AddMoneyAmountModal from './AddMoneyAmountModal'
 
+function submitPostRedirect(actionUrl, params = {}) {
+  const form = document.createElement('form')
+  form.method = 'POST'
+  form.action = actionUrl
+
+  Object.entries(params).forEach(([key, value]) => {
+    const input = document.createElement('input')
+    input.type = 'hidden'
+    input.name = key
+    input.value = String(value ?? '')
+    form.appendChild(input)
+  })
+
+  document.body.appendChild(form)
+  form.submit()
+}
+
 function SettlementPlanCard({ plan, categories = [], isSelected, onSelectPlan }) {
   const planRows = Array.isArray(plan.categories) ? plan.categories : categories
   const isLivePlan = plan.mode === 'live'
@@ -103,6 +120,7 @@ export default function AddMoneyView({ onBackToDashboard, onShowToast }) {
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState('')
   const [activePlan, setActivePlan] = useState(null)
+  const [isInitiating, setIsInitiating] = useState(false)
 
   const loadPlans = async () => {
     setLoading(true)
@@ -132,12 +150,40 @@ export default function AddMoneyView({ onBackToDashboard, onShowToast }) {
     setActivePlan(plan)
   }
 
-  const handleProceedToGateway = ({ planName, amount, settlementType }) => {
-    const modeLabel = settlementType === 'INSTANT' ? 'Instant Pay' : 'T+1 Pay'
-    onShowToast?.(
-      `Ready to redirect to PG for ₹${Number(amount).toLocaleString('en-IN')} (${planName} · ${modeLabel})`,
-    )
-    // TODO: Wire third-party PG redirect API (walletService.initiateAddMoney) here
+  const handleProceedToGateway = async ({
+    planCode,
+    planName,
+    portalId,
+    amount,
+    settlementType,
+  }) => {
+    if (isInitiating) return
+    setIsInitiating(true)
+
+    try {
+      const { redirectUrl, actionUrl, formData } = await addMoneyService.initiatePayment({
+        planCode,
+        portalId,
+        amount,
+        settlementType,
+      })
+
+      if (redirectUrl) {
+        window.location.href = redirectUrl
+        return
+      }
+
+      if (actionUrl && formData) {
+        submitPostRedirect(actionUrl, formData)
+        return
+      }
+
+      onShowToast?.(`Payment link not received for ${planName}. Please try again.`)
+    } catch (err) {
+      onShowToast?.(err?.message || `Unable to initiate payment for ${planName}.`)
+    } finally {
+      setIsInitiating(false)
+    }
   }
 
   return (
@@ -236,7 +282,8 @@ export default function AddMoneyView({ onBackToDashboard, onShowToast }) {
       <AddMoneyAmountModal
         isOpen={Boolean(activePlan)}
         plan={activePlan}
-        onClose={() => setActivePlan(null)}
+        isSubmitting={isInitiating}
+        onClose={() => !isInitiating && setActivePlan(null)}
         onProceedToGateway={handleProceedToGateway}
       />
     </section>
