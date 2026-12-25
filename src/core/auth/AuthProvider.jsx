@@ -12,6 +12,7 @@ import {
 import { KYC_STATUSES, isKycUnlocked, normalizeKycStatus } from '../../constants/kycStatus'
 import { tokenStorage, setUnauthorizedCallback } from '../http/apiClient'
 import { authService } from '../../services/auth/authService'
+import { digiPhoneDashboardService } from '../../services/dashboard/digiPhoneDashboardService'
 
 export const AuthContext = createContext(null)
 
@@ -41,6 +42,24 @@ export function AuthProvider({ children }) {
 
     const storedUser = tokenStorage.getUser()
     if (authService.isDigiPhoneAuthEnabled?.() || storedUser?.authProvider === 'digiphonepay') {
+      if (import.meta.env.MODE === 'test' || !digiPhoneDashboardService.hasCredentials()) {
+        return storedUser
+      }
+      const now = Date.now()
+      if (!force && now - lastVerifyRef.current < FOCUS_SYNC_THROTTLE_MS) {
+        return storedUser
+      }
+      lastVerifyRef.current = now
+      try {
+        const freshProfile = await digiPhoneDashboardService.getProfile()
+        if (freshProfile && freshProfile.name) {
+          setUser(freshProfile)
+          setIsAuthenticated(true)
+          return freshProfile
+        }
+      } catch {
+        // Retain stored user when background profile fetch fails
+      }
       return storedUser
     }
 
@@ -140,6 +159,20 @@ export function AuthProvider({ children }) {
     const loggedUser = data?.user || data
     setUser(loggedUser)
     setIsAuthenticated(true)
+    if (
+      import.meta.env.MODE !== 'test' &&
+      loggedUser?.authProvider === 'digiphonepay' &&
+      digiPhoneDashboardService.hasCredentials()
+    ) {
+      digiPhoneDashboardService
+        .getProfile()
+        .then((freshProfile) => {
+          if (freshProfile && freshProfile.name) {
+            setUser(freshProfile)
+          }
+        })
+        .catch(() => {})
+    }
     return data?.token || data?.accessToken ? { ...data, user: loggedUser } : loggedUser
   }, [])
 

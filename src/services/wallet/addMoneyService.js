@@ -160,12 +160,19 @@ export const addMoneyService = {
               mode: 'live',
             }
           } catch {
-            return null
+            return {
+              id: gw.code,
+              portalId: gw.id,
+              code: gw.code,
+              name: gw.name,
+              categories: [],
+              mode: 'live',
+            }
           }
         }),
       )
 
-      const plans = settled.filter((plan) => plan && plan.categories.length > 0)
+      const plans = settled.filter(Boolean)
       const result = { plans, categories: [] }
       cachedPlans = result
       cachedAt = Date.now()

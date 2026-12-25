@@ -20,6 +20,8 @@ function parseTxTimestamp(ts) {
   return isNaN(parsed) ? 0 : parsed
 }
 
+const PAGE_SIZE = 5
+
 export default function TransactionsTable({
   transactions = [],
   searchQuery,
@@ -36,11 +38,16 @@ export default function TransactionsTable({
   const [showFilterMenu, setShowFilterMenu] = useState(false)
   const [showSortMenu, setShowSortMenu] = useState(false)
   const [lastUpdated, setLastUpdated] = useState('2 min ago')
+  const [currentPage, setCurrentPage] = useState(1)
   const menusRef = useRef(null)
 
   useEffect(() => {
     setLocalStatus(statusFilter)
   }, [statusFilter])
+
+  useEffect(() => {
+    setCurrentPage(1)
+  }, [localSearch, searchQuery, statusFilter, localStatus, sortBy, transactions])
 
   useEffect(() => {
     function handleClickOutside(event) {
@@ -113,6 +120,11 @@ export default function TransactionsTable({
 
     return result
   }, [txList, effectiveStatus, activeSearch, sortBy])
+
+  const totalPages = Math.max(1, Math.ceil(filteredAndSorted.length / PAGE_SIZE))
+  const safeCurrentPage = Math.min(currentPage, totalPages)
+  const startIndex = (safeCurrentPage - 1) * PAGE_SIZE
+  const paginatedRows = filteredAndSorted.slice(startIndex, startIndex + PAGE_SIZE)
 
   if (isLoading) {
     return <TransactionsTableSkeleton />
@@ -369,31 +381,21 @@ export default function TransactionsTable({
           </div>
         </div>
 
-        {/* Table matching exact fields and names from reference image */}
+        {/* Table matching exact 5-column Recent Transaction format */}
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="border-y border-slate-200/80 dark:border-white/10 text-[11.5px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 bg-slate-50/50 dark:bg-white/[0.02]">
-                <th className="py-3.5 px-5 sm:px-6 whitespace-nowrap">
-                  BENEFICIARY / REFERENCE
-                </th>
-                <th className="py-3.5 px-5 sm:px-6 whitespace-nowrap">
-                  TRANSACTION ID / UTR
-                </th>
-                <th className="py-3.5 px-5 sm:px-6 whitespace-nowrap">
-                  RAIL / PRODUCT
-                </th>
-                <th className="py-3.5 px-5 sm:px-6 whitespace-nowrap text-right">
-                  AMOUNT (INR)
-                </th>
-                <th className="py-3.5 px-5 sm:px-6 whitespace-nowrap text-right">
-                  STATUS
-                </th>
+              <tr className="border-y border-slate-200/80 dark:border-white/10 text-[12px] font-semibold text-slate-700 dark:text-slate-300 bg-slate-50/50 dark:bg-white/[0.02]">
+                <th className="py-3 px-5 sm:px-6 whitespace-nowrap">Name</th>
+                <th className="py-3 px-4 sm:px-5 whitespace-nowrap">TXN ID</th>
+                <th className="py-3 px-4 sm:px-5 whitespace-nowrap">Product</th>
+                <th className="py-3 px-4 sm:px-5 whitespace-nowrap">Amount</th>
+                <th className="py-3 px-5 sm:px-6 whitespace-nowrap">Status</th>
               </tr>
             </thead>
 
             <tbody className="divide-y divide-slate-100 dark:divide-white/5 text-[13px]">
-              {filteredAndSorted.map((tx) => (
+              {paginatedRows.map((tx) => (
                 <TransactionTableRow
                   key={tx.id || tx.txnId}
                   tx={tx}
@@ -409,6 +411,39 @@ export default function TransactionsTable({
         {filteredAndSorted.length === 0 && (
           <div className="px-6 py-12 text-center text-sm text-slate-500 dark:text-slate-400">
             No transactions matching your current filter or search query.
+          </div>
+        )}
+
+        {/* Pagination Footer */}
+        {filteredAndSorted.length > 0 && (
+          <div className="px-5 sm:px-6 py-3.5 border-t border-slate-200/80 dark:border-white/10 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600 dark:text-slate-300">
+            <span className="tabular-nums">
+              Showing <strong>{startIndex + 1}</strong>–
+              <strong>{Math.min(startIndex + PAGE_SIZE, filteredAndSorted.length)}</strong> of{' '}
+              <strong>{filteredAndSorted.length}</strong> transactions
+            </span>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                disabled={safeCurrentPage <= 1}
+                className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-white/15 bg-white dark:bg-[#14264B]/60 font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/10 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+              >
+                Previous
+              </button>
+              <span className="px-2 tabular-nums font-medium">
+                Page {safeCurrentPage} of {totalPages}
+              </span>
+              <button
+                type="button"
+                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                disabled={safeCurrentPage >= totalPages}
+                className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-white/15 bg-white dark:bg-[#14264B]/60 font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/10 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+              >
+                Next
+              </button>
+            </div>
           </div>
         )}
       </section>
