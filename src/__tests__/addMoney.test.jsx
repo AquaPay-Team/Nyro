@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import AddMoneyView from '../features/services/AddMoneyView'
 import { walletService } from '../services/wallet/walletService'
 
@@ -36,11 +37,13 @@ describe('AddMoneyView', () => {
     const onBackToDashboard = vi.fn()
 
     render(
-      <AddMoneyView
-        onBackToDashboard={onBackToDashboard}
-        onSelectPlanModal={onSelectPlanModal}
-        onShowToast={onShowToast}
-      />,
+      <MemoryRouter>
+        <AddMoneyView
+          onBackToDashboard={onBackToDashboard}
+          onSelectPlanModal={onSelectPlanModal}
+          onShowToast={onShowToast}
+        />
+      </MemoryRouter>,
     )
 
     expect(await screen.findByText('Silver 1')).toBeTruthy()
@@ -68,7 +71,11 @@ describe('AddMoneyView', () => {
 
   it('renders clean empty state when backend returns no settlement plans', async () => {
     walletService.getSettlementPlans.mockResolvedValue({ categories: [], plans: [] })
-    render(<AddMoneyView onBackToDashboard={vi.fn()} onSelectPlanModal={vi.fn()} onShowToast={vi.fn()} />)
+    render(
+      <MemoryRouter>
+        <AddMoneyView onBackToDashboard={vi.fn()} onSelectPlanModal={vi.fn()} onShowToast={vi.fn()} />
+      </MemoryRouter>,
+    )
     await waitFor(() => {
       expect(screen.getByText('No Settlement Plans Configured')).toBeTruthy()
     })
