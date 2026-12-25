@@ -6,36 +6,60 @@ const ADD_MONEY_GATEWAYS = Object.freeze([
     code: 'payueducation',
     name: 'NYRO 1',
     endpointEnv: () => import.meta.env.VITE_PG_PAYU_EDUCATION_ENDPOINT,
+    payloadStyle: 'beneficiary',
+    redirectField: 'redirectUrl',
+    redirectIncludesTxn: false,
+    includeFurl: true,
   },
   {
     id: 5,
     code: 'zwitch',
     name: 'NYRO 2',
     endpointEnv: () => import.meta.env.VITE_PG_ZWITCH_ENDPOINT,
+    payloadStyle: 'beneficiary',
+    redirectField: 'redirect_url',
+    redirectIncludesTxn: false,
+    includeFurl: false,
   },
   {
     id: 6,
     code: 'easebuzz',
     name: 'NYRO 3',
     endpointEnv: () => import.meta.env.VITE_PG_EASEBUZZ_ENDPOINT,
+    payloadStyle: 'beneficiary',
+    redirectField: 'redirect_url',
+    redirectIncludesTxn: false,
+    includeFurl: false,
   },
   {
     id: 12,
     code: 'payucruise',
     name: 'NYRO 4',
     endpointEnv: () => import.meta.env.VITE_PG_PAYU_CRUISE_ENDPOINT,
+    payloadStyle: 'beneficiary',
+    redirectField: 'redirectUrl',
+    redirectIncludesTxn: true,
+    includeFurl: false,
   },
   {
     id: 24,
     code: 'premiumpg4',
     name: 'Premium 3',
     endpointEnv: () => import.meta.env.VITE_PG_PREMIUM_4_ENDPOINT,
+    payloadStyle: 'customer',
+    redirectField: 'redirect_url',
+    redirectIncludesTxn: false,
+    includeFurl: false,
   },
   {
     id: 27,
     code: 'premiumpg7',
     name: 'Premium 5',
     endpointEnv: () => import.meta.env.VITE_PG_PREMIUM_7_ENDPOINT,
+    payloadStyle: 'customer',
+    redirectField: 'redirect_url',
+    redirectIncludesTxn: false,
+    includeFurl: false,
   },
 ])
 
@@ -109,6 +133,10 @@ function extractRedirectInfo(payload) {
   const node = payload?.data && typeof payload.data === 'object' ? payload.data : payload
 
   const redirectUrl =
+    node?.payment_link ||
+    node?.paymentLink ||
+    payload?.payment_link ||
+    payload?.paymentLink ||
     node?.redirectUrl ||
     node?.redirect_url ||
     node?.payment_url ||
@@ -116,6 +144,13 @@ function extractRedirectInfo(payload) {
     node?.pay_url ||
     node?.url ||
     node?.link ||
+    payload?.redirectUrl ||
+    payload?.redirect_url ||
+    payload?.payment_url ||
+    payload?.paymentUrl ||
+    payload?.pay_url ||
+    payload?.url ||
+    payload?.link ||
     ''
 
   const actionUrl = node?.actionUrl || node?.action_url || ''
@@ -257,17 +292,65 @@ export const addMoneyService = {
       throw new Error('Authentication token is required to initiate payment.')
     }
 
-    const returnUrl = `${window.location.origin}/user/services/add-money/status`
+    const numericAmount = Number(amount)
+    if (!Number.isFinite(numericAmount) || numericAmount < 100) {
+      throw new Error('Minimum amount is ₹100.')
+    }
 
-    const payload = await postForm(endpointUrl, token, {
-      amount: Number(amount),
-      portal_id: gateway.id,
-      gateway_code: gateway.code,
-      settlement_type: settlementType,
-      return_url: returnUrl,
-    })
+    const storedUser = tokenStorage.getUser() || {}
+    const rawProfileId = String(storedUser?.id ?? '').trim()
+    const safeProfileId = rawProfileId && !/^\d{10}$/.test(rawProfileId) ? rawProfileId : ''
+    const txnid = safeProfileId ? `NYR${safeProfileId}${Date.now()}` : `NYR${Date.now()}`
 
-    return extractRedirectInfo(payload)
+    const beneficiaryName = String(storedUser?.name || storedUser?.userName || '').trim()
+    const mobileNumber = String(storedUser?.mobile || storedUser?.phone || '')
+      .replace(/\D/g, '')
+      .slice(-10)
+    const emailId = String(storedUser?.email || '').trim()
+
+    if (!beneficiaryName || !mobileNumber || !emailId) {
+      throw new Error('Profile name, mobile number, and email are required to initiate payment.')
+    }
+
+    const baseReturnUrl =
+      cleanEnvValue(import.meta.env.VITE_PAYIN_REDIRECT_URL) ||
+      `${window.location.origin}/user/services/add-money`
+    const redirectUrl = gateway.redirectIncludesTxn
+      ? `${baseReturnUrl}?txnid=${encodeURIComponent(txnid)}`
+      : baseReturnUrl
+
+    const fields =
+      gateway.payloadStyle === 'customer'
+        ? {
+            amount: Number(amount),
+            txnid,
+            customer_name: beneficiaryName,
+            customer_phone: mobileNumber,
+            customer_email: emailId,
+            redirect_url: redirectUrl,
+            redirectUrl,
+            settlement_type: settlementType === 'INSTANT' ? 'instant' : settlementType,
+          }
+        : {
+            amount: Number(amount),
+            txnid,
+            beneficiaryName,
+            mobileNumber,
+            emailId,
+            [gateway.redirectField || 'redirectUrl']: redirectUrl,
+            settlement_type: settlementType === 'INSTANT' ? 'instant' : settlementType,
+          }
+    if (gateway.includeFurl) {
+      fields.furl = redirectUrl
+    }
+
+    const payload = await postForm(endpointUrl, token, fields)
+
+    const info = extractRedirectInfo(payload)
+    return {
+      ...info,
+      txnId: info.txnId || txnid,
+    }
   },
 
   async verifyPaymentStatus(txnId) {

@@ -3,16 +3,17 @@ import { Loader2, X } from 'lucide-react'
 
 const SUGGESTION_COUNT = 5
 const MAX_DIFF_AMOUNT = 15
+const MIN_AMOUNT = 100
 
 /**
  * Generates 5 unique random whole-number amounts between
- * (enteredAmount - 15) and enteredAmount (inclusive), sorted ascending.
+ * max(MIN_AMOUNT, enteredAmount - 15) and enteredAmount (inclusive), sorted ascending.
  */
 function generateRandomAmounts(baseAmount) {
   const max = Math.floor(Number(baseAmount))
-  if (!Number.isFinite(max) || max < 1) return []
+  if (!Number.isFinite(max) || max < MIN_AMOUNT) return []
 
-  const min = Math.max(1, max - MAX_DIFF_AMOUNT)
+  const min = Math.max(MIN_AMOUNT, max - MAX_DIFF_AMOUNT)
   const rangeSize = max - min + 1
 
   if (rangeSize <= SUGGESTION_COUNT) {
@@ -82,13 +83,18 @@ export default function AddMoneyAmountModal({
     if (isSubmitting) return
 
     const numericEntered = Number(enteredAmount)
-    if (!Number.isFinite(numericEntered) || numericEntered < 1) {
-      setError('Please enter a valid amount.')
+    if (!Number.isFinite(numericEntered) || numericEntered < MIN_AMOUNT) {
+      setError(`Minimum amount is ₹${MIN_AMOUNT}.`)
       return
     }
 
     if (selectedAmount === null) {
       setError('Please select one amount from the options above.')
+      return
+    }
+
+    if (Number(selectedAmount) < MIN_AMOUNT) {
+      setError(`Minimum amount is ₹${MIN_AMOUNT}.`)
       return
     }
 
@@ -153,7 +159,7 @@ export default function AddMoneyAmountModal({
                 id="add-money-amount-input"
                 type="number"
                 inputMode="numeric"
-                min="1"
+                min={MIN_AMOUNT}
                 step="1"
                 autoComplete="off"
                 disabled={isSubmitting}
@@ -197,12 +203,12 @@ export default function AddMoneyAmountModal({
           )}
 
           {/* Actions */}
-          <div className="grid grid-cols-2 gap-3 pt-1">
+          <div className="pt-1">
             <button
               type="button"
               disabled={isSubmitting}
               onClick={() => handlePay('INSTANT')}
-              className="h-11 rounded-xl text-[13.5px] font-semibold text-white transition-all hover:opacity-95 shadow-xs cursor-pointer disabled:opacity-60 flex items-center justify-center gap-2"
+              className="w-full h-11 rounded-xl text-[13.5px] font-semibold text-white transition-all hover:opacity-95 shadow-xs cursor-pointer disabled:opacity-60 flex items-center justify-center gap-2"
               style={{
                 background: 'linear-gradient(135deg, #0F1E3D 0%, #243C88 100%)',
               }}
@@ -211,17 +217,6 @@ export default function AddMoneyAmountModal({
                 <Loader2 className="w-4 h-4 animate-spin" />
               )}
               <span>Instant Pay</span>
-            </button>
-            <button
-              type="button"
-              disabled={isSubmitting}
-              onClick={() => handlePay('T_PLUS_1')}
-              className="h-11 rounded-xl border border-[#243C88] bg-surface hover:bg-brandTint text-[13.5px] font-semibold text-[#243C88] transition-colors cursor-pointer disabled:opacity-60 flex items-center justify-center gap-2"
-            >
-              {isSubmitting && activeMode === 'T_PLUS_1' && (
-                <Loader2 className="w-4 h-4 animate-spin" />
-              )}
-              <span>T+1 Pay</span>
             </button>
           </div>
         </div>

@@ -1,11 +1,23 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Loader2, RefreshCw } from 'lucide-react'
 import { walletService } from '../../services/wallet/walletService'
 import { addMoneyService } from '../../services/wallet/addMoneyService'
 import { tokenStorage } from '../../core/http/apiClient'
 import AddMoneyAmountModal from './AddMoneyAmountModal'
 
+function isSafeRedirectUrl(rawUrl) {
+  try {
+    const parsed = new URL(String(rawUrl || ''), window.location.origin)
+    return parsed.protocol === 'https:'
+  } catch {
+    return false
+  }
+}
+
 function submitPostRedirect(actionUrl, params = {}) {
+  if (!isSafeRedirectUrl(actionUrl)) {
+    throw new Error('Blocked unsafe payment gateway redirect URL.')
+  }
   const form = document.createElement('form')
   form.method = 'POST'
   form.action = actionUrl
@@ -121,6 +133,7 @@ export default function AddMoneyView({ onBackToDashboard, onShowToast }) {
   const [loadError, setLoadError] = useState('')
   const [activePlan, setActivePlan] = useState(null)
   const [isInitiating, setIsInitiating] = useState(false)
+  const initiatingLockRef = useRef(false)
 
   const loadPlans = async () => {
     setLoading(true)
@@ -143,6 +156,26 @@ export default function AddMoneyView({ onBackToDashboard, onShowToast }) {
 
   useEffect(() => {
     loadPlans()
+    try {
+      const params = new URLSearchParams(window.location.search)
+      const returnedTxnId = params.get('txnid') || params.get('txn_id')
+      if (returnedTxnId) {
+        onShowToast?.(
+          `Returned from payment gateway (${returnedTxnId}). Check Add Money Report for final status.`,
+        )
+      }
+    } catch {
+      // ignore invalid URL search params
+    }
+  }, [])
+
+  useEffect(() => {
+    const handlePageShow = () => {
+      initiatingLockRef.current = false
+      setIsInitiating(false)
+    }
+    window.addEventListener('pageshow', handlePageShow)
+    return () => window.removeEventListener('pageshow', handlePageShow)
   }, [])
 
   const handleSelectPlan = (plan) => {
@@ -157,7 +190,8 @@ export default function AddMoneyView({ onBackToDashboard, onShowToast }) {
     amount,
     settlementType,
   }) => {
-    if (isInitiating) return
+    if (initiatingLockRef.current || isInitiating) return
+    initiatingLockRef.current = true
     setIsInitiating(true)
 
     try {
@@ -169,6 +203,9 @@ export default function AddMoneyView({ onBackToDashboard, onShowToast }) {
       })
 
       if (redirectUrl) {
+        if (!isSafeRedirectUrl(redirectUrl)) {
+          throw new Error('Blocked unsafe payment gateway redirect URL.')
+        }
         window.location.href = redirectUrl
         return
       }
@@ -182,6 +219,7 @@ export default function AddMoneyView({ onBackToDashboard, onShowToast }) {
     } catch (err) {
       onShowToast?.(err?.message || `Unable to initiate payment for ${planName}.`)
     } finally {
+      initiatingLockRef.current = false
       setIsInitiating(false)
     }
   }

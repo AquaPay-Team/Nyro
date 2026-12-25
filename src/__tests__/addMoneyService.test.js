@@ -63,7 +63,7 @@ describe('addMoneyService', () => {
 
     const { plans } = await addMoneyService.getLivePlans()
     expect(plans).toHaveLength(1)
-    expect(plans[0].name).toBe('Silver 1')
+    expect(plans[0].name).toBe('NYRO 1')
     expect(plans[0].categories).toEqual([
       {
         label: 'Debit Card',
@@ -72,5 +72,112 @@ describe('addMoneyService', () => {
         instantExtra: '0.00%',
       },
     ])
+  })
+
+  it('rejects amounts below ₹100 in initiatePayment', async () => {
+    vi.stubEnv('VITE_PG_PAYU_EDUCATION_ENDPOINT', '/pg/payu-edu')
+    await expect(
+      addMoneyService.initiatePayment({
+        planCode: 'payueducation',
+        portalId: 4,
+        amount: 99,
+        settlementType: 'INSTANT',
+      }),
+    ).rejects.toThrow('Minimum amount is ₹100.')
+  })
+
+  it('sends beneficiary fields, furl, and reads payment_link for payueducation', async () => {
+    vi.stubEnv('VITE_PG_PAYU_EDUCATION_ENDPOINT', '/pg/payu-edu')
+    vi.spyOn(tokenStorage, 'getUser').mockReturnValue({
+      id: '132',
+      name: 'Chirag Bambhaniya',
+      mobile: '9104202120',
+      email: 'test@example.com',
+      authProvider: 'digiphonepay',
+    })
+    globalThis.fetch.mockResolvedValueOnce(
+      makeResponse({
+        statuscode: 'TXN',
+        message: 'Payment Link has been generated',
+        payment_link: 'https://pg.example.test/pay/abc123',
+      }),
+    )
+
+    const res = await addMoneyService.initiatePayment({
+      planCode: 'payueducation',
+      portalId: 4,
+      amount: 150,
+      settlementType: 'INSTANT',
+    })
+
+    const [, opts] = globalThis.fetch.mock.calls[0]
+    expect(opts.body.get('beneficiaryName')).toBe('Chirag Bambhaniya')
+    expect(opts.body.get('mobileNumber')).toBe('9104202120')
+    expect(opts.body.get('emailId')).toBe('test@example.com')
+    expect(opts.body.get('redirectUrl')).toContain('/user/services/add-money')
+    expect(opts.body.get('furl')).toBe(opts.body.get('redirectUrl'))
+    expect(opts.body.get('txnid')).toMatch(/^NYR132\d+$/)
+    expect(res.redirectUrl).toBe('https://pg.example.test/pay/abc123')
+  })
+
+  it('sends redirect_url for zwitch and appends ?txnid= for payucruise', async () => {
+    vi.stubEnv('VITE_PG_ZWITCH_ENDPOINT', '/pg/zwitch')
+    vi.stubEnv('VITE_PG_PAYU_CRUISE_ENDPOINT', '/pg/payu-cruise')
+    vi.spyOn(tokenStorage, 'getUser').mockReturnValue({
+      id: '132',
+      name: 'Chirag',
+      mobile: '9104202120',
+      email: 'test@example.com',
+      authProvider: 'digiphonepay',
+    })
+    globalThis.fetch.mockResolvedValue(
+      makeResponse({ statuscode: 'TXN', payment_link: 'https://pg.example.test/pay/ok' }),
+    )
+
+    await addMoneyService.initiatePayment({
+      planCode: 'zwitch',
+      portalId: 5,
+      amount: 100,
+      settlementType: 'INSTANT',
+    })
+    const zwitchBody = globalThis.fetch.mock.calls[0][1].body
+    expect(zwitchBody.get('redirect_url')).toContain('/user/services/add-money')
+    expect(zwitchBody.get('furl')).toBeNull()
+
+    await addMoneyService.initiatePayment({
+      planCode: 'payucruise',
+      portalId: 12,
+      amount: 100,
+      settlementType: 'INSTANT',
+    })
+    const cruiseBody = globalThis.fetch.mock.calls[1][1].body
+    expect(cruiseBody.get('redirectUrl')).toMatch(/\?txnid=NYR132\d+$/)
+  })
+
+  it('sends customer_* fields and redirect_url for premiumpg4', async () => {
+    vi.stubEnv('VITE_PG_PREMIUM_4_ENDPOINT', '/pg/premium4')
+    vi.spyOn(tokenStorage, 'getUser').mockReturnValue({
+      id: '132',
+      name: 'Chirag',
+      mobile: '9104202120',
+      email: 'test@example.com',
+      authProvider: 'digiphonepay',
+    })
+    globalThis.fetch.mockResolvedValueOnce(
+      makeResponse({ statuscode: 'TXN', payment_link: 'https://pg.example.test/pay/p4' }),
+    )
+
+    await addMoneyService.initiatePayment({
+      planCode: 'premiumpg4',
+      portalId: 24,
+      amount: 120,
+      settlementType: 'INSTANT',
+    })
+
+    const body = globalThis.fetch.mock.calls[0][1].body
+    expect(body.get('customer_name')).toBe('Chirag')
+    expect(body.get('customer_phone')).toBe('9104202120')
+    expect(body.get('customer_email')).toBe('test@example.com')
+    expect(body.get('redirect_url')).toContain('/user/services/add-money')
   })
 })
