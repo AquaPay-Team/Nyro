@@ -69,19 +69,35 @@ export default function AccountStatementView({
   }, [statusFilter, txnIdFilter, txnTypeFilter, entryFlow, isSettlement, fromDate, toDate])
 
   const [remoteEntries, setRemoteEntries] = useState([])
+  const [remoteTotal, setRemoteTotal] = useState(0)
 
-  // Fetch ledger entries from backend API on ledger switch
+  const limit = parseInt(pageSize, 10) || 10
+
+  // Fetch ledger entries from backend / statement API on ledger/page/filter change
   useEffect(() => {
     let active = true
     setIsLoading(true)
     transactionService
-      .listStatements({ ledgerType: activeStatement.ledgerType || 'main' })
+      .listStatements({
+        ledgerType: activeStatement.ledgerType || 'main',
+        page: currentPage,
+        limit,
+        fromDate: fromDate || undefined,
+        toDate: toDate || undefined,
+        status: statusFilter !== 'All Statuses' ? statusFilter : undefined,
+        search: (search || txnIdFilter).trim() || undefined,
+      })
       .then((res) => {
         if (!active) return
-        setRemoteEntries(Array.isArray(res?.items) ? res.items : [])
+        const items = Array.isArray(res?.items) ? res.items : []
+        setRemoteEntries(items)
+        const totalNum = Number(res?.total)
+        setRemoteTotal(Number.isFinite(totalNum) && totalNum >= 0 ? totalNum : items.length)
       })
       .catch(() => {
-        if (active) setRemoteEntries([])
+        if (!active) return
+        setRemoteEntries([])
+        setRemoteTotal(0)
       })
       .finally(() => {
         if (active) setIsLoading(false)
@@ -89,42 +105,51 @@ export default function AccountStatementView({
     return () => {
       active = false
     }
-  }, [activeStatement.id, activeStatement.ledgerType])
+  }, [
+    activeStatement.id,
+    activeStatement.ledgerType,
+    currentPage,
+    limit,
+    fromDate,
+    toDate,
+    statusFilter,
+    search,
+    txnIdFilter,
+  ])
 
-  // Merge backend ledger entries with any active session transactions
+  // Use live server-paginated ledger entries when available; fall back to session transactions only when empty
   const allLedgerEntries = useMemo(() => {
-    if (!Array.isArray(transactions) || transactions.length === 0) {
+    if (remoteEntries.length > 0) {
       return remoteEntries
     }
-    const existingIds = new Set(remoteEntries.map((e) => e.txnId).filter(Boolean))
-    const extras = transactions
-      .filter((t) => t && t.txnId && !existingIds.has(t.txnId))
-      .map((t, idx) => {
-        const cleanAmt = String(t.amount || '0.00').replace(/^[+-]/, '')
-        const isCredit = t.type === 'credit' || String(t.amount || '').startsWith('+')
-        return {
-          id: t.id || `stmt-custom-${idx}`,
-          date: t.date || (t.timestamp ? String(t.timestamp).split(' ')[0] : ''),
-          time: t.time || (t.timestamp ? String(t.timestamp).split(' ')[1] : ''),
-          timestamp: t.timestamp || `${t.date || ''} ${t.time || ''}`.trim(),
-          name: t.name || 'Merchant',
-          mob: t.phone || '—',
-          type: t.product || 'Transaction',
-          txnTypeCategory: t.product || 'Transaction',
-          txnId: t.txnId,
-          amount: cleanAmt,
-          charge: t.charge || '0.00',
-          description: t.refNote || t.product || 'Ledger entry',
-          remark: t.refNote || '',
-          status: t.status || 'Success',
-          opening: t.opening || '0.00',
-          credit: isCredit ? `+ ${cleanAmt}` : '0',
-          debit: isCredit ? '0' : `- ${cleanAmt}`,
-          closing: String(t.closingBal || '0.00').replace(/[^0-9.,]/g, '') || '0.00',
-          isCredit,
-        }
-      })
-    return [...extras, ...remoteEntries]
+    if (!Array.isArray(transactions) || transactions.length === 0) {
+      return []
+    }
+    return transactions.map((t, idx) => {
+      const cleanAmt = String(t.amount || '0.00').replace(/^[+-]/, '')
+      const isCredit = t.type === 'credit' || String(t.amount || '').startsWith('+')
+      return {
+        id: t.id || `stmt-custom-${idx}`,
+        date: t.date || (t.timestamp ? String(t.timestamp).split(' ')[0] : ''),
+        time: t.time || (t.timestamp ? String(t.timestamp).split(' ')[1] : ''),
+        timestamp: t.timestamp || `${t.date || ''} ${t.time || ''}`.trim(),
+        name: t.name || 'Merchant',
+        mob: t.phone || '—',
+        type: t.product || 'Transaction',
+        txnTypeCategory: t.product || 'Transaction',
+        txnId: t.txnId,
+        amount: cleanAmt,
+        charge: t.charge || '0.00',
+        description: t.refNote || t.product || 'Ledger entry',
+        remark: t.refNote || '',
+        status: t.status || 'Success',
+        opening: t.opening || '0.00',
+        credit: isCredit ? `+ ${cleanAmt}` : '0',
+        debit: isCredit ? '0' : `- ${cleanAmt}`,
+        closing: String(t.closingBal || '0.00').replace(/[^0-9.,]/g, '') || '0.00',
+        isCredit,
+      }
+    })
   }, [remoteEntries, transactions])
 
   // Filter entries including date range
@@ -228,12 +253,14 @@ export default function AccountStatementView({
   }, [filteredEntries])
 
   // Pagination calculation
-  const limit = parseInt(pageSize, 10) || 10
-  const totalPages = Math.ceil(filteredEntries.length / limit) || 1
+  const isServerPaginated = remoteTotal > remoteEntries.length || currentPage > 1
+  const displayTotalCount = isServerPaginated ? remoteTotal : filteredEntries.length
+  const totalPages = Math.ceil(displayTotalCount / limit) || 1
   const paginatedEntries = useMemo(() => {
+    if (isServerPaginated) return filteredEntries
     const start = (currentPage - 1) * limit
     return filteredEntries.slice(start, start + limit)
-  }, [filteredEntries, currentPage, limit])
+  }, [isServerPaginated, filteredEntries, currentPage, limit])
 
   // Filter actions
   const handleResetFilters = () => {
@@ -379,7 +406,7 @@ export default function AccountStatementView({
           <LedgerPagination
             currentPage={currentPage}
             totalPages={totalPages}
-            totalCount={filteredEntries.length}
+            totalCount={displayTotalCount}
             pageSize={pageSize}
             onPageChange={setCurrentPage}
             isSettlement={isSettlement}

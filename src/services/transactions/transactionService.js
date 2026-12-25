@@ -13,6 +13,21 @@ function getStatementUrl() {
 
   const baseUrl = cleanEnvValue(
     import.meta.env.VITE_DIGIPHONE_BASE_URL ||
+    import.meta.env.VITE_PORTAL_BASE_URL ||
+    import.meta.env.VITE_BBPS_BASE_URL,
+  ).replace(/\/+$/, '')
+
+  if (!baseUrl) return ''
+  return `${baseUrl}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`
+}
+
+function getStatementMainUrl() {
+  const endpoint = cleanEnvValue(import.meta.env.VITE_STATEMENT_MAIN_ENDPOINT)
+  if (!endpoint) return ''
+  if (/^https?:\/\//i.test(endpoint)) return endpoint
+
+  const baseUrl = cleanEnvValue(
+    import.meta.env.VITE_DIGIPHONE_BASE_URL ||
       import.meta.env.VITE_PORTAL_BASE_URL ||
       import.meta.env.VITE_BBPS_BASE_URL,
   ).replace(/\/+$/, '')
@@ -28,10 +43,10 @@ function getProviderToken() {
 
   return cleanEnvValue(
     sessionToken ||
-      import.meta.env.VITE_PORTAL_TOKEN ||
-      import.meta.env.VITE_BBPS_TOKEN ||
-      tokenStorage.getToken() ||
-      '',
+    import.meta.env.VITE_PORTAL_TOKEN ||
+    import.meta.env.VITE_BBPS_TOKEN ||
+    tokenStorage.getToken() ||
+    '',
   )
     .replace(/^Bearer\s+/i, '')
     .trim()
@@ -84,6 +99,47 @@ function mapReportTypeToCategory(product) {
   return 'all'
 }
 
+const PRODUCT_DISPLAY_NAMES = Object.freeze({
+  payueducation: 'Add Money (NYRO 1)',
+  'payu-education': 'Add Money (NYRO 1)',
+  zwitch: 'Add Money (NYRO 2)',
+  easebuzz: 'Add Money (NYRO 3)',
+  payucruise: 'Add Money (NYRO 4)',
+  'payu-cruise': 'Add Money (NYRO 4)',
+  premiumpg4: 'Add Money (Premium 3)',
+  premiumpg7: 'Add Money (Premium 5)',
+  nixapremium5premiumpg7: 'Add Money (Premium 5)',
+  nixafin_v3: 'NIXAFIN_V3_PAYOUT',
+  'nixafin-v3-payout': 'NIXAFIN_V3_PAYOUT',
+})
+
+function formatProductLabel(rawProduct, providerName) {
+  const key = String(rawProduct || '').trim().toLowerCase()
+  const compactKey = key.replace(/[^a-z0-9]/g, '')
+  if (PRODUCT_DISPLAY_NAMES[key]) return PRODUCT_DISPLAY_NAMES[key]
+  if (PRODUCT_DISPLAY_NAMES[compactKey]) return PRODUCT_DISPLAY_NAMES[compactKey]
+
+  const prov = String(providerName || '').trim()
+  const isSlabRange = /^\d[\d,.\s]*[-–—]\s*\d[\d,.\s]*$/.test(prov)
+
+  if (
+    isSlabRange ||
+    key.includes('dmt') ||
+    key.includes('payout') ||
+    key.includes('nixafin')
+  ) {
+    if (/account\s*verify/i.test(prov)) return prov
+    if (!prov || isSlabRange) {
+      if (key.includes('smartdmt')) return 'SMART_DMT_PAYOUT'
+      if (key.includes('upi')) return 'UPI_PAYOUT'
+      return 'NIXAFIN_V3_PAYOUT'
+    }
+    return prov
+  }
+
+  return prov || (rawProduct ? String(rawProduct).toUpperCase() : 'TRANSACTION')
+}
+
 /**
  * Normalizes a statement/all row into the shape expected by ReportTableRow,
  * TransactionsTable, TransactionDetailModal, and InvoiceModal.
@@ -105,19 +161,26 @@ export function normalizeStatementRow(row = {}) {
   const hasBankDetails = Boolean(row.optional3 || row.optional4 || row.optional5)
   const txnDetails = hasBankDetails
     ? {
-        type: 'bank',
-        name: row.optional2 || safeUserName,
-        bank: row.optional3 || '—',
-        acNo: row.optional4 || '—',
-        ifsc: row.optional5 || '—',
-      }
+      type: 'bank',
+      name: row.optional2 || safeUserName,
+      bank: row.optional3 || '—',
+      acNo: row.optional4 || '—',
+      ifsc: row.optional5 || '—',
+    }
     : {
-        type: 'dmt',
-        name: row.optional1 || safeUserName,
-        desc: row.description || row.provider?.name || product.toUpperCase(),
-      }
+      type: 'dmt',
+      name: row.optional1 || safeUserName,
+      desc: row.description || row.provider?.name || product.toUpperCase(),
+    }
 
   const txnId = row.txnid || row.apitxnid || String(row.id || '')
+  const productLabel = formatProductLabel(product, row.provider?.name)
+  const transType = String(row.trans_type || 'debit').trim().toLowerCase()
+  const isCredit = transType === 'credit'
+  const isNone = transType === 'none'
+
+  const totalDebitNum = (Number.isFinite(amountNum) ? amountNum : 0) + (Number.isFinite(chargeNum) ? chargeNum : 0)
+  const totalDebitStr = totalDebitNum % 1 === 0 ? String(totalDebitNum) : totalDebitNum.toFixed(2)
 
   return {
     id: row.id ?? txnId,
@@ -131,10 +194,13 @@ export function normalizeStatementRow(row = {}) {
     name: row.optional2 || row.optional1 || safeUserName,
     userName: safeUserName,
     phone: safePhone,
+    mob: safePhone,
     role: safeRole,
     walletType: row.wallet_type ? `${row.wallet_type} wallet` : 'main wallet',
-    transType: row.trans_type || 'debit',
-    product: row.provider?.name || product.toUpperCase(),
+    transType,
+    type: productLabel,
+    txnTypeCategory: productLabel,
+    product: productLabel,
     rawProduct: product,
     reportCategory: mapReportTypeToCategory(product),
     apiName: row.api_name || '',
@@ -147,9 +213,13 @@ export function normalizeStatementRow(row = {}) {
       ? `₹${closingNum.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
       : '₹0.00',
     credited: Number.isFinite(closingNum) ? closingNum.toFixed(2) : '0.00',
+    isCredit,
+    credit: isCredit ? `+ ${amountStr}` : '0',
+    debit: !isCredit && !isNone ? `- ${totalDebitStr}` : '0',
     status,
     refNote: row.description || row.remark || '',
     description: row.description || '',
+    remark: row.remark || row.description || '',
     txnDetails,
   }
 }
@@ -223,13 +293,107 @@ async function fetchStatementAll({
   }
 }
 
+async function fetchStatementMain({
+  page = 1,
+  limit = 10,
+  fromDate,
+  toDate,
+  settlementType = 'instant',
+  userId,
+} = {}) {
+  const url = getStatementMainUrl()
+  const token = getProviderToken()
+  if (!url || !token) {
+    return { items: [], total: 0, pagination: null }
+  }
+
+  const storedUser = tokenStorage.getUser()
+  const rawUserId = String(userId || storedUser?.id || '').trim()
+  const isMobilePlaceholder = /^\d{10}$/.test(rawUserId)
+  const resolvedUserId = rawUserId && !isMobilePlaceholder ? rawUserId : ''
+
+  const formData = new FormData()
+  if (resolvedUserId) formData.append('user_id', resolvedUserId)
+  formData.append('settlement_type', settlementType || 'instant')
+  formData.append('page', String(page))
+  formData.append('per_page', String(limit))
+  if (fromDate) formData.append('date_from', fromDate)
+  if (toDate) formData.append('date_to', toDate)
+
+  let response
+  let rawText = ''
+  try {
+    response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: 'application/json',
+      },
+      body: formData,
+    })
+    rawText = await response.text()
+  } catch {
+    throw new Error('Unable to load main statement right now.')
+  }
+
+  let payload = {}
+  try {
+    payload = rawText ? JSON.parse(rawText) : {}
+  } catch {
+    throw new Error('Main statement service returned an invalid response.')
+  }
+
+  const codeStr = String(payload?.statuscode || payload?.statusCode || '').trim().toUpperCase()
+  if (!response.ok || (codeStr && codeStr !== 'TXN' && codeStr !== '200')) {
+    throw new Error(payload?.message || payload?.error || 'Unable to load main statement.')
+  }
+
+  const paginator = payload?.data && !Array.isArray(payload.data) ? payload.data : null
+  const rawItems = Array.isArray(paginator?.data)
+    ? paginator.data
+    : Array.isArray(payload?.data)
+      ? payload.data
+      : []
+  const items = rawItems.map(normalizeStatementRow)
+  const total = Number(paginator?.total ?? payload?.pagination?.total ?? items.length)
+
+  return {
+    items,
+    total: Number.isFinite(total) ? total : items.length,
+    pagination: paginator
+      ? {
+          current_page: paginator.current_page ?? page,
+          last_page: paginator.last_page ?? 1,
+          per_page: paginator.per_page ?? limit,
+          total: Number.isFinite(total) ? total : items.length,
+        }
+      : payload?.pagination || null,
+  }
+}
+
 /**
  * Production Transaction & Ledger Service
  * Uses provider statement/all endpoint in DigiPhonePay mode, and backend APIs otherwise.
  */
 export const transactionService = {
-  async list({ page = 1, limit = 20, status = 'All', search = '' } = {}) {
+  async list({ page = 1, limit = 20, status = 'All', search = '', fromDate, toDate, settlementType, userId } = {}) {
     if (tokenStorage.getUser()?.authProvider === 'digiphonepay') {
+      if (getStatementMainUrl()) {
+        const res = await fetchStatementMain({
+          page,
+          limit,
+          fromDate,
+          toDate,
+          settlementType: settlementType || 'instant',
+          userId,
+        })
+        return {
+          items: res.items,
+          total: res.total,
+          page,
+          limit,
+        }
+      }
       if (!getStatementUrl()) {
         return { items: [], total: 0, page, limit }
       }
@@ -335,17 +499,31 @@ export const transactionService = {
     search,
     fromDate,
     toDate,
+    settlementType,
+    userId,
   } = {}) {
-    if (tokenStorage.getUser()?.authProvider === 'digiphonepay' && getStatementUrl()) {
-      return fetchStatementAll({
-        page,
-        limit,
-        status,
-        search: search || reference,
-        fromDate,
-        toDate,
-        settlementType: ledgerType === 'main' ? 'all' : ledgerType,
-      })
+    if (tokenStorage.getUser()?.authProvider === 'digiphonepay') {
+      if (ledgerType === 'main' && getStatementMainUrl()) {
+        return fetchStatementMain({
+          page,
+          limit,
+          fromDate,
+          toDate,
+          settlementType: settlementType || 'instant',
+          userId,
+        })
+      }
+      if (getStatementUrl()) {
+        return fetchStatementAll({
+          page,
+          limit,
+          status,
+          search: search || reference,
+          fromDate,
+          toDate,
+          settlementType: ledgerType === 'main' ? 'all' : ledgerType,
+        })
+      }
     }
     try {
       const res = await apiClient.get('/reports/statements', {

@@ -26,21 +26,27 @@ function SettlementPlanCard({ plan, categories = [], isSelected, onSelectPlan })
 
         <div className="mb-5">
           {isLivePlan ? (
-            <div className="divide-y divide-borderSubtle/60">
-              {planRows.map((row) => (
-                <div
-                  key={row.label}
-                  className="flex items-center justify-between gap-3 py-2.5 text-[12.5px]"
-                >
-                  <span className="text-inkSecondary font-medium truncate">
-                    {row.label}
-                  </span>
-                  <span className="text-right font-semibold text-inkPrimary tabular-nums shrink-0">
-                    {row.charge || row.tPlusOne}
-                  </span>
-                </div>
-              ))}
-            </div>
+            planRows.length > 0 ? (
+              <div className="divide-y divide-borderSubtle/60">
+                {planRows.map((row) => (
+                  <div
+                    key={row.label}
+                    className="flex items-center justify-between gap-3 py-2.5 text-[12.5px]"
+                  >
+                    <span className="text-inkSecondary font-medium truncate">
+                      {row.label}
+                    </span>
+                    <span className="text-right font-semibold text-inkPrimary tabular-nums shrink-0">
+                      {row.charge || row.tPlusOne}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="py-5 text-center text-[12.5px] text-inkMuted">
+                Charges configured by backend.
+              </div>
+            )
           ) : (
             <>
               <div className="grid grid-cols-[1.4fr_1fr_0.9fr] gap-2 pb-2 text-[11px] font-medium text-inkMuted border-b border-borderSubtle/80">

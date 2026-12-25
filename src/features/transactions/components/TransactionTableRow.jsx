@@ -1,113 +1,98 @@
 import React from 'react'
 
+function formatRecentAmount(tx) {
+  const isCredit = tx.isCredit === true || String(tx.transType || '').toLowerCase() === 'credit' || String(tx.amount || '').startsWith('+')
+  const rawAmount = parseFloat(String(tx.amount ?? '0').replace(/[^0-9.-]/g, ''))
+  const rawCharge = parseFloat(String(tx.charge ?? '0').replace(/[^0-9.-]/g, ''))
+  const amountVal = Number.isFinite(rawAmount) ? Math.abs(rawAmount) : 0
+  const chargeVal = Number.isFinite(rawCharge) ? Math.abs(rawCharge) : 0
+
+  if (isCredit) {
+    return {
+      isCredit: true,
+      label: `+ ${amountVal.toFixed(2)}`,
+    }
+  }
+
+  const totalVal = amountVal + chargeVal
+  return {
+    isCredit: false,
+    label: `- ${totalVal.toFixed(2)}`,
+  }
+}
+
+function getStatusPillClass(status) {
+  const s = String(status || '').trim().toLowerCase()
+  if (s === 'success') {
+    return 'bg-[#E6F4EA] text-[#137333] dark:bg-emerald-950/40 dark:text-emerald-300'
+  }
+  if (s === 'failed' || s === 'failure' || s === 'rejected') {
+    return 'bg-[#FCE8E6] text-[#C5221F] dark:bg-rose-950/40 dark:text-rose-300'
+  }
+  return 'bg-[#FEF3C7] text-[#92400E] dark:bg-amber-950/40 dark:text-amber-300'
+}
+
 export default function TransactionTableRow({ tx, onSelect, onCopy }) {
   const safeTx = tx || {}
-  const isCredit = safeTx.type === 'credit' || String(safeTx.amount || '').startsWith('+')
-  const displayName = safeTx.name || '—'
+  const displayName = safeTx.userName || safeTx.name || '—'
   const displayTxnId = safeTx.txnId || '—'
   const displayProduct = safeTx.product || '—'
-  const displayAmount = safeTx.amount || '—'
-  const displayTimestamp = safeTx.timestamp || '—'
+  const displayTimestamp = safeTx.timestamp || [safeTx.date, safeTx.time].filter(Boolean).join(' ') || '—'
+  const { isCredit, label: amountLabel } = formatRecentAmount(safeTx)
+  const statusLabel = safeTx.status || 'Pending'
+  const statusPillClass = getStatusPillClass(statusLabel)
 
   return (
     <tr
       onClick={() => onSelect?.(safeTx)}
       className="hover:bg-slate-50/80 dark:hover:bg-white/[0.03] transition-colors cursor-pointer group"
     >
-      {/* BENEFICIARY / REFERENCE */}
-      <td className="py-4 px-5 sm:px-6 whitespace-nowrap">
-        <div className="flex items-center gap-3">
-          <div
-            className={`size-9 rounded-xl flex items-center justify-center shrink-0 ${
-              isCredit
-                ? 'bg-[#EAF8F1] dark:bg-emerald-950/40 text-[#10B981]'
-                : 'bg-slate-100 dark:bg-white/10 text-slate-600 dark:text-slate-300'
-            }`}
-          >
-            <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-              {isCredit ? (
-                <path d="M12 5v14M19 12l-7 7-7-7" />
-              ) : (
-                <path d="M12 19V5M5 12l7-7 7 7" />
-              )}
-            </svg>
-          </div>
-          <div>
-            <div className="font-bold text-slate-900 dark:text-white text-[14px] group-hover:text-[#2E489E] dark:group-hover:text-blue-400 transition-colors">
-              {displayName}
-            </div>
-            <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5 mt-0.5">
-              {safeTx.refNote && <span>{safeTx.refNote}</span>}
-              {safeTx.refNote && <span>·</span>}
-              <span>{displayTimestamp}</span>
-            </div>
-          </div>
+      {/* Name */}
+      <td className="py-3.5 px-5 sm:px-6 whitespace-nowrap">
+        <div className="font-semibold text-slate-900 dark:text-white text-[13.5px] group-hover:text-[#243C88] dark:group-hover:text-blue-400 transition-colors">
+          {displayName}
+        </div>
+        <div className="text-[11.5px] text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
+          {displayTimestamp}
         </div>
       </td>
 
-      {/* TRANSACTION ID / UTR */}
-      <td className="py-4 px-5 sm:px-6 whitespace-nowrap">
+      {/* TXN ID */}
+      <td className="py-3.5 px-4 sm:px-5 whitespace-nowrap">
         <div
           onClick={(e) => safeTx.txnId && onCopy?.(safeTx.txnId, 'TXN ID', e)}
-          className="font-bold font-mono text-[13px] text-slate-900 dark:text-white hover:text-[#2E489E] dark:hover:text-blue-400 transition-colors cursor-pointer"
+          className="font-medium font-mono text-[12.5px] text-slate-700 dark:text-slate-200 hover:text-[#243C88] dark:hover:text-blue-400 transition-colors cursor-pointer"
           title={safeTx.txnId ? 'Click to copy TXN ID' : undefined}
         >
           {displayTxnId}
         </div>
-        {safeTx.utr && (
-          <div className="text-xs font-mono text-slate-400 dark:text-slate-500 mt-0.5">
-            {safeTx.utr}
-          </div>
-        )}
       </td>
 
-      {/* RAIL / PRODUCT */}
-      <td className="py-4 px-5 sm:px-6 whitespace-nowrap">
-        <span className="text-[13px] font-medium text-slate-700 dark:text-slate-300">
+      {/* Product */}
+      <td className="py-3.5 px-4 sm:px-5 whitespace-nowrap">
+        <span className="text-[13px] font-semibold text-slate-900 dark:text-white">
           {displayProduct}
         </span>
       </td>
 
-      {/* AMOUNT (INR) */}
-      <td className="py-4 px-5 sm:px-6 whitespace-nowrap text-right tabular-nums">
-        <div
-          className={`font-bold text-[15px] ${
+      {/* Amount */}
+      <td className="py-3.5 px-4 sm:px-5 whitespace-nowrap tabular-nums">
+        <span
+          className={`font-semibold text-[13px] ${
             isCredit
-              ? 'text-[#10B981] dark:text-emerald-400'
-              : 'text-slate-900 dark:text-white'
+              ? 'text-[#00875A] dark:text-emerald-400'
+              : 'text-[#DE350B] dark:text-rose-400'
           }`}
         >
-          {displayAmount}
-        </div>
-        {safeTx.closingBal && (
-          <div className="text-xs text-slate-500 dark:text-slate-400 font-medium tabular-nums mt-0.5">
-            Bal: {safeTx.closingBal}
-          </div>
-        )}
+          {amountLabel}
+        </span>
       </td>
 
-      {/* STATUS */}
-      <td className="py-4 px-5 sm:px-6 whitespace-nowrap text-right">
-        <div className="inline-flex items-center gap-2.5">
-          {safeTx.status === 'Success' ? (
-            <span className="text-xs font-semibold text-[#10B981] dark:text-emerald-400">
-              Success
-            </span>
-          ) : (
-            <span className="text-xs font-semibold text-[#D97706] dark:text-amber-400">
-              {safeTx.status || 'Pending'}
-            </span>
-          )}
-          <svg
-            className="w-4 h-4 text-slate-300 dark:text-slate-600 group-hover:text-slate-500 dark:group-hover:text-slate-300 group-hover:translate-x-0.5 transition-all"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.2"
-          >
-            <path d="M9 18l6-6-6-6" />
-          </svg>
-        </div>
+      {/* Status */}
+      <td className="py-3.5 px-5 sm:px-6 whitespace-nowrap">
+        <span className={`inline-flex items-center px-3 py-1 rounded-md text-[11.5px] font-semibold ${statusPillClass}`}>
+          {statusLabel}
+        </span>
       </td>
     </tr>
   )
