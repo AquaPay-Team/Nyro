@@ -10,7 +10,6 @@ const ADD_MONEY_GATEWAYS = Object.freeze([
     payloadStyle: 'beneficiary',
     redirectField: 'redirectUrl',
     redirectIncludesTxn: false,
-    includeFurl: true,
   },
   {
     id: 5,
@@ -20,7 +19,6 @@ const ADD_MONEY_GATEWAYS = Object.freeze([
     payloadStyle: 'beneficiary',
     redirectField: 'redirect_url',
     redirectIncludesTxn: false,
-    includeFurl: false,
   },
   {
     id: 6,
@@ -30,7 +28,6 @@ const ADD_MONEY_GATEWAYS = Object.freeze([
     payloadStyle: 'beneficiary',
     redirectField: 'redirect_url',
     redirectIncludesTxn: false,
-    includeFurl: false,
   },
   {
     id: 12,
@@ -40,7 +37,6 @@ const ADD_MONEY_GATEWAYS = Object.freeze([
     payloadStyle: 'beneficiary',
     redirectField: 'redirectUrl',
     redirectIncludesTxn: true,
-    includeFurl: false,
   },
   {
     id: 24,
@@ -50,7 +46,6 @@ const ADD_MONEY_GATEWAYS = Object.freeze([
     payloadStyle: 'customer',
     redirectField: 'redirect_url',
     redirectIncludesTxn: false,
-    includeFurl: false,
   },
   {
     id: 27,
@@ -60,7 +55,6 @@ const ADD_MONEY_GATEWAYS = Object.freeze([
     payloadStyle: 'customer',
     redirectField: 'redirect_url',
     redirectIncludesTxn: false,
-    includeFurl: false,
   },
 ])
 
@@ -315,7 +309,7 @@ export const addMoneyService = {
 
     const baseReturnUrl =
       cleanEnvValue(import.meta.env.VITE_PAYIN_REDIRECT_URL) ||
-      `${window.location.origin}/user/services/add-money`
+      `${window.location.origin}/user/invoice`
     const redirectUrl = gateway.redirectIncludesTxn
       ? `${baseReturnUrl}?txnid=${encodeURIComponent(txnid)}`
       : baseReturnUrl
@@ -341,10 +335,6 @@ export const addMoneyService = {
             [gateway.redirectField || 'redirectUrl']: redirectUrl,
             settlement_type: settlementType === 'INSTANT' ? 'instant' : settlementType,
           }
-    if (gateway.includeFurl) {
-      fields.furl = redirectUrl
-    }
-
     const payload = await postForm(endpointUrl, token, fields)
 
     const info = extractRedirectInfo(payload)

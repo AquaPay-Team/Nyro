@@ -86,7 +86,7 @@ describe('addMoneyService', () => {
     ).rejects.toThrow('Minimum amount is ₹100.')
   })
 
-  it('sends beneficiary fields, furl, and reads payment_link for payueducation', async () => {
+  it('sends beneficiary fields, omits furl, and reads payment_link for payueducation', async () => {
     vi.stubEnv('VITE_PG_PAYU_EDUCATION_ENDPOINT', '/pg/payu-edu')
     vi.spyOn(tokenStorage, 'getUser').mockReturnValue({
       id: '132',
@@ -114,8 +114,8 @@ describe('addMoneyService', () => {
     expect(opts.body.get('beneficiaryName')).toBe('Chirag Bambhaniya')
     expect(opts.body.get('mobileNumber')).toBe('9104202120')
     expect(opts.body.get('emailId')).toBe('test@example.com')
-    expect(opts.body.get('redirectUrl')).toContain('/user/services/add-money')
-    expect(opts.body.get('furl')).toBe(opts.body.get('redirectUrl'))
+    expect(opts.body.get('redirectUrl')).toContain('/user/invoice')
+    expect(opts.body.get('furl')).toBeNull()
     expect(opts.body.get('txnid')).toMatch(/^NYR132\d+$/)
     expect(res.redirectUrl).toBe('https://pg.example.test/pay/abc123')
   })
@@ -141,7 +141,7 @@ describe('addMoneyService', () => {
       settlementType: 'INSTANT',
     })
     const zwitchBody = globalThis.fetch.mock.calls[0][1].body
-    expect(zwitchBody.get('redirect_url')).toContain('/user/services/add-money')
+    expect(zwitchBody.get('redirect_url')).toContain('/user/invoice')
     expect(zwitchBody.get('furl')).toBeNull()
 
     await addMoneyService.initiatePayment({
@@ -178,7 +178,7 @@ describe('addMoneyService', () => {
     expect(body.get('customer_name')).toBe('Chirag')
     expect(body.get('customer_phone')).toBe('9104202120')
     expect(body.get('customer_email')).toBe('test@example.com')
-    expect(body.get('redirect_url')).toContain('/user/services/add-money')
+    expect(body.get('redirect_url')).toContain('/user/invoice')
   })
 
   it('fetches and normalizes invoice via verifyPaymentStatus without leaking sensitive fields', async () => {

@@ -23,6 +23,7 @@ const UserProfile = lazy(() => import('../../features/users/pages/UserProfile'))
 const RupayUpiView = lazy(() => import('../../features/wallet/RupayUpiView'))
 const TransferReturnView = lazy(() => import('../../features/wallet/TransferReturnView'))
 const AddMoneyView = lazy(() => import('../../features/services/AddMoneyView'))
+const InvoicePage = lazy(() => import('../../features/services/InvoicePage'))
 const PayoutManagementView = lazy(() => import('../../features/payout/PayoutManagementView'))
 const ServiceWorkspaceView = lazy(() => import('../../features/services/ServiceWorkspaceView'))
 const BbpsBillPaymentPage = lazy(() => import('../../features/services/BbpsBillPaymentPage'))
@@ -576,6 +577,16 @@ export default function AppRoutes({
                     />
                   </Suspense>
                 </FeatureGuard>
+              </ErrorBoundary>
+            }
+          />
+          <Route
+            path="invoice"
+            element={
+              <ErrorBoundary name="InvoiceBoundary">
+                <Suspense fallback={<ReportPageSkeleton />}>
+                  <InvoicePage />
+                </Suspense>
               </ErrorBoundary>
             }
           />
