@@ -2,8 +2,36 @@ import { useEffect, useRef, useState } from 'react'
 import { Loader2, RefreshCw } from 'lucide-react'
 import { walletService } from '../../services/wallet/walletService'
 import { addMoneyService } from '../../services/wallet/addMoneyService'
+import { transactionService } from '../../services/transactions/transactionService'
 import { tokenStorage } from '../../core/http/apiClient'
+import InvoiceModal from '../transactions/components/InvoiceModal'
 import AddMoneyAmountModal from './AddMoneyAmountModal'
+
+const LAST_ATTEMPT_KEY = 'nyro_last_add_money_attempt'
+
+function normalizeReturnStatus(raw) {
+  const s = String(raw || '').trim().toLowerCase()
+  if (s === 'success' || s === 'completed' || s === 'txn' || s === 'paid') return 'Success'
+  if (s === 'failed' || s === 'failure' || s === 'cancelled' || s === 'canceled' || s === 'rejected' || s === 'err' || s === 'txf') return 'Failed'
+  return 'Pending'
+}
+
+function readLastAttempt() {
+  try {
+    const raw = sessionStorage.getItem(LAST_ATTEMPT_KEY)
+    return raw ? JSON.parse(raw) : null
+  } catch {
+    return null
+  }
+}
+
+function clearLastAttempt() {
+  try {
+    sessionStorage.removeItem(LAST_ATTEMPT_KEY)
+  } catch {
+    // ignore storage errors
+  }
+}
 
 function isSafeRedirectUrl(rawUrl) {
   try {
@@ -133,6 +161,7 @@ export default function AddMoneyView({ onBackToDashboard, onShowToast }) {
   const [loadError, setLoadError] = useState('')
   const [activePlan, setActivePlan] = useState(null)
   const [isInitiating, setIsInitiating] = useState(false)
+  const [invoiceTx, setInvoiceTx] = useState(null)
   const initiatingLockRef = useRef(false)
 
   const loadPlans = async () => {
@@ -156,16 +185,91 @@ export default function AddMoneyView({ onBackToDashboard, onShowToast }) {
 
   useEffect(() => {
     loadPlans()
+
+    let params
     try {
-      const params = new URLSearchParams(window.location.search)
-      const returnedTxnId = params.get('txnid') || params.get('txn_id')
-      if (returnedTxnId) {
-        onShowToast?.(
-          `Returned from payment gateway (${returnedTxnId}). Check Add Money Report for final status.`,
-        )
-      }
+      params = new URLSearchParams(window.location.search)
     } catch {
-      // ignore invalid URL search params
+      return
+    }
+
+    const queryTxnId = params.get('txnid') || params.get('txn_id') || params.get('order_id') || ''
+    const queryStatus = params.get('status') || params.get('payment_status') || params.get('txstatus') || ''
+    const queryUtr = params.get('utr') || params.get('ref') || params.get('bank_ref_num') || ''
+    const savedAttempt = readLastAttempt()
+
+    const resolvedTxnId = queryTxnId || savedAttempt?.txnId || ''
+    if (!resolvedTxnId && !queryStatus) return
+
+    let active = true
+    const now = new Date()
+    const fallbackDate = `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}/${String(now.getFullYear()).slice(-2)}`
+    const fallbackTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
+    const storedUser = tokenStorage.getUser() || {}
+
+    const fallbackTx = {
+      txnId: resolvedTxnId || '—',
+      date: savedAttempt?.date || fallbackDate,
+      time: savedAttempt?.time || fallbackTime,
+      userName: savedAttempt?.userName || storedUser?.name || 'Merchant',
+      shopName: savedAttempt?.shopName || storedUser?.shopname || storedUser?.shopName || '—',
+      phone: savedAttempt?.phone || storedUser?.mobile || storedUser?.phone || '—',
+      operatorName: savedAttempt?.planName ? `Add Money (${savedAttempt.planName})` : 'Add Money',
+      product: savedAttempt?.planName ? `Add Money (${savedAttempt.planName})` : 'Add Money',
+      amount: Number(savedAttempt?.amount ?? 0).toFixed(2),
+      utr: queryUtr || '—',
+      refNo: queryUtr || resolvedTxnId || '—',
+      status: normalizeReturnStatus(queryStatus),
+    }
+
+    const resolveInvoice = async () => {
+      try {
+        if (resolvedTxnId && storedUser?.authProvider === 'digiphonepay') {
+          if (import.meta.env.VITE_ADD_MONEY_STATUS_ENDPOINT) {
+            const invoiceRow = await addMoneyService.verifyPaymentStatus(resolvedTxnId)
+            if (active && invoiceRow) {
+              setInvoiceTx(invoiceRow)
+              clearLastAttempt()
+              return
+            }
+          }
+
+          const res = await transactionService.listReports({
+            reportType: 'all',
+            search: resolvedTxnId,
+            limit: 10,
+          })
+          const match = (res?.items || []).find(
+            (item) => String(item?.txnId || '').toLowerCase() === resolvedTxnId.toLowerCase(),
+          )
+          if (active && match) {
+            setInvoiceTx(match)
+            clearLastAttempt()
+            return
+          }
+        }
+      } catch {
+        // fall through to saved attempt invoice
+      }
+
+      if (active) {
+        setInvoiceTx(fallbackTx)
+        clearLastAttempt()
+      }
+    }
+
+    resolveInvoice()
+
+    if (queryTxnId || queryStatus || queryUtr) {
+      try {
+        window.history.replaceState({}, document.title, window.location.pathname)
+      } catch {
+        // ignore history errors
+      }
+    }
+
+    return () => {
+      active = false
     }
   }, [])
 
@@ -195,12 +299,33 @@ export default function AddMoneyView({ onBackToDashboard, onShowToast }) {
     setIsInitiating(true)
 
     try {
-      const { redirectUrl, actionUrl, formData } = await addMoneyService.initiatePayment({
+      const { redirectUrl, actionUrl, formData, txnId } = await addMoneyService.initiatePayment({
         planCode,
         portalId,
         amount,
         settlementType,
       })
+
+      const storedUser = tokenStorage.getUser() || {}
+      const now = new Date()
+      try {
+        sessionStorage.setItem(
+          LAST_ATTEMPT_KEY,
+          JSON.stringify({
+            txnId: txnId || '',
+            planName,
+            planCode,
+            amount,
+            userName: storedUser?.name || 'Merchant',
+            shopName: storedUser?.shopname || storedUser?.shopName || '—',
+            phone: storedUser?.mobile || storedUser?.phone || '—',
+            date: `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}/${String(now.getFullYear()).slice(-2)}`,
+            time: `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`,
+          }),
+        )
+      } catch {
+        // ignore storage errors
+      }
 
       if (redirectUrl) {
         if (!isSafeRedirectUrl(redirectUrl)) {
@@ -217,7 +342,26 @@ export default function AddMoneyView({ onBackToDashboard, onShowToast }) {
 
       onShowToast?.(`Payment link not received for ${planName}. Please try again.`)
     } catch (err) {
-      onShowToast?.(err?.message || `Unable to initiate payment for ${planName}.`)
+      clearLastAttempt()
+      const message = err?.message || `Unable to initiate payment for ${planName}.`
+      onShowToast?.(message)
+      const storedUser = tokenStorage.getUser() || {}
+      const now = new Date()
+      setActivePlan(null)
+      setInvoiceTx({
+        txnId: `ERR-${Date.now()}`,
+        date: `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}/${String(now.getFullYear()).slice(-2)}`,
+        time: `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`,
+        userName: storedUser?.name || 'Merchant',
+        shopName: storedUser?.shopname || storedUser?.shopName || '—',
+        phone: storedUser?.mobile || storedUser?.phone || '—',
+        operatorName: `Add Money (${planName})`,
+        product: `Add Money (${planName})`,
+        amount: Number(amount ?? 0).toFixed(2),
+        utr: '—',
+        refNo: '—',
+        status: 'Failed',
+      })
     } finally {
       initiatingLockRef.current = false
       setIsInitiating(false)
@@ -324,6 +468,16 @@ export default function AddMoneyView({ onBackToDashboard, onShowToast }) {
         onClose={() => !isInitiating && setActivePlan(null)}
         onProceedToGateway={handleProceedToGateway}
       />
+
+      {invoiceTx && (
+        <InvoiceModal
+          transaction={invoiceTx}
+          onClose={() => {
+            setInvoiceTx(null)
+            clearLastAttempt()
+          }}
+        />
+      )}
     </section>
   )
 }
