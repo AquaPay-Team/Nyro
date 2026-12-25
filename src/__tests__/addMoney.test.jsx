@@ -55,9 +55,15 @@ describe('AddMoneyView', () => {
 
     fireEvent.click(selectButtons[1])
 
-    expect(onShowToast).toHaveBeenCalledWith('Diamond 3 settlement plan selected')
-    expect(onSelectPlanModal).toHaveBeenCalledWith('Add Money (Diamond 3)')
     expect(screen.getByRole('button', { name: 'Selected — Diamond 3' })).toBeTruthy()
+    expect(screen.getByRole('dialog')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Instant Pay' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'T+1 Pay' })).toBeNull()
+
+    const amountInput = screen.getByLabelText('Enter Amount')
+    fireEvent.change(amountInput, { target: { value: '50' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Instant Pay' }))
+    expect(screen.getByText('Minimum amount is ₹100.')).toBeTruthy()
   })
 
   it('renders clean empty state when backend returns no settlement plans', async () => {
