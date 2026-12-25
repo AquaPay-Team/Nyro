@@ -1,12 +1,42 @@
 import { tokenStorage } from '../../core/http/apiClient'
 
 const ADD_MONEY_GATEWAYS = Object.freeze([
-  { id: 4, code: 'payueducation', name: 'NYRO 1' },
-  { id: 5, code: 'zwitch', name: 'NYRO 2' },
-  { id: 6, code: 'easebuzz', name: 'NYRO 3' },
-  { id: 12, code: 'payucruise', name: 'NYRO 4' },
-  { id: 24, code: 'premiumpg4', name: 'Premium 3' },
-  { id: 27, code: 'premiumpg7', name: 'Premium 5' },
+  {
+    id: 4,
+    code: 'payueducation',
+    name: 'NYRO 1',
+    endpointEnv: () => import.meta.env.VITE_PG_PAYU_EDUCATION_ENDPOINT,
+  },
+  {
+    id: 5,
+    code: 'zwitch',
+    name: 'NYRO 2',
+    endpointEnv: () => import.meta.env.VITE_PG_ZWITCH_ENDPOINT,
+  },
+  {
+    id: 6,
+    code: 'easebuzz',
+    name: 'NYRO 3',
+    endpointEnv: () => import.meta.env.VITE_PG_EASEBUZZ_ENDPOINT,
+  },
+  {
+    id: 12,
+    code: 'payucruise',
+    name: 'NYRO 4',
+    endpointEnv: () => import.meta.env.VITE_PG_PAYU_CRUISE_ENDPOINT,
+  },
+  {
+    id: 24,
+    code: 'premiumpg4',
+    name: 'Premium 3',
+    endpointEnv: () => import.meta.env.VITE_PG_PREMIUM_4_ENDPOINT,
+  },
+  {
+    id: 27,
+    code: 'premiumpg7',
+    name: 'Premium 5',
+    endpointEnv: () => import.meta.env.VITE_PG_PREMIUM_7_ENDPOINT,
+  },
 ])
 
 function cleanEnvValue(value) {
@@ -75,15 +105,38 @@ async function postForm(url, token, fields) {
   return payload
 }
 
+function extractRedirectInfo(payload) {
+  const node = payload?.data && typeof payload.data === 'object' ? payload.data : payload
+
+  const redirectUrl =
+    node?.redirectUrl ||
+    node?.redirect_url ||
+    node?.payment_url ||
+    node?.paymentUrl ||
+    node?.pay_url ||
+    node?.url ||
+    node?.link ||
+    ''
+
+  const actionUrl = node?.actionUrl || node?.action_url || ''
+  const formData = node?.formData || node?.form_data || node?.params || null
+
+  const txnId =
+    node?.txnId ||
+    node?.txnid ||
+    node?.txn_id ||
+    node?.order_id ||
+    node?.orderId ||
+    ''
+
+  return { redirectUrl, actionUrl, formData, txnId, raw: payload }
+}
+
 let inflightPlansPromise = null
 let cachedPlans = null
 let cachedAt = 0
 const PLANS_CACHE_TTL_MS = 60 * 1000
 
-/**
- * Fetches active Add Money / PG gateways from master/portal
- * and hydrates each gateway's live % charges from master/scheme.
- */
 export const addMoneyService = {
   isConfigured() {
     const portalUrl = resolveEndpointUrl(import.meta.env.VITE_PORTAL_MASTER_ENDPOINT)
@@ -175,5 +228,56 @@ export const addMoneyService = {
     })
 
     return inflightPlansPromise
+  },
+
+  async initiatePayment({ planCode, portalId, amount, settlementType }) {
+    const codeKey = String(planCode || '').trim().toLowerCase()
+    const gateway = ADD_MONEY_GATEWAYS.find(
+      (gw) => gw.code === codeKey || gw.id === Number(portalId),
+    )
+
+    if (!gateway) {
+      throw new Error(`Payment gateway not found for plan: ${planCode || portalId}`)
+    }
+
+    const endpointUrl = resolveEndpointUrl(gateway.endpointEnv())
+    const token = getProviderToken()
+
+    if (!endpointUrl) {
+      throw new Error(`Endpoint URL missing in .env for ${gateway.name}.`)
+    }
+    if (!token) {
+      throw new Error('Authentication token is required to initiate payment.')
+    }
+
+    const returnUrl = `${window.location.origin}/user/services/add-money/status`
+
+    const payload = await postForm(endpointUrl, token, {
+      amount: Number(amount),
+      portal_id: gateway.id,
+      gateway_code: gateway.code,
+      settlement_type: settlementType,
+      return_url: returnUrl,
+    })
+
+    return extractRedirectInfo(payload)
+  },
+
+  async verifyPaymentStatus(txnId) {
+    const statusEndpoint = resolveEndpointUrl(import.meta.env.VITE_ADD_MONEY_STATUS_ENDPOINT)
+    const token = getProviderToken()
+
+    if (!statusEndpoint) {
+      throw new Error('Add Money status endpoint is missing in .env.')
+    }
+    if (!token) {
+      throw new Error('Authentication token is required to verify payment.')
+    }
+
+    const payload = await postForm(statusEndpoint, token, {
+      txnid: txnId,
+      txn_id: txnId,
+    })
+    return payload?.data || payload
   },
 }

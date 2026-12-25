@@ -7,6 +7,7 @@ export const TRANSACTION_QUERY_KEYS = Object.freeze({
   list: (filters) => ['transactions', 'list', filters],
   balances: ['wallet', 'balances'],
   metrics: ['wallet', 'metrics'],
+  volumeChart: ['transactions', 'volume-chart', 'recent'],
   reports: (reportType) => ['transactions', 'reports', reportType],
   statements: (ledgerType) => ['transactions', 'statements', ledgerType],
 })
@@ -36,6 +37,7 @@ export function useCreateTransactionMutation() {
         }
       )
       queryClient.invalidateQueries({ queryKey: TRANSACTION_QUERY_KEYS.balances })
+      queryClient.invalidateQueries({ queryKey: TRANSACTION_QUERY_KEYS.volumeChart })
     },
   })
 }
@@ -53,6 +55,27 @@ export function useMetricsQuery(enabled = true) {
     queryKey: TRANSACTION_QUERY_KEYS.metrics,
     queryFn: () => walletService.getMetrics(),
     enabled,
+  })
+}
+
+/**
+ * FAST single-fetch hook: loads recent successful statements ONCE (limit: 200)
+ * and caches for 10 minutes so switching 7D / 30D / 90D / 1Y is instant (0ms).
+ */
+export function useVolumeChartQuery(_period = '30 Days', enabled = true) {
+  return useQuery({
+    queryKey: TRANSACTION_QUERY_KEYS.volumeChart,
+    queryFn: () =>
+      transactionService.listStatements({
+        ledgerType: 'main',
+        page: 1,
+        limit: 200,
+        status: 'success',
+      }),
+    enabled,
+    staleTime: 10 * 60 * 1000,
+    gcTime: 15 * 60 * 1000,
+    refetchOnWindowFocus: false,
   })
 }
 

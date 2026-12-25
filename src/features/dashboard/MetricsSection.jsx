@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import ErrorBoundary from '../../components/common/ErrorBoundary'
 import TransactionVolumeChart, { PERIODS } from './components/TransactionVolumeChart'
 import CycleBenchmarksPanel from './components/CycleBenchmarksPanel'
 import MetricDetailsModal from './components/MetricDetailsModal'
-import { useMetricsQuery } from '../../hooks/queries/useTransactionsQuery'
+import { useMetricsQuery, useVolumeChartQuery } from '../../hooks/queries/useTransactionsQuery'
+import { buildVolumeChartData } from './utils/chartAggregation'
 
 const EMPTY_PRIMARY_METRIC = {
   title: 'MTD',
@@ -215,6 +216,7 @@ function SummaryContent() {
   const [period, setPeriod] = useState('30 Days')
   const [selectedMetric, setSelectedMetric] = useState(null)
   const { data: metricsData } = useMetricsQuery()
+  const { data: volumeRes, isLoading: isChartLoading } = useVolumeChartQuery(period)
 
   const primaryMetric = metricsData?.primaryMetric || EMPTY_PRIMARY_METRIC
   const benchmarkCards = Array.isArray(metricsData?.benchmarks) && metricsData.benchmarks.length > 0
@@ -223,9 +225,18 @@ function SummaryContent() {
   const statusRows = Array.isArray(metricsData?.transactionStatus) && metricsData.transactionStatus.length > 0
     ? metricsData.transactionStatus
     : EMPTY_TRANSACTION_STATUS
-  const chartData = metricsData?.chartData || {}
   const successRate = metricsData?.successRate || '0%'
   const growthDelta = metricsData?.growthDelta || '0%'
+
+  const chartData = useMemo(() => {
+    if (metricsData?.chartData?.[period]?.points?.length > 0) {
+      return metricsData.chartData
+    }
+    const items = Array.isArray(volumeRes?.items) ? volumeRes.items : []
+    return {
+      [period]: buildVolumeChartData(items, period),
+    }
+  }, [metricsData?.chartData, volumeRes?.items, period])
 
   return (
     <section
@@ -288,7 +299,11 @@ function SummaryContent() {
               </div>
             </div>
 
-            <TransactionVolumeChart period={period} chartData={chartData} />
+            <TransactionVolumeChart
+              period={period}
+              chartData={chartData}
+              isLoading={isChartLoading}
+            />
           </div>
 
           <div className="mt-2.5">
