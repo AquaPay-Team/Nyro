@@ -3,14 +3,30 @@ import ReportActionDropdown from './ReportActionDropdown'
 import SlipThumbnail from './SlipThumbnail'
 
 const STATUS_BADGE_CLASSES = {
-  Success: 'bg-[#D1FAE5] text-[#065F46] dark:bg-emerald-950/40 dark:text-emerald-300',
+  Success: 'bg-[#E6F7EF] text-[#057A55] dark:bg-emerald-950/40 dark:text-emerald-300',
   Pending: 'bg-[#FEF3C7] text-[#92400E] dark:bg-amber-950/40 dark:text-amber-300',
-  Refunded: 'bg-[#F3E8FF] text-[#7E22CE] dark:bg-purple-950/40 dark:text-purple-300',
-  Failed: 'bg-rose-100 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300',
+  Refunded: 'bg-[#EEF2FF] text-[#243C88] dark:bg-blue-950/40 dark:text-blue-300',
+  Failed: 'bg-[#FEE2E2] text-[#B91C1C] dark:bg-rose-950/40 dark:text-rose-300',
+}
+
+const STATUS_DOT_CLASSES = {
+  Success: 'bg-[#10B981]',
+  Pending: 'bg-[#F59E0B]',
+  Refunded: 'bg-[#243C88]',
+  Failed: 'bg-[#EF4444]',
+}
+
+const STATUS_ACCENT_CLASSES = {
+  Success: 'border-l-[3px] border-l-[#10B981]',
+  Pending: 'border-l-[3px] border-l-[#F59E0B]',
+  Refunded: 'border-l-[3px] border-l-[#243C88]',
+  Failed: 'border-l-[3px] border-l-[#EF4444]',
 }
 
 export default function ReportTableRow({
   tx,
+  isSelected = false,
+  onToggleSelect,
   isBbpsReport = false,
   isCcReport = false,
   isAddReport = false,
@@ -33,6 +49,8 @@ export default function ReportTableRow({
   const credited = tx.credited ?? closing
   const status = tx.status || 'Success'
   const statusClass = STATUS_BADGE_CLASSES[status] || STATUS_BADGE_CLASSES.Failed
+  const statusDotClass = STATUS_DOT_CLASSES[status] || STATUS_DOT_CLASSES.Failed
+  const statusAccentClass = STATUS_ACCENT_CLASSES[status] || STATUS_ACCENT_CLASSES.Failed
 
   if (isRupayReport) {
     const detailsObj = typeof tx.txnDetails === 'object' && tx.txnDetails !== null ? tx.txnDetails : {}
@@ -201,56 +219,70 @@ export default function ReportTableRow({
   }
 
   return (
-    <tr className="hover:bg-subtle/50 transition-colors border-b border-borderSubtle">
+    <tr
+      className={`bg-surface hover:bg-[#F8FAFF] dark:hover:bg-white/[0.03] transition-colors shadow-[0_1px_3px_rgba(15,30,61,0.04)] ${
+        isSelected ? 'ring-1 ring-[#243C88]/30' : ''
+      }`}
+    >
+      {/* 0. Checkbox + left status accent bar */}
+      <td className={`py-4 pl-4 pr-2 align-top rounded-l-xl border-y border-l border-borderSubtle ${statusAccentClass}`}>
+        <input
+          type="checkbox"
+          checked={isSelected}
+          onChange={onToggleSelect}
+          aria-label={`Select transaction ${tx.txnId || idNumber}`}
+          className="w-4 h-4 mt-0.5 rounded border-slate-300 accent-[#243C88] cursor-pointer"
+        />
+      </td>
+
       {/* 1. Date */}
-      <td className="py-3 px-4 align-top">
-        <div className="font-bold text-inkPrimary text-xs">{idNumber}</div>
-        <div className="text-inkSecondary text-[11px] leading-tight">{date}</div>
-        <div className="text-inkMuted text-[11px] leading-tight">{time}</div>
+      <td className="py-4 px-3 align-top border-y border-borderSubtle">
+        <div className="font-bold text-inkPrimary text-[12.5px] tabular-nums">{idNumber}</div>
+        <div className="text-inkSecondary text-[11px] leading-tight mt-0.5 tabular-nums">{date}</div>
+        <div className="text-inkMuted text-[11px] leading-tight tabular-nums">{time}</div>
       </td>
 
       {/* 2. User Details */}
-      <td className="py-3 px-4 align-top">
-        <div className="font-semibold text-inkPrimary text-xs">{userName}</div>
-        <div className="text-inkMuted text-[11px]">{phone}</div>
-        <span className="inline-block mt-1 px-2 py-0.5 rounded text-[10px] font-bold bg-[#F3E8FF] text-[#7E22CE] dark:bg-purple-950/40 dark:text-purple-300 border border-purple-200/60">
+      <td className="py-4 px-3 align-top border-y border-borderSubtle">
+        <div className="font-semibold text-inkPrimary text-[12.5px]">{userName}</div>
+        <div className="text-inkMuted text-[11px] mt-0.5 tabular-nums">{phone}</div>
+        <span className="inline-block mt-1.5 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-[#EEF2FF] text-[#243C88] dark:bg-blue-950/50 dark:text-blue-300 border border-[#243C88]/15">
           {role}
         </span>
       </td>
 
       {/* 3. Transaction Details */}
-      <td className="py-3 px-4 align-top max-w-[240px]">
+      <td className="py-4 px-3 align-top max-w-[240px] border-y border-borderSubtle">
         {renderTxnDetails()}
       </td>
 
       {/* 4. Reference Details */}
-      <td className="py-3 px-4 align-top">
+      <td className="py-4 px-3 align-top border-y border-borderSubtle">
         <div className="text-xs text-inkPrimary flex items-center gap-1">
-          <span className="text-inkMuted font-medium">{useAddFormat ? 'TXN ID :' : 'TXN ID:'}</span>
-          <span className="font-mono font-medium text-[11px]">{tx.txnId}</span>
+          <span className="font-semibold text-inkPrimary">{useAddFormat ? 'TXN ID:' : 'TXN ID:'}</span>
+          <span className="font-mono font-semibold text-[11.5px] text-inkPrimary">{tx.txnId}</span>
           <button
             type="button"
             onClick={() => onCopy?.(tx.txnId, 'Transaction ID')}
-            className="text-inkMuted hover:text-brand cursor-pointer p-0.5 inline-flex"
+            className="text-inkMuted hover:text-[#243C88] cursor-pointer p-0.5 inline-flex transition-colors"
             title="Copy Txn ID"
           >
-            <svg className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+            <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
               <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
             </svg>
           </button>
         </div>
-        <div className="text-[11px] text-inkMuted font-mono">
+        <div className="text-[11px] text-inkMuted font-mono mt-0.5">
           {useAddFormat ? `UTR : ${tx.utr && tx.utr !== 'NA' ? tx.utr : ''}` : `UTR: ${tx.utr || 'NA'}`}
         </div>
         {!useBbpsFormat && (
           <>
-            <div className="text-[11px] text-inkSecondary">
-              {useAddFormat ? 'Product : ' : 'Product: '}
-              {useCcFormat ? 'CREDIT-CARD' : (tx.product || 'SETTLEMENTTRANSFER')}
+            <div className="text-[11px] text-inkSecondary mt-0.5">
+              Product: {useCcFormat ? 'CREDIT-CARD' : (tx.product || 'SETTLEMENTTRANSFER')}
             </div>
             {!useCcFormat && !useAddFormat && (
-              <span className="inline-block mt-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-[#FEF3C7] text-[#B45309] dark:bg-amber-950/40 dark:text-amber-300 border border-amber-200/60">
+              <span className="inline-block mt-1.5 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-[#FEF3C7] text-[#B45309] dark:bg-amber-950/40 dark:text-amber-300 border border-amber-200/70">
                 {walletType}
               </span>
             )}
@@ -259,10 +291,10 @@ export default function ReportTableRow({
       </td>
 
       {/* 5. Amount */}
-      <td className="py-3 px-4 align-top text-xs space-y-0.5">
+      <td className="py-4 px-3 align-top text-xs space-y-0.5 border-y border-borderSubtle tabular-nums">
         <div>
-          <span className="text-inkMuted">Amount: </span>
-          <strong className="font-semibold text-inkPrimary tabular-nums">
+          <span className="font-semibold text-inkPrimary">Amount: </span>
+          <strong className="font-bold text-inkPrimary">
             {typeof tx.amount === 'string' && tx.amount.startsWith('+') ? tx.amount.slice(1) : tx.amount}
           </strong>
         </div>
@@ -283,16 +315,32 @@ export default function ReportTableRow({
       </td>
 
       {/* 6. Action */}
-      <td className="py-3 px-4 align-top">
+      <td className="py-4 pl-3 pr-4 align-top rounded-r-xl border-y border-r border-borderSubtle">
         <div className="flex flex-col items-start gap-2">
-          <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${statusClass}`}>
-            {status}
+          <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${statusClass}`}>
+            <span className={`w-1.5 h-1.5 rounded-full ${statusDotClass}`} />
+            <span>{status}</span>
           </span>
-          <ReportActionDropdown
-            tx={tx}
-            onCheckStatus={onCheckStatus}
-            onOpenInvoice={onOpenInvoice}
-          />
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => onOpenInvoice?.(tx)}
+              title="Download / View Invoice"
+              aria-label="View invoice"
+              className="w-7 h-7 rounded-lg border border-borderDefault bg-surface hover:bg-[#EEF2FF] hover:border-[#243C88]/30 text-inkSecondary hover:text-[#243C88] inline-flex items-center justify-center transition-colors cursor-pointer"
+            >
+              <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="7 10 12 15 17 10" />
+                <line x1="12" y1="15" x2="12" y2="3" />
+              </svg>
+            </button>
+            <ReportActionDropdown
+              tx={tx}
+              onCheckStatus={onCheckStatus}
+              onOpenInvoice={onOpenInvoice}
+            />
+          </div>
         </div>
       </td>
     </tr>
