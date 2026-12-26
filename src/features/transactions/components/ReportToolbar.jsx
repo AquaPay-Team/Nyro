@@ -70,7 +70,7 @@ export default function ReportToolbar({
         <button
           type="button"
           onClick={onExportCsv}
-          className="h-9 px-4 rounded-lg bg-[#243C88] hover:bg-[#1E3A8A] text-white text-xs font-semibold flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer"
+          className="h-9 px-4 rounded-lg bg-[#243C88] hover:bg-[#1E3A8A] text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm shadow-[#243C88]/20 hover:shadow-md hover:shadow-[#243C88]/25 active:scale-[0.97] transition-all duration-150 cursor-pointer"
         >
           <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
@@ -83,10 +83,10 @@ export default function ReportToolbar({
         <button
           type="button"
           onClick={onToggleFilter}
-          className={`h-9 px-4 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1.5 cursor-pointer shadow-xs ${
+          className={`h-9 px-4 rounded-lg text-xs font-semibold transition-all duration-150 flex items-center gap-1.5 cursor-pointer shadow-sm active:scale-[0.97] ${
             showFilterDropdown || hasActiveFilters
               ? 'bg-[#0F1E3D] text-white ring-2 ring-[#243C88]/30'
-              : 'bg-[#0F1E3D] hover:bg-[#1A2E5A] text-white'
+              : 'bg-[#0F1E3D] hover:bg-[#1A2E5A] text-white hover:shadow-md'
           }`}
         >
           <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">

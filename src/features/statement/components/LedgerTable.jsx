@@ -113,7 +113,7 @@ function ColumnHeaderFilter({
 
       {isOpen && (
         <div
-          className={`absolute top-full mt-2 z-50 w-60 rounded-xl border border-borderDefault bg-surface shadow-xl p-3.5 space-y-3 text-left font-normal text-inkPrimary ${
+          className={`absolute top-full mt-2 z-50 w-60 rounded-xl border border-[#243C88]/15 bg-surface shadow-[0_14px_34px_rgba(15,30,61,0.14)] backdrop-blur-xs p-3.5 space-y-3 text-left font-normal text-inkPrimary animate-in fade-in zoom-in-95 duration-150 ${
             alignRight ? 'right-0' : 'left-0'
           }`}
           onClick={(e) => e.stopPropagation()}
