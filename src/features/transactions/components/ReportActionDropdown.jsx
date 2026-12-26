@@ -23,14 +23,15 @@ export default function ReportActionDropdown({ tx, onCheckStatus, onOpenInvoice 
       <button
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
-        className="w-7 h-7 rounded flex items-center justify-center text-inkSecondary hover:text-inkPrimary hover:bg-subtle border border-transparent hover:border-borderDefault transition-colors cursor-pointer"
+        className="w-7 h-7 rounded-lg border border-borderDefault bg-surface hover:bg-[#EEF2FF] hover:border-[#243C88]/30 text-inkSecondary hover:text-[#243C88] flex items-center justify-center transition-colors cursor-pointer"
         title="Actions"
+        aria-label="More actions"
       >
-        {/* 3 Horizontal lines hamburger icon */}
-        <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
-          <line x1="3" y1="6" x2="21" y2="6" />
-          <line x1="3" y1="12" x2="21" y2="12" />
-          <line x1="3" y1="18" x2="21" y2="18" />
+        {/* Vertical ellipsis icon */}
+        <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">
+          <circle cx="12" cy="5" r="1.8" />
+          <circle cx="12" cy="12" r="1.8" />
+          <circle cx="12" cy="19" r="1.8" />
         </svg>
       </button>
 
