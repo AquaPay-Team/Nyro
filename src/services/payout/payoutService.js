@@ -426,7 +426,7 @@ export const payoutService = {
       throw new Error('Please enter a valid email address.')
     }
 
-    const { response, payload } = await postPayout({
+    const fields = {
       type: 'addbank',
       payout_type: 'nixafin_v3',
       bank_name: account.bank,
@@ -521,7 +521,7 @@ export const payoutService = {
 
     const safeProfileId = String(profileId || '').replace(/[^A-Za-z0-9]/g, '')
     const txnid = safeProfileId
-      ? `T${safeProfileId}${Date.now()}`.slice(0, 32)
+      ? `NYR${safeProfileId}${Date.now()}`.slice(0, 32)
       : buildTxnId(payoutId, profileId)
     const cleanMode = String(mode || 'IMPS').trim().toUpperCase()
     const cleanPurpose = String(purpose || 'Business payment').trim()

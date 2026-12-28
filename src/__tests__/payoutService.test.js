@@ -183,7 +183,7 @@ describe('payoutService', () => {
     })
 
     const [, opts] = globalThis.fetch.mock.calls[0]
-    expect(opts.body.get('mode')).toBe('imps')
+    expect(opts.body.get('transfer_mode')).toBe('IMPS')
     expect(opts.body.get('txnid')).toMatch(/^NYR132\d+$/)
     expect(res.outcome).toBe('initiated')
     expect(res.statuscode).toBe('TXP')
