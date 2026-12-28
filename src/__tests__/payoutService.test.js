@@ -4,6 +4,7 @@ import { payoutService } from '../services/payout/payoutService'
 
 const MOCK_BASE_URL = 'https://provider.example.test/api'
 const MOCK_ENDPOINT = '/payout-endpoint'
+const MOCK_BENE_REGISTER_ENDPOINT = '/mock-bene-register'
 const MOCK_TOKEN = 'test-provider-token-123'
 
 function makeResponse(body, status = 200) {
@@ -18,6 +19,7 @@ describe('payoutService', () => {
   beforeEach(() => {
     vi.stubEnv('VITE_DIGIPHONE_BASE_URL', MOCK_BASE_URL)
     vi.stubEnv('VITE_PAYOUT_ENDPOINT', MOCK_ENDPOINT)
+    vi.stubEnv('VITE_PAYOUT_BENE_REGISTER_ENDPOINT', MOCK_BENE_REGISTER_ENDPOINT)
     vi.stubEnv('VITE_PORTAL_TOKEN', MOCK_TOKEN)
     vi.restoreAllMocks()
     globalThis.fetch = vi.fn()
@@ -90,9 +92,9 @@ describe('payoutService', () => {
     expect(result.beneficiaries[0].id).toBe('')
   })
 
-  it('throws before calling fetch when beneficiary ID is missing in verifyBeneficiary and initiatePayout', async () => {
+  it('throws before calling fetch when beneficiary ID is missing in registerBeneficiary and initiatePayout', async () => {
     await expect(
-      payoutService.verifyBeneficiary({ mobile: '7738647711', bankId: '' }),
+      payoutService.registerBeneficiary({ payoutId: '', email: 'test@example.com' }),
     ).rejects.toThrow(/ID is missing/i)
 
     await expect(
@@ -100,6 +102,60 @@ describe('payoutService', () => {
     ).rejects.toThrow(/ID is missing/i)
 
     expect(globalThis.fetch).not.toHaveBeenCalled()
+  })
+
+  it('calls env-configured beneficiary register endpoint with payout_id, email_id, and txnid and surfaces ERR messages', async () => {
+    globalThis.fetch.mockResolvedValueOnce(
+      makeResponse({
+        statuscode: 'TXN',
+        message: 'Beneficiary registered successfully',
+        data: {
+          account_number: '7912985654',
+          bank_name: 'KOTAK MAHINDRA BANK LTD',
+          bene_code: 'NX1322009856546b9d578d',
+          beneficiary_name: 'Shubham Diwakar',
+          email_id: 'shubhamdiwakar005@gmail.com',
+          ifsc: 'KKBK0RTGSMI',
+          mobile: '7738647711',
+        },
+      }),
+    )
+
+    const registered = await payoutService.registerBeneficiary({
+      payoutId: 20099,
+      email: 'shubhamdiwakar005@gmail.com',
+      profileId: 132,
+    })
+
+    const [url, opts] = globalThis.fetch.mock.calls[0]
+    expect(url).toBe(`${MOCK_BASE_URL}${MOCK_BENE_REGISTER_ENDPOINT}`)
+    expect(opts.method).toBe('POST')
+    expect(opts.body.get('payout_id')).toBe('20099')
+    expect(opts.body.get('email_id')).toBe('shubhamdiwakar005@gmail.com')
+    expect(opts.body.get('txnid')).toMatch(/^NYR132\d+$/)
+    expect(registered.beneCode).toBe('NX1322009856546b9d578d')
+
+    globalThis.fetch.mockResolvedValueOnce(
+      makeResponse({
+        statuscode: 'ERR',
+        message:
+          'Beneficiary already exists with BeneCode: NX1322009856546b9d578d. Please use beneficiary enquiry to check the status.',
+      }),
+    )
+    await expect(
+      payoutService.registerBeneficiary({
+        payoutId: 20099,
+        email: 'shubhamdiwakar005@gmail.com',
+      }),
+    ).rejects.toThrow(/Beneficiary already exists with BeneCode/i)
+
+    vi.stubEnv('VITE_PAYOUT_BENE_REGISTER_ENDPOINT', '')
+    await expect(
+      payoutService.registerBeneficiary({
+        payoutId: 20099,
+        email: 'shubhamdiwakar005@gmail.com',
+      }),
+    ).rejects.toThrow(/VITE_PAYOUT_BENE_REGISTER_ENDPOINT is missing/i)
   })
 
   it('uses lowercase mode, NYR<profileId> txnid, accepts TXP, and rejects inner TXF', async () => {
@@ -172,6 +228,10 @@ describe('payoutService', () => {
     )
 
     const result = await payoutService.lookupCustomer('7738647711')
+    const [, lookupOpts] = globalThis.fetch.mock.calls[0]
+    expect(lookupOpts.body.get('type')).toBe('payoutlist')
+    expect(lookupOpts.body.get('mobile')).toBe('7738647711')
+    expect(lookupOpts.body.get('payout_type')).toBe('nixafin_v3')
     expect(result.customer.totalLimit).toBe(200000)
     expect(result.customer.usedLimit).toBe(500)
     expect(result.customer.remainingLimit).toBe(199500)

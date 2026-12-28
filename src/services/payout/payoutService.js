@@ -6,24 +6,52 @@ function cleanEnvValue(value) {
     .replace(/^['"]+|['"]+$/g, '')
 }
 
-function getPayoutUrl() {
-  const endpoint = cleanEnvValue(import.meta.env.VITE_PAYOUT_ENDPOINT)
+function resolveProviderUrl(endpointValue, missingEndpointMsg) {
+  const endpoint = cleanEnvValue(endpointValue)
   if (!endpoint) {
-    throw new Error('VITE_PAYOUT_ENDPOINT is missing in .env.local')
+    throw new Error(missingEndpointMsg)
   }
   if (/^https?:\/\//i.test(endpoint)) {
     return endpoint
   }
   const baseUrl = cleanEnvValue(
     import.meta.env.VITE_DIGIPHONE_BASE_URL ||
-      import.meta.env.VITE_PORTAL_BASE_URL ||
-      import.meta.env.VITE_BBPS_BASE_URL,
+    import.meta.env.VITE_PORTAL_BASE_URL ||
+    import.meta.env.VITE_BBPS_BASE_URL,
   ).replace(/\/+$/, '')
 
   if (!baseUrl) {
     throw new Error('Provider base URL is missing in .env.local')
   }
   return `${baseUrl}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`
+}
+
+function getPayoutUrl() {
+  return resolveProviderUrl(
+    import.meta.env.VITE_PAYOUT_ENDPOINT,
+    'VITE_PAYOUT_ENDPOINT is missing in .env.local',
+  )
+}
+
+function getBeneficiaryRegisterUrl() {
+  return resolveProviderUrl(
+    import.meta.env.VITE_PAYOUT_BENE_REGISTER_ENDPOINT,
+    'VITE_PAYOUT_BENE_REGISTER_ENDPOINT is missing in .env.local',
+  )
+}
+
+function getBeneficiaryEnquiryUrl() {
+  return resolveProviderUrl(
+    import.meta.env.VITE_PAYOUT_BENE_ENQUIRY_ENDPOINT,
+    'VITE_PAYOUT_BENE_ENQUIRY_ENDPOINT is missing in .env.local',
+  )
+}
+
+function getPayoutInitiateUrl() {
+  return resolveProviderUrl(
+    import.meta.env.VITE_PAYOUT_INITIATE_ENDPOINT,
+    'VITE_PAYOUT_INITIATE_ENDPOINT is missing in .env.local',
+  )
 }
 
 function getPayoutToken() {
@@ -33,10 +61,10 @@ function getPayoutToken() {
 
   return cleanEnvValue(
     sessionToken ||
-      import.meta.env.VITE_PORTAL_TOKEN ||
-      import.meta.env.VITE_BBPS_TOKEN ||
-      tokenStorage.getToken() ||
-      '',
+    import.meta.env.VITE_PORTAL_TOKEN ||
+    import.meta.env.VITE_BBPS_TOKEN ||
+    tokenStorage.getToken() ||
+    '',
   )
     .replace(/^Bearer\s+/i, '')
     .trim()
@@ -67,8 +95,8 @@ function isUpstreamFailure(payload, httpOk) {
   return false
 }
 
-async function postPayout(fields) {
-  const url = getPayoutUrl()
+async function postPayout(fields, targetUrl) {
+  const url = targetUrl || getPayoutUrl()
   const token = getPayoutToken()
   if (!token) {
     throw new Error('Authentication token is required for payout service.')
@@ -173,10 +201,14 @@ const normalizeBeneficiary = (item) => {
     bank: item?.bankname || item?.bank_name || item?.bank || '',
     accountNumber,
     ifsc: (item?.ifsccode || item?.ifsc || item?.ifsc_code || '').toUpperCase(),
-    email: String(item?.email || item?.nixafin_email || cached?.email || '').trim(),
-    beneCode: String(item?.nixafin_bene_code || item?.bene_code || item?.beneCode || '').trim(),
-    status: rawNixafinStatus || (verified ? 'ACTIVE' : ''),
-    verified,
+    email: item?.email_id || item?.email || '',
+    beneCode: item?.bene_code || item?.beneCode || item?.benecode || '',
+    verified:
+      item?.is_verified === true ||
+      item?.is_verified === 1 ||
+      String(item?.is_verified).toLowerCase() === 'true' ||
+      String(item?.is_verified) === '1' ||
+      Boolean(item?.bene_code || item?.beneCode || item?.benecode),
   }
 }
 
@@ -197,6 +229,7 @@ export const payoutService = {
     const { response, payload } = await postPayout({
       type: 'payoutlist',
       mobile: cleanMobile,
+      payout_type: 'nixafin_v3',
     })
 
     if (String(payload?.statuscode || '').toUpperCase() === 'KYC') {
@@ -253,6 +286,7 @@ export const payoutService = {
   async verifyCustomerKyc(details) {
     const { response, payload } = await postPayout({
       type: 'addpayout',
+      payout_type: 'nixafin_v3',
       name: details.fullName,
       mobile: String(details.mobile),
       city: details.city,
@@ -293,10 +327,108 @@ export const payoutService = {
     return result?.beneficiaries || []
   },
 
-  async addBeneficiary({ mobile, aadhaar, account }) {
+  async registerBeneficiary({ payoutId, email, profileId = '', account = {}, mobile = '' }) {
+    if (payoutId === undefined || payoutId === null || String(payoutId).trim() === '') {
+      throw new Error('Beneficiary payout ID is missing. Please refresh the list and try again.')
+    }
+    const cleanEmail = String(email || '').trim()
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      throw new Error('Valid email address is required to register beneficiary.')
+    }
+
+    const txnid = buildTxnId(payoutId, profileId)
+    const { response, payload } = await postPayout(
+      {
+        payout_id: payoutId,
+        email_id: cleanEmail,
+        txnid,
+      },
+      getBeneficiaryRegisterUrl(),
+    )
+
+    assertPayoutOk(response, payload, 'Beneficiary registration failed.')
+
+    const regData =
+      payload?.data && typeof payload.data === 'object' && !Array.isArray(payload.data)
+        ? payload.data
+        : payload
+
+    return {
+      payoutId,
+      txnid,
+      accountNumber: String(
+        regData?.account_number ||
+        regData?.accountno ||
+        regData?.accountNumber ||
+        account?.accountNumber ||
+        '',
+      ),
+      bankName: String(
+        regData?.bank_name || regData?.bankname || regData?.bank || account?.bank || '',
+      ),
+      beneCode: String(
+        regData?.bene_code ||
+        regData?.beneCode ||
+        regData?.benecode ||
+        regData?.bene_id ||
+        '',
+      ),
+      beneficiaryName: String(
+        regData?.beneficiary_name ||
+        regData?.account_name ||
+        regData?.name ||
+        account?.name ||
+        '',
+      ),
+      email: String(regData?.email_id || regData?.email || cleanEmail),
+      ifsc: String(regData?.ifsc || regData?.ifsccode || account?.ifsc || '').toUpperCase(),
+      mobile: String(regData?.mobile || regData?.mobile_number || mobile || ''),
+      message: payload?.message || 'Beneficiary registered successfully',
+    }
+  },
+
+  async enquiryBeneficiary({ payoutId }) {
+    if (payoutId === undefined || payoutId === null || String(payoutId).trim() === '') {
+      throw new Error('Beneficiary payout ID is missing. Please refresh the list and try again.')
+    }
+
+    const { response, payload } = await postPayout(
+      {
+        payout_id: payoutId,
+      },
+      getBeneficiaryEnquiryUrl(),
+    )
+
+    assertPayoutOk(response, payload, 'Unable to verify beneficiary details.')
+
+    const data =
+      payload?.data && typeof payload.data === 'object' && !Array.isArray(payload.data)
+        ? payload.data
+        : payload
+
+    return {
+      payoutId,
+      beneCode: String(data?.beneCode || data?.bene_code || ''),
+      beneficiaryName: String(data?.beneficiaryName || data?.beneficiary_name || ''),
+      accountNumber: String(data?.accountNumber || data?.account_number || ''),
+      bankName: String(data?.bankName || data?.bank_name || ''),
+      ifsc: String(data?.ifscCode || data?.ifsc || '').toUpperCase(),
+      email: String(data?.emailId || data?.email_id || data?.email || ''),
+      mobile: String(data?.mobileNumber || data?.mobile || ''),
+      status: String(data?.status || ''),
+      message: payload?.message || 'Beneficiary details retrieved successfully.',
+    }
+  },
+
+  async addBeneficiary({ mobile, aadhaar, profileId = '', account }) {
     const cleanEmail = String(account?.email || '').trim()
-    const fields = {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      throw new Error('Please enter a valid email address.')
+    }
+
+    const { response, payload } = await postPayout({
       type: 'addbank',
+      payout_type: 'nixafin_v3',
       bank_name: account.bank,
       ifsc: account.ifsc,
       account_number: String(account.accountNumber),
@@ -312,52 +444,72 @@ export const payoutService = {
 
     assertPayoutOk(response, payload, 'Unable to add bank account.')
 
-    if (cleanEmail) {
-      saveBeneExtra({
-        mobile,
-        accountNumber: account.accountNumber,
+    const directPayoutId =
+      payload?.payout_id ?? payload?.data?.payout_id ?? payload?.data?.id ?? ''
+
+    const afterAdd = await this.lookupCustomer(mobile)
+    const listAfterAdd = Array.isArray(afterAdd?.beneficiaries) ? afterAdd.beneficiaries : []
+    const cleanAcc = String(account.accountNumber || '').trim()
+    const cleanIfsc = String(account.ifsc || '').trim().toUpperCase()
+
+    const matched = directPayoutId
+      ? listAfterAdd.find((b) => String(b.id) === String(directPayoutId)) || {
+          id: directPayoutId,
+          accountNumber: cleanAcc,
+          bank: account.bank,
+          ifsc: cleanIfsc,
+          name: account.name,
+        }
+      : [...listAfterAdd]
+          .reverse()
+          .find(
+            (b) =>
+              String(b.accountNumber || '').trim() === cleanAcc &&
+              (!cleanIfsc || String(b.ifsc || '').trim().toUpperCase() === cleanIfsc),
+          ) || listAfterAdd[listAfterAdd.length - 1]
+
+    if (
+      !matched ||
+      matched.id === undefined ||
+      matched.id === null ||
+      String(matched.id).trim() === ''
+    ) {
+      throw new Error('Unable to resolve newly added beneficiary ID. Please refresh and try again.')
+    }
+
+    const registered = await this.registerBeneficiary({
+      payoutId: matched.id,
+      email: cleanEmail,
+      profileId,
+      account: {
+        ...account,
+        accountNumber: matched.accountNumber || account.accountNumber,
+        bank: matched.bank || account.bank,
+        ifsc: matched.ifsc || account.ifsc,
+        name: matched.name || account.name,
         email: cleanEmail,
-      })
-    }
-
-    const refreshed = await this.lookupCustomer(mobile)
-    return refreshed?.beneficiaries || []
-  },
-
-  async verifyBeneficiary({ mobile, bankId, profileId, account }) {
-    if (bankId === undefined || bankId === null || String(bankId).trim() === '') {
-      throw new Error('Beneficiary bank ID is missing. Please refresh the list and try again.')
-    }
-
-    const txnid = buildTxnId(bankId, profileId)
-
-    const { response, payload } = await postPayout({
-      type: 'payoutverify',
-      txnid,
-      payout_id: bankId,
-      id: bankId,
-      mobile: String(mobile),
-      bank_name: account?.bank || '',
-      ifsc: account?.ifsc || '',
-      account_number: String(account?.accountNumber || ''),
-      account_name: account?.name || '',
+      },
+      mobile,
     })
 
-    assertPayoutOk(response, payload, 'Bank account verification failed.')
-    const status = String(payload?.statuscode || '').toUpperCase()
-    if (status && status !== 'TXN') {
-      throw new Error(payload?.message || 'Bank account verification failed.')
-    }
+    const refreshedList = listAfterAdd.map((b) =>
+      String(b.id) === String(matched.id)
+        ? {
+            ...b,
+            verified: true,
+            email: b.email || registered.email,
+            beneCode: b.beneCode || registered.beneCode,
+          }
+        : b,
+    )
 
-    const refreshed = await this.lookupCustomer(mobile)
     return {
-      txnid,
-      message: payload?.message || 'Bank account verified successfully.',
-      beneficiaries: refreshed?.beneficiaries || [],
+      registered,
+      beneficiaries: refreshedList,
     }
   },
 
-  async initiatePayout({ payoutId, profileId, amount, mode = 'IMPS' }) {
+  async initiatePayout({ payoutId, profileId, amount, mode = 'IMPS', purpose = 'Business payment' }) {
     if (payoutId === undefined || payoutId === null || String(payoutId).trim() === '') {
       throw new Error('Beneficiary payout ID is missing. Please refresh the list and try again.')
     }
@@ -367,16 +519,23 @@ export const payoutService = {
       throw new Error('Please enter a valid payout amount.')
     }
 
-    const txnid = buildTxnId(payoutId, profileId)
-    const cleanMode = String(mode || 'IMPS').trim().toLowerCase()
+    const safeProfileId = String(profileId || '').replace(/[^A-Za-z0-9]/g, '')
+    const txnid = safeProfileId
+      ? `T${safeProfileId}${Date.now()}`.slice(0, 32)
+      : buildTxnId(payoutId, profileId)
+    const cleanMode = String(mode || 'IMPS').trim().toUpperCase()
+    const cleanPurpose = String(purpose || 'Business payment').trim()
 
-    const { response, payload } = await postPayout({
-      type: 'transaction',
-      payout_id: payoutId,
-      amount: numericAmount.toFixed(2),
-      mode: cleanMode,
-      txnid,
-    })
+    const { response, payload } = await postPayout(
+      {
+        purpose: cleanPurpose,
+        payout_id: payoutId,
+        amount: String(numericAmount),
+        transfer_mode: cleanMode,
+        txnid,
+      },
+      getPayoutInitiateUrl(),
+    )
 
     if (response.status === 401 || response.status === 403) {
       throw new Error(payload?.message || 'Payout authentication failed. Please check your token.')
@@ -433,7 +592,7 @@ export const payoutService = {
         'Your transaction has been initiated successfully. Please check Reports for more details.',
       apiTxnId: innerData?.apiTxnId || innerData?.requestId || '',
       utr: innerData?.utr || '',
-      amount: innerData?.amount ?? numericAmount.toFixed(2),
+      amount: innerData?.amount ?? String(numericAmount),
       beneficiaryName: innerData?.beneficiaryName || '',
       bankName: innerData?.bankName || '',
       accountNumber: innerData?.accountNumber || '',

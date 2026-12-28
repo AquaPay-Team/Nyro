@@ -1,9 +1,11 @@
 import { useState, useEffect } from 'react'
 import { useBanksQuery } from '../../../hooks/queries/usePayoutQuery'
 
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
 /**
- * Modal dialog for adding a new beneficiary bank account:
- * 1. Live Bank Select -> 2. Account Number -> 3. Auto-fetched IFSC (Read-only) -> 4. Holder Name -> Add Bank
+ * Modal dialog for adding and registering a new beneficiary bank account:
+ * 1. Live Bank Select -> 2. Account Number -> 3. Auto-fetched IFSC -> 4. Holder Name -> 5. Email -> Add Bank
  */
 export default function AddBankAccountModal({
   isOpen,
@@ -86,8 +88,8 @@ export default function AddBankAccountModal({
       setError('Please enter the account holder name.')
       return
     }
-    const cleanEmail = email.trim()
-    if (cleanEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    const cleanEmail = email.trim().toLowerCase()
+    if (!EMAIL_REGEX.test(cleanEmail)) {
       setError('Please enter a valid email address.')
       return
     }
@@ -122,7 +124,7 @@ export default function AddBankAccountModal({
               Add Bank Account
             </h3>
             <p className="text-[12px] text-inkMuted mt-0.5">
-              Select bank and enter account details to link beneficiary.
+              Select bank and enter account details to register beneficiary.
             </p>
           </div>
 
@@ -247,16 +249,16 @@ export default function AddBankAccountModal({
             />
           </div>
 
-          {/* 5. Email Address */}
+          {/* 5. Email Address (Required for v3 beneficiary register) */}
           <div>
             <label
-              htmlFor="add-bank-email"
+              htmlFor="beneficiary-email-field"
               className="block text-[12px] font-semibold text-inkPrimary mb-1.5"
             >
-              Email Address
+              Email Address <span className="text-rose-500">*</span>
             </label>
             <input
-              id="add-bank-email"
+              id="beneficiary-email-field"
               name="beneficiary_email_no_autofill"
               type="email"
               autoComplete="off"
@@ -291,7 +293,7 @@ export default function AddBankAccountModal({
               disabled={isSubmitting}
               className="px-5 py-2 rounded-lg text-white text-[13px] font-semibold transition-colors shadow-xs cursor-pointer btn-brand disabled:opacity-60"
             >
-              {isSubmitting ? 'Adding...' : 'Add Bank'}
+              {isSubmitting ? 'Registering...' : 'Add Bank'}
             </button>
           </div>
         </form>
