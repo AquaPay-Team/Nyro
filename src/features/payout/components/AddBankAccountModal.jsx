@@ -16,6 +16,7 @@ export default function AddBankAccountModal({
   const [accountNumber, setAccountNumber] = useState('')
   const [ifscCode, setIfscCode] = useState('')
   const [holderName, setHolderName] = useState('')
+  const [email, setEmail] = useState('')
   const [error, setError] = useState('')
 
   const {
@@ -32,6 +33,7 @@ export default function AddBankAccountModal({
       setAccountNumber('')
       setIfscCode('')
       setHolderName('')
+      setEmail('')
       setError('')
     }
   }, [isOpen])
@@ -84,6 +86,11 @@ export default function AddBankAccountModal({
       setError('Please enter the account holder name.')
       return
     }
+    const cleanEmail = email.trim()
+    if (cleanEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      setError('Please enter a valid email address.')
+      return
+    }
 
     setError('')
     await onAddAccount({
@@ -91,6 +98,7 @@ export default function AddBankAccountModal({
       accountNumber,
       ifsc: ifscCode.trim().toUpperCase(),
       name: holderName.trim(),
+      email: cleanEmail,
     })
   }
 
@@ -235,6 +243,29 @@ export default function AddBankAccountModal({
                 setError('')
               }}
               placeholder="e.g. Shubham"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-borderDefault bg-surface text-[13px] text-inkPrimary placeholder:text-inkMuted focus:outline-none focus:border-[#243C88] focus:ring-2 focus:ring-[#243C88]/15"
+            />
+          </div>
+
+          {/* 5. Email Address */}
+          <div>
+            <label
+              htmlFor="add-bank-email"
+              className="block text-[12px] font-semibold text-inkPrimary mb-1.5"
+            >
+              Email Address
+            </label>
+            <input
+              id="add-bank-email"
+              name="beneficiary_email_no_autofill"
+              type="email"
+              autoComplete="off"
+              value={email}
+              onChange={(e) => {
+                setEmail(e.target.value)
+                setError('')
+              }}
+              placeholder="e.g. name@gmail.com"
               className="w-full px-3.5 py-2.5 rounded-xl border border-borderDefault bg-surface text-[13px] text-inkPrimary placeholder:text-inkMuted focus:outline-none focus:border-[#243C88] focus:ring-2 focus:ring-[#243C88]/15"
             />
           </div>
