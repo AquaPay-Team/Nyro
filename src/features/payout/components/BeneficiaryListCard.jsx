@@ -54,55 +54,82 @@ export default function BeneficiaryListCard({
       )}
 
       <div className="overflow-x-auto">
-        <table className="w-full text-left border-collapse">
+        <table className="w-full text-left border-collapse min-w-[980px]">
           <thead>
             <tr className="bg-subtle/60 border-b border-borderSubtle text-[11px] font-bold uppercase tracking-wider text-inkMuted">
-              <th className="px-6 py-3.5">ID</th>
-              <th className="px-6 py-3.5">Name</th>
-              <th className="px-6 py-3.5">Bank</th>
-              <th className="px-6 py-3.5">Account Number</th>
-              <th className="px-6 py-3.5">IFSC</th>
-              <th className="px-6 py-3.5 text-right">Action</th>
+              <th className="px-4 py-3.5">ID</th>
+              <th className="px-4 py-3.5">Beneficiary Name</th>
+              <th className="px-4 py-3.5">Account Number</th>
+              <th className="px-4 py-3.5">Bank Name</th>
+              <th className="px-4 py-3.5">IFSC Code</th>
+              <th className="px-4 py-3.5">Email</th>
+              <th className="px-4 py-3.5">Bene Code</th>
+              <th className="px-4 py-3.5">Status</th>
+              <th className="px-4 py-3.5 text-right">Action</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-borderSubtle text-[13px]">
             {isLoading ? (
               <tr>
-                <td colSpan={6} className="px-6 py-10 text-center text-inkMuted">
+                <td colSpan={9} className="px-6 py-10 text-center text-inkMuted">
                   Loading beneficiary bank accounts...
                 </td>
               </tr>
             ) : beneficiaries.length === 0 ? (
               <tr>
-                <td colSpan={6} className="px-6 py-10 text-center text-inkMuted">
+                <td colSpan={9} className="px-6 py-10 text-center text-inkMuted">
                   No bank accounts linked yet. Click <span className="font-semibold text-inkPrimary">+ Add Bank</span> to add one.
                 </td>
               </tr>
             ) : (
               beneficiaries.map((account) => {
                 const isVerified = Boolean(account.verified)
+                const rawStatus = String(account.status || '').trim().toUpperCase()
+                const statusLabel =
+                  rawStatus || (isVerified ? 'ACTIVE' : 'Unverified')
+                const isActive = statusLabel === 'ACTIVE' || isVerified
+                const isPendingAuth = statusLabel === 'PENDING FOR AUTH'
 
                 return (
                   <tr
                     key={account.id}
                     className="hover:bg-subtle/40 transition-colors"
                   >
-                    <td className="px-6 py-4 text-inkSecondary tabular-nums">
+                    <td className="px-4 py-4 text-inkSecondary tabular-nums whitespace-nowrap">
                       {account.id}
                     </td>
-                    <td className="px-6 py-4 font-semibold text-inkPrimary">
+                    <td className="px-4 py-4 font-semibold text-inkPrimary whitespace-nowrap">
                       {account.name}
                     </td>
-                    <td className="px-6 py-4 text-inkSecondary">
-                      {account.bank}
-                    </td>
-                    <td className="px-6 py-4 font-semibold text-inkPrimary tabular-nums">
+                    <td className="px-4 py-4 font-semibold text-inkPrimary tabular-nums whitespace-nowrap">
                       {maskAccountNumber(account.accountNumber)}
                     </td>
-                    <td className="px-6 py-4 text-inkSecondary tabular-nums uppercase">
+                    <td className="px-4 py-4 text-inkSecondary whitespace-nowrap">
+                      {account.bank}
+                    </td>
+                    <td className="px-4 py-4 text-inkSecondary tabular-nums uppercase whitespace-nowrap">
                       {account.ifsc}
                     </td>
-                    <td className="px-6 py-4 text-right whitespace-nowrap">
+                    <td className="px-4 py-4 text-inkSecondary whitespace-nowrap">
+                      {account.email || '—'}
+                    </td>
+                    <td className="px-4 py-4 font-mono text-[12px] text-inkSecondary whitespace-nowrap">
+                      {account.beneCode || '—'}
+                    </td>
+                    <td className="px-4 py-4 whitespace-nowrap">
+                      <span
+                        className={`text-[12px] font-semibold ${
+                          isActive
+                            ? 'text-emerald-700 dark:text-emerald-400'
+                            : isPendingAuth
+                              ? 'text-amber-700 dark:text-amber-400'
+                              : 'text-inkMuted'
+                        }`}
+                      >
+                        {statusLabel}
+                      </span>
+                    </td>
+                    <td className="px-4 py-4 text-right whitespace-nowrap">
                       {isVerified ? (
                         <button
                           type="button"
