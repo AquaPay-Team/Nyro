@@ -53,27 +53,30 @@ export default function BeneficiaryListCard({
       )}
 
       <div className="overflow-x-auto">
-        <table className="w-full text-left border-collapse">
+        <table className="w-full text-left border-collapse min-w-[980px]">
           <thead>
             <tr className="bg-subtle/60 border-b border-borderSubtle text-[11px] font-bold uppercase tracking-wider text-inkMuted">
-              <th className="px-6 py-3.5">ID</th>
-              <th className="px-6 py-3.5">Name</th>
-              <th className="px-6 py-3.5">Bank</th>
-              <th className="px-6 py-3.5">Account Number</th>
-              <th className="px-6 py-3.5">IFSC</th>
-              <th className="px-6 py-3.5 text-right">Action</th>
+              <th className="px-4 py-3.5">ID</th>
+              <th className="px-4 py-3.5">Beneficiary Name</th>
+              <th className="px-4 py-3.5">Account Number</th>
+              <th className="px-4 py-3.5">Bank Name</th>
+              <th className="px-4 py-3.5">IFSC Code</th>
+              <th className="px-4 py-3.5">Email</th>
+              <th className="px-4 py-3.5">Bene Code</th>
+              <th className="px-4 py-3.5">Status</th>
+              <th className="px-4 py-3.5 text-right">Action</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-borderSubtle text-[13px]">
             {isLoading ? (
               <tr>
-                <td colSpan={6} className="px-6 py-10 text-center text-inkMuted">
+                <td colSpan={9} className="px-6 py-10 text-center text-inkMuted">
                   Loading beneficiary bank accounts...
                 </td>
               </tr>
             ) : beneficiaries.length === 0 ? (
               <tr>
-                <td colSpan={6} className="px-6 py-10 text-center text-inkMuted">
+                <td colSpan={9} className="px-6 py-10 text-center text-inkMuted">
                   No bank accounts linked yet. Click <span className="font-semibold text-inkPrimary">+ Add Bank</span> to add one.
                 </td>
               </tr>

@@ -156,13 +156,50 @@ function assertPayoutOk(response, payload, fallbackMessage) {
   }
 }
 
+const BENE_EXTRAS_STORAGE_KEY = 'nyro_beneficiary_extras'
+
+function readBeneExtras() {
+  try {
+    const raw = localStorage.getItem(BENE_EXTRAS_STORAGE_KEY)
+    return raw ? JSON.parse(raw) : {}
+  } catch {
+    return {}
+  }
+}
+
+function saveBeneExtra({ mobile, accountNumber, email }) {
+  const cleanEmail = String(email || '').trim()
+  const cleanAcc = String(accountNumber || '').trim()
+  if (!cleanEmail || !cleanAcc) return
+  try {
+    const map = readBeneExtras()
+    const key = `${String(mobile || '').trim()}:${cleanAcc}`
+    map[key] = { ...(map[key] || {}), email: cleanEmail }
+    localStorage.setItem(BENE_EXTRAS_STORAGE_KEY, JSON.stringify(map))
+  } catch {
+    // ignore storage errors
+  }
+}
+
 const normalizeBeneficiary = (item) => {
   const rawId = item?.id ?? item?.payout_id ?? item?.beneficiary_id ?? ''
+  const accountNumber = String(item?.accountno || item?.account_number || item?.accountNumber || '')
+  const mobile = String(item?.mobile || '').trim()
+  const extras = readBeneExtras()
+  const cached = extras[`${mobile}:${accountNumber}`] || {}
+
+  const verified =
+    item?.is_verified === true ||
+    item?.is_verified === 1 ||
+    String(item?.is_verified).toLowerCase() === 'true' ||
+    String(item?.is_verified) === '1'
+  const rawNixafinStatus = String(item?.nixafin_status || item?.status || '').trim()
+
   return {
     id: rawId !== '' && rawId !== null && rawId !== undefined ? rawId : '',
     name: item?.account_name || item?.name || item?.holder_name || '',
     bank: item?.bankname || item?.bank_name || item?.bank || '',
-    accountNumber: String(item?.accountno || item?.account_number || item?.accountNumber || ''),
+    accountNumber,
     ifsc: (item?.ifsccode || item?.ifsc || item?.ifsc_code || '').toUpperCase(),
     email: item?.email_id || item?.email || '',
     beneCode: item?.bene_code || item?.beneCode || item?.benecode || '',
@@ -398,7 +435,12 @@ export const payoutService = {
       account_name: account.name,
       mobile: String(mobile),
       aadhaar_number: String(aadhaar || ''),
-    })
+    }
+    if (cleanEmail) {
+      fields.email = cleanEmail
+    }
+
+    const { response, payload } = await postPayout(fields)
 
     assertPayoutOk(response, payload, 'Unable to add bank account.')
 
