@@ -188,12 +188,17 @@ const normalizeBeneficiary = (item) => {
   const extras = readBeneExtras()
   const cached = extras[`${mobile}:${accountNumber}`] || {}
 
+  const beneCode = String(
+    item?.nixafin_bene_code || item?.bene_code || item?.beneCode || item?.benecode || '',
+  ).trim()
+  const rawNixafinStatus = String(item?.nixafin_status || item?.status || '').trim()
   const verified =
     item?.is_verified === true ||
     item?.is_verified === 1 ||
     String(item?.is_verified).toLowerCase() === 'true' ||
-    String(item?.is_verified) === '1'
-  const rawNixafinStatus = String(item?.nixafin_status || item?.status || '').trim()
+    String(item?.is_verified) === '1' ||
+    rawNixafinStatus.toUpperCase() === 'ACTIVE' ||
+    Boolean(beneCode)
 
   return {
     id: rawId !== '' && rawId !== null && rawId !== undefined ? rawId : '',
@@ -201,14 +206,10 @@ const normalizeBeneficiary = (item) => {
     bank: item?.bankname || item?.bank_name || item?.bank || '',
     accountNumber,
     ifsc: (item?.ifsccode || item?.ifsc || item?.ifsc_code || '').toUpperCase(),
-    email: item?.email_id || item?.email || '',
-    beneCode: item?.bene_code || item?.beneCode || item?.benecode || '',
-    verified:
-      item?.is_verified === true ||
-      item?.is_verified === 1 ||
-      String(item?.is_verified).toLowerCase() === 'true' ||
-      String(item?.is_verified) === '1' ||
-      Boolean(item?.bene_code || item?.beneCode || item?.benecode),
+    email: String(item?.email || item?.email_id || item?.nixafin_email || cached?.email || '').trim(),
+    beneCode,
+    status: rawNixafinStatus || (verified ? 'ACTIVE' : ''),
+    verified,
   }
 }
 
