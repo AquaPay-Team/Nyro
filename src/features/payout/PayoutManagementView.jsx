@@ -1,17 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   useAddBeneficiaryMutation,
+  useBanksQuery,
   useBeneficiariesQuery,
+  useEnquiryBeneficiaryMutation,
   useInitiatePayoutMutation,
   useLookupCustomerMutation,
-  useVerifyBeneficiaryMutation,
   useVerifyCustomerKycMutation,
 } from '../../hooks/queries/usePayoutQuery'
 import FindCustomerCard from './components/FindCustomerCard'
 import CustomerVerificationCard from './components/CustomerVerificationCard'
 import BeneficiaryListCard from './components/BeneficiaryListCard'
 import AddBankAccountModal from './components/AddBankAccountModal'
-import ConfirmVerifyModal from './components/ConfirmVerifyModal'
+import BeneficiaryRegisteredModal from './components/BeneficiaryRegisteredModal'
 import TransferPayoutModal from './components/TransferPayoutModal'
 import TransactionResultModal from './components/TransactionResultModal'
 
@@ -48,12 +49,12 @@ export default function PayoutManagementView({
   const [lookupError, setLookupError] = useState('')
   const [kycError, setKycError] = useState('')
   const [addBankError, setAddBankError] = useState('')
-  const [verifyBankError, setVerifyBankError] = useState('')
+  const [verifyBeneError, setVerifyBeneError] = useState('')
   const [transferError, setTransferError] = useState('')
   const [actionBanner, setActionBanner] = useState(null)
 
   const [isAddModalOpen, setIsAddModalOpen] = useState(false)
-  const [verifyTarget, setVerifyTarget] = useState(null)
+  const [registeredBeneficiary, setRegisteredBeneficiary] = useState(null)
   const [transferTarget, setTransferTarget] = useState(null)
   const [payoutResult, setPayoutResult] = useState({
     isOpen: false,
@@ -65,15 +66,18 @@ export default function PayoutManagementView({
   })
 
   const beneficiarySectionRef = useRef(null)
+  const lookupLockRef = useRef(false)
   const addBankLockRef = useRef(false)
-  const verifyLockRef = useRef(false)
+  const verifyBeneLockRef = useRef(false)
   const payoutLockRef = useRef(false)
 
   const lookupMutation = useLookupCustomerMutation()
   const verifyKycMutation = useVerifyCustomerKycMutation()
   const addBeneficiaryMutation = useAddBeneficiaryMutation()
-  const verifyBeneficiaryMutation = useVerifyBeneficiaryMutation()
+  const enquiryBeneficiaryMutation = useEnquiryBeneficiaryMutation()
   const initiatePayoutMutation = useInitiatePayoutMutation()
+
+  useBanksQuery(mobileInput.length === 10 || step !== 'idle')
 
   const beneficiariesQuery = useBeneficiariesQuery(
     activeMobile,
@@ -105,25 +109,22 @@ export default function PayoutManagementView({
     return () => clearTimeout(timer)
   }, [actionBanner])
 
-  const handleMobileChange = (value) => {
-    const digitsOnly = value.replace(/\D/g, '').slice(0, 10)
-    setMobileInput(digitsOnly)
-    if (lookupError) setLookupError('')
-  }
-
-  const handleFetchCustomer = async () => {
-    if (mobileInput.length !== 10) {
+  const handleFetchCustomer = async (overrideMobile) => {
+    const targetMobile = typeof overrideMobile === 'string' ? overrideMobile : mobileInput
+    if (targetMobile.length !== 10) {
       setLookupError('Please enter a valid 10-digit mobile number.')
       return
     }
+    if (lookupLockRef.current || lookupMutation.isPending) return
+    lookupLockRef.current = true
 
     setLookupError('')
     setKycError('')
     setActionBanner(null)
 
     try {
-      const res = await lookupMutation.mutateAsync(mobileInput)
-      setActiveMobile(mobileInput)
+      const res = await lookupMutation.mutateAsync(targetMobile)
+      setActiveMobile(targetMobile)
 
       if (res?.customer) {
         setVerifiedCustomer(res.customer)
@@ -133,13 +134,24 @@ export default function PayoutManagementView({
         setStep('needs_kyc')
         setActionBanner({
           tone: 'info',
-          message: `KYC not completed for +91 ${mobileInput}. Please complete KYC first to continue.`,
+          message: `KYC not completed for +91 ${targetMobile}. Please complete KYC first to continue.`,
         })
       }
     } catch (err) {
       setLookupError(
         getSafeErrorMessage(err, 'Unable to fetch customer details right now. Please try again.')
       )
+    } finally {
+      lookupLockRef.current = false
+    }
+  }
+
+  const handleMobileChange = (value) => {
+    const digitsOnly = value.replace(/\D/g, '').slice(0, 10)
+    setMobileInput(digitsOnly)
+    if (lookupError) setLookupError('')
+    if (digitsOnly.length === 10 && digitsOnly !== mobileInput && step === 'idle') {
+      handleFetchCustomer(digitsOnly)
     }
   }
 
@@ -175,6 +187,7 @@ export default function PayoutManagementView({
   }
 
   const handleResetCustomer = () => {
+    lookupLockRef.current = false
     setMobileInput('')
     setActiveMobile('')
     setStep('idle')
@@ -182,11 +195,11 @@ export default function PayoutManagementView({
     setLookupError('')
     setKycError('')
     setAddBankError('')
-    setVerifyBankError('')
+    setVerifyBeneError('')
     setTransferError('')
     setActionBanner(null)
     setIsAddModalOpen(false)
-    setVerifyTarget(null)
+    setRegisteredBeneficiary(null)
     setTransferTarget(null)
   }
 
@@ -195,77 +208,50 @@ export default function PayoutManagementView({
     addBankLockRef.current = true
     setActionBanner(null)
     setAddBankError('')
+    setVerifyBeneError('')
     try {
-      await addBeneficiaryMutation.mutateAsync({
+      const result = await addBeneficiaryMutation.mutateAsync({
         mobile: activeMobile,
         aadhaar: verifiedCustomer?.aadhaar || '',
+        profileId: verifiedCustomer?.id || '',
         account: accountPayload,
       })
 
       setIsAddModalOpen(false)
-      const msg = `${accountPayload.bank} (${maskAccount(accountPayload.accountNumber)}) added successfully.`
+      const msg = result?.registered?.message || 'Beneficiary registered successfully'
       setActionBanner({ tone: 'success', message: msg })
       onShowToast?.(msg)
+      setRegisteredBeneficiary(result?.registered || null)
     } catch (err) {
       setAddBankError(
-        getSafeErrorMessage(err, 'Unable to add bank account. Please try again.'),
+        getSafeErrorMessage(err, 'Unable to register bank account. Please try again.'),
       )
     } finally {
       addBankLockRef.current = false
     }
   }
 
-  const handleOpenVerifyById = (bankId) => {
-    const found = beneficiaries.find((b) => b.id === bankId)
-    if (found) {
-      setVerifyBankError('')
-      setVerifyTarget(found)
+  const handleVerifyBeneficiary = async (registered) => {
+    if (!registered?.payoutId || verifyBeneLockRef.current || enquiryBeneficiaryMutation.isPending) {
+      return
     }
-  }
-
-  const handleConfirmVerifyAccount = async () => {
-    if (!verifyTarget || verifyLockRef.current || verifyBeneficiaryMutation.isPending) return
-    verifyLockRef.current = true
-
-    setActionBanner(null)
-    setVerifyBankError('')
-
+    verifyBeneLockRef.current = true
+    setVerifyBeneError('')
     try {
-      const result = await verifyBeneficiaryMutation.mutateAsync({
+      const res = await enquiryBeneficiaryMutation.mutateAsync({
+        payoutId: registered.payoutId,
         mobile: activeMobile,
-        bankId: verifyTarget.id,
-        profileId: verifiedCustomer?.id || '',
-        account: verifyTarget,
       })
-
-      const baseMsg =
-        result?.message ||
-        `${verifyTarget.bank} (${maskAccount(verifyTarget.accountNumber)}) verified successfully.`
-      const msg = result?.txnid ? `${baseMsg} (TXN ID: ${result.txnid})` : baseMsg
-      const details = [
-        { label: 'Beneficiary', value: verifyTarget.name || '-' },
-        { label: 'Bank', value: verifyTarget.bank || '-' },
-        { label: 'Account No.', value: maskAccount(verifyTarget.accountNumber) || '-' },
-        { label: 'IFSC', value: verifyTarget.ifsc || '-' },
-        { label: 'TXN ID', value: result?.txnid || '-' },
-      ]
-      setVerifyTarget(null)
+      const msg = res?.message || 'Beneficiary details retrieved successfully.'
+      setRegisteredBeneficiary(null)
       setActionBanner({ tone: 'success', message: msg })
       onShowToast?.(msg)
-      setPayoutResult({
-        isOpen: true,
-        status: 'success',
-        title: 'Bank Account Verified',
-        message: baseMsg,
-        amount: null,
-        details,
-      })
     } catch (err) {
-      setVerifyBankError(
-        getSafeErrorMessage(err, 'Account verification failed. Please try again.'),
+      setVerifyBeneError(
+        getSafeErrorMessage(err, 'Unable to verify beneficiary details. Please try again.'),
       )
     } finally {
-      verifyLockRef.current = false
+      verifyBeneLockRef.current = false
     }
   }
 
@@ -335,7 +321,6 @@ export default function PayoutManagementView({
         details,
       })
 
-      // Refresh customer lookup in background so remainingLimit stays up to date
       if (activeMobile) {
         lookupMutation
           .mutateAsync(activeMobile)
@@ -345,7 +330,6 @@ export default function PayoutManagementView({
           .catch(() => {})
       }
 
-      // Decoupled secondary ledger log: never turn a succeeded payout into a transfer error
       try {
         await onSubmitEntry?.({
           amount: String(amount),
@@ -470,7 +454,6 @@ export default function PayoutManagementView({
               setAddBankError('')
               setIsAddModalOpen(true)
             }}
-            onVerifyBank={handleOpenVerifyById}
             onPayBank={(account) => {
               setTransferError('')
               setTransferTarget(account)
@@ -486,27 +469,19 @@ export default function PayoutManagementView({
           setIsAddModalOpen(false)
         }}
         onAddAccount={handleAddAccount}
-        defaultHolderName={verifiedCustomer?.fullName || ''}
         isSubmitting={addBeneficiaryMutation.isPending}
         submitError={addBankError}
       />
 
-      <ConfirmVerifyModal
-        isOpen={Boolean(verifyTarget)}
-        title="Verify Bank Account"
-        message="Confirm that you want to verify this beneficiary bank account."
-        summaryTitle={verifyTarget ? `${verifyTarget.name} · ${verifyTarget.bank}` : ''}
-        summarySubtitle={
-          verifyTarget ? `${maskAccount(verifyTarget.accountNumber)} · ${verifyTarget.ifsc}` : ''
-        }
-        confirmLabel="Verify Account"
-        isSubmitting={verifyBeneficiaryMutation.isPending}
-        error={verifyBankError}
+      <BeneficiaryRegisteredModal
+        registered={registeredBeneficiary}
+        isVerifying={enquiryBeneficiaryMutation.isPending}
+        verifyError={verifyBeneError}
+        onVerify={handleVerifyBeneficiary}
         onClose={() => {
-          setVerifyBankError('')
-          setVerifyTarget(null)
+          setVerifyBeneError('')
+          setRegisteredBeneficiary(null)
         }}
-        onConfirm={handleConfirmVerifyAccount}
       />
 
       <TransferPayoutModal

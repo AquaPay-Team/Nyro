@@ -17,14 +17,13 @@ vi.mock('../services/payout/payoutService', () => ({
     listBanks: vi.fn(),
     listBeneficiaries: vi.fn(),
     addBeneficiary: vi.fn(),
-    verifyBeneficiary: vi.fn(),
     initiatePayout: vi.fn(),
   },
 }))
 
 afterEach(() => {
   cleanup()
-  vi.clearAllMocks()
+  vi.resetAllMocks()
 })
 
 function renderPayout(props = {}) {
@@ -44,7 +43,7 @@ function renderPayout(props = {}) {
 }
 
 describe('PayoutManagementView multi-step workflow', () => {
-  it('supports lookup -> KYC -> beneficiary list -> Add Bank -> Verify Bank error retention -> Pay success', async () => {
+  it('supports lookup -> KYC -> Add Bank with Email -> Beneficiary Registered modal -> Pay success', async () => {
     const onSubmitEntry = vi.fn().mockResolvedValue(undefined)
     const onShowToast = vi.fn()
 
@@ -66,35 +65,34 @@ describe('PayoutManagementView multi-step workflow', () => {
       beneficiaries: [],
     })
     payoutService.listBanks.mockResolvedValue([
-      { id: 1, name: 'STATE BANK OF INDIA', defaultIfsc: 'SBIN0004343' },
+      { id: 1, name: 'KOTAK MAHINDRA BANK LTD', defaultIfsc: 'KKBK0RTGSMI' },
     ])
     payoutService.listBeneficiaries.mockResolvedValue([])
-    payoutService.addBeneficiary.mockResolvedValue([
-      {
-        id: 10,
-        name: 'Mr. Viral Jain',
-        bank: 'STATE BANK OF INDIA',
-        accountNumber: '39794599135',
-        ifsc: 'SBIN0004343',
-        verified: false,
+    payoutService.addBeneficiary.mockResolvedValue({
+      registered: {
+        payoutId: 20099,
+        accountNumber: '7912985654',
+        bankName: 'KOTAK MAHINDRA BANK LTD',
+        beneCode: 'NX1322009856546b9d578d',
+        beneficiaryName: 'Shubham Diwakar',
+        email: 'shubhamdiwakar005@gmail.com',
+        ifsc: 'KKBK0RTGSMI',
+        mobile: '7738647711',
+        message: 'Beneficiary registered successfully',
       },
-    ])
-    payoutService.verifyBeneficiary
-      .mockRejectedValueOnce(new Error('Verification provider timeout'))
-      .mockResolvedValueOnce({
-        txnid: 'NYR10CUST1',
-        message: 'Bank account verified successfully.',
-        beneficiaries: [
-          {
-            id: 10,
-            name: 'Mr. Viral Jain',
-            bank: 'STATE BANK OF INDIA',
-            accountNumber: '39794599135',
-            ifsc: 'SBIN0004343',
-            verified: true,
-          },
-        ],
-      })
+      beneficiaries: [
+        {
+          id: 20099,
+          name: 'Shubham Diwakar',
+          bank: 'KOTAK MAHINDRA BANK LTD',
+          accountNumber: '7912985654',
+          ifsc: 'KKBK0RTGSMI',
+          email: 'shubhamdiwakar005@gmail.com',
+          beneCode: 'NX1322009856546b9d578d',
+          verified: true,
+        },
+      ],
+    })
     payoutService.initiatePayout
       .mockRejectedValueOnce(new Error('Insufficient wallet balance'))
       .mockResolvedValueOnce({
@@ -107,7 +105,11 @@ describe('PayoutManagementView multi-step workflow', () => {
 
     const mobileInput = screen.getByPlaceholderText('Enter 10-digit number')
     fireEvent.change(mobileInput, { target: { value: '7738647711' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Fetch Customer' }))
+
+    await waitFor(() => {
+      expect(payoutService.listBanks).toHaveBeenCalledTimes(1)
+      expect(payoutService.lookupCustomer).toHaveBeenCalledWith('7738647711')
+    })
 
     expect(await screen.findByText('Customer Verification')).toBeTruthy()
     fireEvent.change(screen.getByPlaceholderText('Enter customer name'), {
@@ -134,38 +136,42 @@ describe('PayoutManagementView multi-step workflow', () => {
 
     const bankSelect = await screen.findByLabelText('Select Bank')
     await waitFor(() => {
-      expect(screen.getByRole('option', { name: 'STATE BANK OF INDIA' })).toBeTruthy()
+      expect(screen.getByRole('option', { name: 'KOTAK MAHINDRA BANK LTD' })).toBeTruthy()
     })
-    fireEvent.change(bankSelect, { target: { value: 'STATE BANK OF INDIA' } })
+    fireEvent.change(bankSelect, { target: { value: 'KOTAK MAHINDRA BANK LTD' } })
 
     const ifscInput = screen.getByLabelText('IFSC Code')
-    expect(ifscInput.value).toBe('SBIN0004343')
+    expect(ifscInput.value).toBe('KKBK0RTGSMI')
 
     fireEvent.change(screen.getByLabelText('Bank Account Number'), {
-      target: { value: '39794599135' },
+      target: { value: '7912985654' },
     })
     fireEvent.change(screen.getByLabelText('Account Holder Name'), {
-      target: { value: 'Mr. Viral Jain' },
+      target: { value: 'Shubham Diwakar' },
     })
 
+    // Cannot submit Add Bank without Email
+    fireEvent.click(screen.getByRole('button', { name: 'Add Bank' }))
+    expect(screen.getByText('Please enter a valid email address.')).toBeTruthy()
+    expect(payoutService.addBeneficiary).not.toHaveBeenCalled()
+
+    fireEvent.change(screen.getByLabelText(/Email Address/i), {
+      target: { value: 'shubhamdiwakar005@gmail.com' },
+    })
     fireEvent.click(screen.getByRole('button', { name: 'Add Bank' }))
 
-    expect(await screen.findByText('Mr. Viral Jain')).toBeTruthy()
+    // Registered details modal renders with Bene Code & Close & Verify Account button
+    expect(
+      await screen.findByRole('heading', { name: 'Beneficiary registered successfully' }),
+    ).toBeTruthy()
+    const regDialog = screen.getByRole('dialog')
+    expect(within(regDialog).getByText('NX1322009856546b9d578d')).toBeTruthy()
+    expect(within(regDialog).getByText('shubhamdiwakar005@gmail.com')).toBeTruthy()
 
-    // Click Verify -> first attempt fails -> modal stays open with inline error
-    fireEvent.click(screen.getByRole('button', { name: 'Verify' }))
-    expect(await screen.findByText('Verify Bank Account')).toBeTruthy()
-    const verifyDialog = screen.getByRole('dialog')
-    fireEvent.click(within(verifyDialog).getByRole('button', { name: 'Verify Account' }))
+    fireEvent.click(within(regDialog).getByRole('button', { name: /Close & Verify Account/i }))
 
-    expect(await screen.findByText('Verification provider timeout')).toBeTruthy()
-    expect(verifyDialog).toBeTruthy()
-
-    // Retry Verify -> succeeds, opens verification result modal with TXN ID, then close it
-    fireEvent.click(within(verifyDialog).getByRole('button', { name: 'Verify Account' }))
-    expect(await screen.findByText('Bank Account Verified')).toBeTruthy()
-    expect(screen.getByText('NYR10CUST1')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Done' }))
+    // Old Verify button is gone; Pay button is directly available on the row
+    expect(screen.queryByRole('button', { name: 'Verify' })).toBeNull()
     expect(await screen.findByRole('button', { name: 'Pay' })).toBeTruthy()
 
     // Click Pay -> enter amount -> first attempt fails -> modal stays open with inline error
@@ -186,7 +192,7 @@ describe('PayoutManagementView multi-step workflow', () => {
       expect(onSubmitEntry).toHaveBeenCalledWith(
         expect.objectContaining({
           amount: '1000.00',
-          product: 'Payout · IMPS · STATE BANK OF INDIA',
+          product: 'Payout · IMPS · KOTAK MAHINDRA BANK LTD',
         }),
       )
     })
@@ -226,6 +232,9 @@ describe('PayoutManagementView multi-step workflow', () => {
         verified: true,
       },
     ])
+    payoutService.listBanks.mockResolvedValue([
+      { id: 1, name: 'STATE BANK OF INDIA', defaultIfsc: 'SBIN0004343' },
+    ])
     payoutService.initiatePayout.mockResolvedValue({
       txnid: 'T1321700000',
       apiTxnId: 'API-777',
@@ -240,7 +249,11 @@ describe('PayoutManagementView multi-step workflow', () => {
     fireEvent.change(screen.getByPlaceholderText('Enter 10-digit number'), {
       target: { value: '7738647711' },
     })
-    fireEvent.click(screen.getByRole('button', { name: 'Fetch Customer' }))
+
+    await waitFor(() => {
+      expect(payoutService.listBanks).toHaveBeenCalledTimes(1)
+      expect(payoutService.lookupCustomer).toHaveBeenCalledWith('7738647711')
+    })
 
     fireEvent.click(await screen.findByRole('button', { name: 'Pay' }))
     fireEvent.change(screen.getByLabelText('Amount (INR)'), {
@@ -270,6 +283,7 @@ describe('PayoutManagementView multi-step workflow', () => {
     payoutService.listBanks.mockResolvedValue([
       { id: 1, name: 'STATE BANK OF INDIA', defaultIfsc: 'SBIN0004343' },
     ])
+    payoutService.listBeneficiaries.mockResolvedValue([])
     payoutService.addBeneficiary.mockRejectedValue(new Error('Duplicate bank account'))
 
     renderPayout()
@@ -277,7 +291,6 @@ describe('PayoutManagementView multi-step workflow', () => {
     fireEvent.change(screen.getByPlaceholderText('Enter 10-digit number'), {
       target: { value: '7738647711' },
     })
-    fireEvent.click(screen.getByRole('button', { name: 'Fetch Customer' }))
 
     expect(await screen.findByText('Payouts Beneficiary List')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: /\+\s*Add Bank/i }))
@@ -293,6 +306,9 @@ describe('PayoutManagementView multi-step workflow', () => {
     })
     fireEvent.change(screen.getByLabelText('Account Holder Name'), {
       target: { value: 'Mr. Viral Jain' },
+    })
+    fireEvent.change(screen.getByLabelText(/Email Address/i), {
+      target: { value: 'viral@gmail.com' },
     })
 
     fireEvent.click(screen.getByRole('button', { name: 'Add Bank' }))

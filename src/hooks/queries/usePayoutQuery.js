@@ -59,26 +59,35 @@ export function useAddBeneficiaryMutation() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (payload) => payoutService.addBeneficiary(payload),
-    onSuccess: (updatedList, variables) => {
+    onSuccess: (result, variables) => {
       if (!variables?.mobile) return
-      queryClient.setQueryData(
-        PAYOUT_QUERY_KEYS.beneficiaries(variables.mobile),
-        Array.isArray(updatedList) ? updatedList : []
-      )
+      const nextList = Array.isArray(result)
+        ? result
+        : Array.isArray(result?.beneficiaries)
+          ? result.beneficiaries
+          : []
+      queryClient.setQueryData(PAYOUT_QUERY_KEYS.beneficiaries(variables.mobile), nextList)
+    },
+    onSettled: (_data, error, variables) => {
+      if (error && variables?.mobile) {
+        queryClient.invalidateQueries({
+          queryKey: PAYOUT_QUERY_KEYS.beneficiaries(variables.mobile),
+        })
+      }
     },
   })
 }
 
-export function useVerifyBeneficiaryMutation() {
+export function useEnquiryBeneficiaryMutation() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (payload) => payoutService.verifyBeneficiary(payload),
-    onSuccess: (result, variables) => {
-      if (!variables?.mobile) return
-      queryClient.setQueryData(
-        PAYOUT_QUERY_KEYS.beneficiaries(variables.mobile),
-        Array.isArray(result?.beneficiaries) ? result.beneficiaries : []
-      )
+    mutationFn: ({ payoutId }) => payoutService.enquiryBeneficiary({ payoutId }),
+    onSuccess: (_data, variables) => {
+      if (variables?.mobile) {
+        queryClient.invalidateQueries({
+          queryKey: PAYOUT_QUERY_KEYS.beneficiaries(variables.mobile),
+        })
+      }
     },
   })
 }
