@@ -20,13 +20,13 @@ export default function BeneficiaryRegisteredModal({
   if (!registered) return null
 
   const detailRows = [
-    { label: 'Account Number', value: registered.accountNumber || '—' },
-    { label: 'Bank Name', value: registered.bankName || '—' },
-    { label: 'Bene Code', value: registered.beneCode || '—', mono: true },
     { label: 'Beneficiary Name', value: registered.beneficiaryName || '—' },
-    { label: 'Email', value: registered.email || '—' },
+    { label: 'Bank Name', value: registered.bankName || '—' },
+    { label: 'Account Number', value: registered.accountNumber || '—', mono: true },
     { label: 'IFSC Code', value: registered.ifsc || '—', mono: true },
+    { label: 'Bene Code', value: registered.beneCode || '—', mono: true },
     { label: 'Mobile Number', value: registered.mobile || '—' },
+    { label: 'Email', value: registered.email || '—' },
   ]
 
   return (
@@ -41,65 +41,77 @@ export default function BeneficiaryRegisteredModal({
         aria-modal="true"
         aria-labelledby="bene-registered-title"
         onClick={(e) => e.stopPropagation()}
-        className="bg-surface border border-borderDefault rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4"
+        className="bg-surface border border-borderDefault rounded-2xl max-w-md w-full overflow-hidden shadow-2xl"
       >
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2 min-w-0">
-            <CheckCircle2 className="w-4.5 h-4.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-            <h3
-              id="bene-registered-title"
-              className="text-[14.5px] font-bold text-emerald-700 dark:text-emerald-400 leading-snug truncate"
-            >
-              {registered.message || 'Beneficiary registered successfully'}
-            </h3>
+        {/* Header */}
+        <div className="flex items-start justify-between gap-3 px-6 pt-5 pb-4 border-b border-borderSubtle">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-[#0F1E3D]/8 dark:bg-white/10 flex items-center justify-center shrink-0">
+              <CheckCircle2 className="w-5 h-5 text-[#0F1E3D] dark:text-white" />
+            </div>
+            <div className="min-w-0">
+              <h3
+                id="bene-registered-title"
+                className="text-[15px] font-semibold text-inkPrimary leading-snug truncate"
+              >
+                {registered.message || 'Beneficiary Registered'}
+              </h3>
+              <p className="text-[12px] text-inkMuted mt-0.5">
+                Review details below to verify the account
+              </p>
+            </div>
           </div>
           <button
             type="button"
             disabled={isVerifying}
             onClick={onClose}
             aria-label="Close modal"
-            className="text-inkMuted hover:text-inkPrimary p-1 rounded-lg hover:bg-subtle transition-colors cursor-pointer shrink-0 disabled:opacity-50"
+            className="text-inkMuted hover:text-inkPrimary p-1.5 rounded-lg hover:bg-subtle transition-colors cursor-pointer shrink-0 disabled:opacity-50"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="divide-y divide-borderSubtle border-t border-b border-borderSubtle text-[13px]">
-          {detailRows.map((row) => (
-            <div key={row.label} className="flex items-center justify-between gap-4 py-2.5">
-              <span className="text-inkMuted shrink-0">{row.label}</span>
-              <span
-                className={`font-semibold text-inkPrimary text-right break-all tabular-nums ${
-                  row.mono ? 'font-mono text-[12.5px]' : ''
-                }`}
-              >
-                {row.value}
-              </span>
-            </div>
-          ))}
-        </div>
+        {/* Details */}
+        <div className="px-6 py-4 space-y-4">
+          <div className="divide-y divide-borderSubtle rounded-xl bg-subtle/40 px-4 text-[13px]">
+            {detailRows.map((row) => (
+              <div key={row.label} className="flex items-center justify-between gap-4 py-2.5">
+                <span className="text-inkMuted shrink-0">{row.label}</span>
+                <span
+                  className={`font-medium text-inkPrimary text-right break-all tabular-nums ${
+                    row.mono ? 'font-mono text-[12.5px]' : ''
+                  }`}
+                >
+                  {row.value}
+                </span>
+              </div>
+            ))}
+          </div>
 
-        {verifyError && (
-          <p className="text-xs font-medium text-rose-600 dark:text-rose-400 leading-relaxed">
-            {verifyError}
-          </p>
-        )}
-
-        <button
-          type="button"
-          disabled={isVerifying}
-          onClick={() => (onVerify ? onVerify(registered) : onClose?.())}
-          className="w-full py-2.5 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-600 disabled:opacity-70 text-white text-[13px] font-semibold transition-colors shadow-xs cursor-pointer flex items-center justify-center gap-2"
-        >
-          {isVerifying ? (
-            <>
-              <Loader2 className="w-4 h-4 animate-spin" />
-              Verifying...
-            </>
-          ) : (
-            'Close & Verify Account'
+          {verifyError && (
+            <p className="text-[12.5px] font-medium text-rose-600 dark:text-rose-400 leading-relaxed">
+              {verifyError}
+            </p>
           )}
-        </button>
+
+          {/* Action */}
+          <button
+            type="button"
+            disabled={isVerifying}
+            onClick={() => (onVerify ? onVerify(registered) : onClose?.())}
+            className="w-full py-2.5 px-4 rounded-xl bg-[#0F1E3D] hover:bg-[#162a54] dark:bg-white dark:hover:bg-neutral-100 dark:text-[#0F1E3D] disabled:opacity-70 text-white text-[13px] font-semibold transition-colors cursor-pointer flex items-center justify-center gap-2"
+          >
+            {isVerifying ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin" />
+                Verifying...
+              </>
+            ) : (
+              'Close & Verify Account'
+            )}
+          </button>
+        </div>
       </div>
     </div>
   )
