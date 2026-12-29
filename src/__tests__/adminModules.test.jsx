@@ -434,7 +434,7 @@ describe('Admin Master & Fund Modules', () => {
     const statementMenu = adminNavigationConfig.find((item) => item.id === 'sub-admin-statement')
 
     expect(reportsMenu?.label).toBe('Transaction Report')
-    expect(reportsMenu?.items?.length).toBe(7)
+    expect(reportsMenu?.items?.length).toBe(8)
     expect(reportsMenu?.items?.[0]?.path).toBe('/admin/reports?type=all')
 
     expect(statementMenu?.label).toBe('Account Statement')
