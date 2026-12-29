@@ -190,15 +190,15 @@ export default function ServicesSection({ onOpenModal, onShowToast }) {
       {/* Section Header */}
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
-          <div className="size-6 rounded-md bg-[#DDE9FF] dark:bg-blue-500/20 flex items-center justify-center text-[#1769E8] dark:text-blue-400 shrink-0">
+          <div className="size-7 rounded-lg bg-brandTint border border-brand/15 flex items-center justify-center text-brand shrink-0">
             <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <circle cx="12" cy="12" r="3" />
               <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
             </svg>
           </div>
-          <h2 className="text-base font-semibold tracking-tight text-inkPrimary">Services</h2>
+          <h2 className="text-[16px] font-bold tracking-tight text-inkPrimary">Services</h2>
           <span className="h-4 w-px bg-borderDefault hidden sm:inline-block" aria-hidden="true" />
-          <span className="text-[0.8125rem] text-inkMuted font-medium hidden sm:inline">
+          <span className="text-[12.5px] text-inkMuted font-medium hidden sm:inline">
             Instant payment rails &amp; utility actions
           </span>
         </div>
@@ -210,7 +210,7 @@ export default function ServicesSection({ onOpenModal, onShowToast }) {
               type="button"
               onClick={() => handleScroll('left')}
               aria-label="Scroll services left"
-              className="size-7 rounded-full border border-blue-100 dark:border-blue-900/40 bg-white/90 dark:bg-white/10 hover:bg-[#DDE9FF] dark:hover:bg-blue-600/30 flex items-center justify-center text-[#1769E8] dark:text-blue-300 shadow-2xs transition-colors cursor-pointer"
+              className="btn-secondary size-7 rounded-lg flex items-center justify-center cursor-pointer"
             >
               <Icon name="left" size={13} strokeWidth={2.4} />
             </button>
@@ -218,7 +218,7 @@ export default function ServicesSection({ onOpenModal, onShowToast }) {
               type="button"
               onClick={() => handleScroll('right')}
               aria-label="Scroll services right"
-              className="size-7 rounded-full border border-blue-100 dark:border-blue-900/40 bg-white/90 dark:bg-white/10 hover:bg-[#DDE9FF] dark:hover:bg-blue-600/30 flex items-center justify-center text-[#1769E8] dark:text-blue-300 shadow-2xs transition-colors cursor-pointer"
+              className="btn-secondary size-7 rounded-lg flex items-center justify-center cursor-pointer"
             >
               <Icon name="right" size={13} strokeWidth={2.4} />
             </button>
@@ -227,10 +227,10 @@ export default function ServicesSection({ onOpenModal, onShowToast }) {
           <button
             type="button"
             onClick={() => onShowToast?.('Viewing all payment rails & services')}
-            className="inline-flex items-center gap-1.5 rounded-full border border-blue-100 dark:border-blue-900/40 bg-white/90 dark:bg-white/10 hover:bg-[#DDE9FF] dark:hover:bg-blue-600/30 px-3.5 py-1 text-xs font-semibold text-[#1769E8] dark:text-blue-300 shadow-2xs transition-colors cursor-pointer shrink-0"
+            className="btn-secondary inline-flex items-center gap-1.5 rounded-lg h-7 px-3 text-[12px] font-semibold cursor-pointer shrink-0"
           >
             <span>View All</span>
-            <svg className="w-3.5 h-3.5 text-[#1769E8] dark:text-blue-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+            <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
               <path d="M5 12h14M12 5l7 7-7 7" />
             </svg>
           </button>
@@ -270,9 +270,9 @@ export default function ServicesSection({ onOpenModal, onShowToast }) {
               key={`${s.id}-${index}`}
               name={`ServiceCard-${s.id}-${index}`}
               fallback={
-                <div className="w-[270px] sm:w-[285px] shrink-0 rounded-2xl border border-blue-100/80 bg-gradient-to-br from-[#F5F8FF] via-[#F0F4FF] to-[#EEF3FF] p-5 min-h-[162px] flex flex-col justify-between text-center shadow-xs">
-                  <div className="text-sm font-bold text-slate-900">{s.name}</div>
-                  <div className="text-xs text-slate-500">Temporarily unavailable</div>
+                <div className="w-[270px] sm:w-[285px] shrink-0 rounded-2xl border border-borderDefault bg-surface p-5 min-h-[162px] flex flex-col justify-between text-center shadow-xs">
+                  <div className="text-sm font-bold text-inkPrimary">{s.name}</div>
+                  <div className="text-xs text-inkMuted">Temporarily unavailable</div>
                 </div>
               }
             >
@@ -285,31 +285,31 @@ export default function ServicesSection({ onOpenModal, onShowToast }) {
                     onOpenModal(s.name)
                   }
                 }}
-                className="w-[270px] sm:w-[285px] shrink-0 relative overflow-hidden rounded-2xl border border-blue-100/80 dark:border-blue-900/40 bg-gradient-to-br from-[#F5F8FF] via-[#F0F4FF] to-[#EEF3FF] dark:from-[#131F3B] dark:via-[#162548] dark:to-[#192A52] p-5 flex flex-col justify-between text-left shadow-[0_4px_18px_rgba(72,111,190,0.06)] hover:shadow-[0_8px_24px_rgba(72,111,190,0.12)] hover:border-blue-300/80 dark:hover:border-blue-500/60 hover:-translate-y-1 transition-all duration-300 cursor-pointer group"
+                className="w-[270px] sm:w-[285px] shrink-0 relative overflow-hidden rounded-2xl border border-borderDefault bg-surface p-5 flex flex-col justify-between text-left shadow-xs hover:shadow-md hover:border-brand/40 hover:-translate-y-0.5 transition-all duration-200 cursor-pointer group"
               >
                 {/* Top Row: Elevated Icon */}
                 <div className="flex items-center justify-between w-full pointer-events-none">
-                  <div className="size-10 rounded-xl bg-[#DDE9FF] dark:bg-blue-500/20 border border-blue-200/60 dark:border-blue-400/20 flex items-center justify-center text-[#1769E8] dark:text-blue-400 group-hover:bg-[#1769E8] group-hover:text-white transition-all duration-300 shadow-2xs">
+                  <div className="size-10 rounded-xl bg-brandTint border border-brand/15 flex items-center justify-center text-brand group-hover:bg-[var(--brand-primary)] group-hover:text-white group-hover:border-transparent transition-all duration-200">
                     <Icon name={s.icon} size={18} strokeWidth={2} />
                   </div>
                 </div>
 
                 {/* Middle: Title & Clear Description */}
                 <div className="my-3.5 pointer-events-none">
-                  <div className="text-[15px] font-bold text-slate-900 dark:text-white group-hover:text-[#1769E8] dark:group-hover:text-blue-400 transition-colors">
+                  <div className="text-[15px] font-bold text-inkPrimary group-hover:text-brand transition-colors">
                     {s.name}
                   </div>
-                  <div className="text-xs text-slate-600 dark:text-slate-300 mt-1 leading-relaxed line-clamp-2 min-h-[34px]">
+                  <div className="text-xs text-inkMuted mt-1 leading-relaxed line-clamp-2 min-h-[34px]">
                     {s.description}
                   </div>
                 </div>
 
-                {/* Bottom: Action Pill Bar */}
-                <div className="w-full pt-3 border-t border-blue-100/80 dark:border-blue-900/40 flex items-center justify-between pointer-events-none">
-                  <span className="text-xs font-semibold text-[#1769E8] dark:text-blue-400 group-hover:translate-x-0.5 transition-transform">
+                {/* Bottom: Action Footer Bar */}
+                <div className="w-full pt-3 border-t border-borderSubtle flex items-center justify-between pointer-events-none">
+                  <span className="text-xs font-semibold text-brand group-hover:translate-x-0.5 transition-transform">
                     {s.actionName}
                   </span>
-                  <span className="size-6 rounded-full bg-white dark:bg-white/10 text-[#1769E8] dark:text-blue-300 group-hover:bg-[#1769E8] group-hover:text-white flex items-center justify-center transition-all duration-200 shadow-2xs">
+                  <span className="size-6 rounded-lg bg-brandTint text-brand group-hover:bg-[var(--brand-primary)] group-hover:text-white flex items-center justify-center transition-all duration-200">
                     <svg className="w-3 h-3 transition-transform group-hover:translate-x-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
                       <path d="M5 12h14M12 5l7 7-7 7" />
                     </svg>

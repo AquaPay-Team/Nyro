@@ -122,7 +122,8 @@ export const SERVICE_CATALOG = Object.freeze({
 export const SERVICE_NAME_TO_ROUTE_SLUG = Object.freeze({
   'Add Money': 'add-money',
   Payout: 'payout',
-  BBPS: 'nixafinbbps',
+  'UPI Payout': 'upi-payout',
+  BBPS: 'bbps',
   'Offline Credit Card': 'offline-cc',
   'Credit Card': 'offline-cc',
   CMS: 'cms',

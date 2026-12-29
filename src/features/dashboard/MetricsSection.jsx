@@ -63,9 +63,9 @@ const EMPTY_BENCHMARK_CARDS = [
 ]
 
 const EMPTY_TRANSACTION_STATUS = [
-  { label: 'Successful', amount: '₹ 0.00', percentage: '0%', color: '#2878EA' },
-  { label: 'Failed', amount: '₹ 0.00', percentage: '0%', color: '#8B5CF6' },
-  { label: 'Pending', amount: '₹ 0.00', percentage: '0%', color: '#43C6A7' },
+  { label: 'Successful', amount: '₹ 0.00', percentage: '0%', color: '#2E489E' },
+  { label: 'Failed', amount: '₹ 0.00', percentage: '0%', color: '#E6552B' },
+  { label: 'Pending', amount: '₹ 0.00', percentage: '0%', color: '#0F1E3D' },
 ]
 
 function DashboardIcon(type, size = 20, color = 'currentColor') {
@@ -141,7 +141,7 @@ function TransactionStatusStrip({ statusRows = EMPTY_TRANSACTION_STATUS, success
   const failedPct = parseFloat(String(statusRows[1]?.percentage || '0')) || 0
   const hasAny = successPct > 0 || failedPct > 0 || (parseFloat(String(statusRows[2]?.percentage || '0')) || 0) > 0
   const ringBackground = hasAny
-    ? `conic-gradient(#2878EA 0% ${successPct}%, #8B5CF6 ${successPct}% ${successPct + failedPct}%, #43C6A7 ${successPct + failedPct}% 100%)`
+    ? `conic-gradient(#2E489E 0% ${successPct}%, #E6552B ${successPct}% ${successPct + failedPct}%, #0F1E3D ${successPct + failedPct}% 100%)`
     : 'conic-gradient(#E2E8F0 0% 100%)'
 
   return (
@@ -240,57 +240,57 @@ function SummaryContent() {
 
   return (
     <section
-      className="rounded-[22px] border border-blue-100/80 bg-gradient-to-br from-[#F5F8FF] via-[#F0F4FF] to-[#EEF3FF] p-3.5 shadow-[0_6px_22px_rgba(72,111,190,0.08)] sm:p-4 dark:border-borderDefault dark:from-[#0F1E3D] dark:via-[#0F1E3D] dark:to-[#132447]"
+      className="rounded-2xl border border-borderDefault bg-surface p-4 sm:p-5 shadow-xs"
       style={{
         fontFamily:
           "'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
       }}
     >
       {/* Top Header Row */}
-      <div className="mb-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="flex h-12 w-12 items-center justify-center rounded-[13px] bg-[#DDE9FF] dark:bg-brandTint">
-            {DashboardIcon('analytics', 29, '#1769E8')}
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brandTint border border-brand/15">
+            {DashboardIcon('analytics', 20, 'var(--brand-primary)')}
           </div>
           <div>
-            <h2 className="text-[20px] font-bold tracking-tight text-slate-900 dark:text-inkPrimary">
+            <h2 className="text-[16px] font-bold tracking-tight text-inkPrimary">
               Summary
             </h2>
-            <p className="text-[12px] text-slate-600 dark:text-inkSecondary">
+            <p className="text-[12px] text-inkMuted">
               Financial performance at a glance
             </p>
           </div>
         </div>
 
-        <span className="text-[11.5px] font-medium text-slate-500 dark:text-inkMuted">
+        <span className="text-[11.5px] font-medium text-inkMuted">
           NYRO Settlement Telemetry · Live Sync
         </span>
       </div>
 
       {/* Main 2-Column Layout */}
-      <div className="grid grid-cols-1 items-stretch gap-3.5 xl:grid-cols-[minmax(0,1.75fr)_minmax(310px,0.95fr)]">
+      <div className="grid grid-cols-1 items-stretch gap-4 xl:grid-cols-[minmax(0,1.75fr)_minmax(310px,0.95fr)]">
         {/* Left Card: Transaction Volume Chart + Status Breakdown */}
-        <div className="min-w-0 rounded-[18px] border border-slate-200/70 bg-white/90 p-3.5 shadow-[0_2px_9px_rgba(50,80,140,0.035)] sm:p-4 dark:border-borderDefault dark:bg-surface flex flex-col justify-between">
+        <div className="min-w-0 rounded-xl border border-borderSubtle bg-subtle/30 p-3.5 sm:p-4 flex flex-col justify-between">
           <div>
             <div className="mb-2.5 flex flex-wrap items-start justify-between gap-2">
               <div>
-                <h3 className="text-[14px] font-bold text-slate-900 dark:text-inkPrimary">
+                <h3 className="text-[14px] font-bold text-inkPrimary">
                   Transaction Volume
                 </h3>
-                <p className="text-[11px] text-slate-500 dark:text-inkMuted mt-0.5">
+                <p className="text-[11px] text-inkMuted mt-0.5">
                   Hover or click any data point on the curve to inspect daily settlement volume
                 </p>
               </div>
 
-              <div className="flex flex-wrap items-center gap-0.5 rounded-full border border-slate-200 bg-slate-50 p-1 dark:border-borderDefault dark:bg-subtle">
+              <div className="flex flex-wrap items-center gap-1 rounded-lg border border-borderDefault bg-surface p-1">
                 {PERIODS.map((item) => (
                   <button
                     key={item}
                     type="button"
                     onClick={() => setPeriod(item)}
-                    className={`rounded-full px-2.5 py-1 text-[10px] font-semibold transition cursor-pointer ${period === item
-                        ? 'bg-blue-600 text-white shadow-sm'
-                        : 'text-slate-600 hover:bg-white dark:text-inkSecondary dark:hover:bg-surface'
+                    className={`rounded-md px-2.5 py-1 text-[10.5px] font-semibold transition cursor-pointer ${period === item
+                        ? 'btn-brand shadow-2xs'
+                        : 'text-inkSecondary hover:bg-brandTint hover:text-brand'
                       }`}
                   >
                     {item}

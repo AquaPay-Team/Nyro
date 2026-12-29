@@ -302,7 +302,7 @@ export default function BeneficiaryListCard({
                       <button
                         type="button"
                         onClick={() => onPayBank?.(account)}
-                        className="px-4 py-1.5 rounded-lg bg-[#E6F7EF] hover:bg-[#057A55] text-[#057A55] hover:text-white border border-emerald-200 hover:border-[#057A55] dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800/60 dark:hover:bg-emerald-600 dark:hover:text-white text-[12.5px] font-semibold transition-all duration-150 active:scale-95 cursor-pointer"
+                        className="btn-brand h-8 px-4 rounded-lg text-[12.5px] font-semibold active:scale-95 cursor-pointer"
                       >
                         Pay
                       </button>

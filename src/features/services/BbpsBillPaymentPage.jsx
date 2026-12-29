@@ -777,14 +777,14 @@ export default function BbpsBillPaymentPage({ onSubmitEntry, onShowToast }) {
                   type="button"
                   onClick={() => navigate(PATHS.USER_SERVICES_BBPS)}
                   disabled={isPaying}
-                  className="h-10 rounded-lg border border-borderDefault bg-surface hover:bg-subtle disabled:opacity-50 text-[13px] font-semibold text-inkPrimary cursor-pointer"
+                  className="btn-secondary h-10 rounded-lg disabled:opacity-50 text-[13px] font-semibold cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={!canPay || isPaying}
-                  className="h-10 inline-flex items-center justify-center gap-2 rounded-lg text-white text-[13px] font-semibold shadow-2xs disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer btn-brand"
+                  className="btn-brand h-10 inline-flex items-center justify-center gap-2 rounded-lg text-[13px] font-semibold shadow-2xs disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                 >
                   {isPaying ? (
                     <>

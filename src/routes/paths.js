@@ -45,6 +45,7 @@ export const PATHS = Object.freeze({
   USER_SERVICES_ADD_MONEY: '/user/services/add-money',
   USER_INVOICE: '/user/invoice',
   USER_SERVICES_PAYOUT: '/user/services/payout',
+  USER_SERVICES_UPI_PAYOUT: '/user/services/upi-payout',
   USER_SERVICES_BBPS: '/user/services/bbps',
   USER_SERVICES_BBPS_BILL: '/user/services/bbps/:billerId',
   USER_SERVICE_DETAIL: '/user/services/:serviceSlug',

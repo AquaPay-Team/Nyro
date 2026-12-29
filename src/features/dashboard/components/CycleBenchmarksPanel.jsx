@@ -1,5 +1,12 @@
 import React from 'react'
 
+const NYRO_CARD_ACCENTS = [
+  { color: '#2E489E', bg: 'rgba(46, 72, 158, 0.10)' }, // Royal Cobalt (logo ribbon)
+  { color: '#0F1E3D', bg: 'rgba(15, 30, 61, 0.08)' },  // Midnight Navy (logo pillars)
+  { color: '#E6552B', bg: 'rgba(230, 85, 43, 0.10)' }, // Vermilion Orange (logo fold)
+  { color: '#3B56A9', bg: 'rgba(59, 86, 169, 0.10)' }, // Slate Cobalt
+]
+
 export default function CycleBenchmarksPanel({
   primaryMetric,
   benchmarks = [],
@@ -7,50 +14,64 @@ export default function CycleBenchmarksPanel({
   renderIcon,
 }) {
   return (
-    <div className="rounded-[18px] border border-slate-200/70 bg-white/90 p-3.5 shadow-[0_2px_9px_rgba(50,80,140,0.035)] sm:p-4 dark:border-borderDefault dark:bg-surface flex flex-col gap-3">
-      {/* Primary Hero Benchmark Card (MTD Primary) using original app blue theme */}
+    <div className="rounded-xl border border-borderSubtle bg-subtle/30 p-3.5 sm:p-4 flex flex-col gap-3">
+      {/* Primary Hero Benchmark Card (MTD) inspired by the folded NYRO logo */}
       {primaryMetric && (
         <div
-          className="rounded-[16px] p-4 text-white relative overflow-hidden shadow-md"
+          className="rounded-xl p-4 text-white relative overflow-hidden shadow-md"
           style={{
             background:
-              'radial-gradient(110% 100% at 95% 15%, rgba(67, 198, 167, 0.25) 0%, rgba(40, 120, 234, 0.35) 45%, transparent 75%), linear-gradient(135deg, #93b8fdff 0%, #bdd2f8ff 55%, #DDE9FF 100%)',
-            border: '1px solid rgba(255, 255, 255, 0.14)',
+              'linear-gradient(135deg, #0F1E3D 0%, #1B2F63 58%, #2E489E 100%)',
+            border: '1px solid rgba(255, 255, 255, 0.08)',
           }}
         >
+          {/* Signature NYRO top-right folded triangle accent */}
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 64 64"
+            className="pointer-events-none absolute top-0 right-0 w-16 h-16 opacity-90"
+          >
+            <polygon points="18,0 64,0 64,46" fill="#E6552B" fillOpacity="0.22" />
+            <polygon points="40,0 64,0 64,24" fill="#E6552B" />
+          </svg>
+
+          {/* Subtle diagonal ribbon echoing the 'N' emblem */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -bottom-10 -right-6 w-28 h-48 rotate-[-28deg] bg-white/[0.04]"
+          />
+
           {/* Top Row: Icon + MTD Primary + Growth Pill */}
-          <div className="flex items-start justify-between gap-2">
+          <div className="relative flex items-start justify-between gap-2 pr-6">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-9 h-9 rounded-full bg-[#E4F8F1] flex items-center justify-center shrink-0">
-                {renderIcon(primaryMetric.icon, 18, '#243C88')}
+              <div className="w-9 h-9 rounded-lg bg-white/15 border border-white/15 flex items-center justify-center shrink-0">
+                {renderIcon(primaryMetric.icon, 18, '#FFFFFF')}
               </div>
               <div className="min-w-0">
-                <div className="flex items-center gap-1.5">
-                  <span className="text-[13px] font-bold tracking-wide text-white">
-                    {primaryMetric.title}
-                  </span>
-                </div>
-                <p className="text-[10.5px] text-blue-100 truncate mt-0.5">
+                <span className="block text-[13px] font-bold tracking-wide text-white">
+                  {primaryMetric.title}
+                </span>
+                <p className="text-[10.5px] text-white/75 truncate mt-0.5">
                   {primaryMetric.subtitle}
                 </p>
               </div>
             </div>
 
-            <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold shrink-0 shadow-xs">
+            <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-md bg-white/15 border border-white/15 text-white text-[10px] font-bold shrink-0">
               <span>↑</span>
               <span>{primaryMetric.growth}</span>
             </span>
           </div>
 
           {/* Middle Row: Hero Value + Details CTA */}
-          <div className="mt-3.5 flex items-center justify-between gap-2">
+          <div className="relative mt-4 flex items-center justify-between gap-2">
             <p className="text-[22px] sm:text-[24px] font-bold tracking-tight text-white tabular-nums leading-none">
               {primaryMetric.amount}
             </p>
             <button
               type="button"
               onClick={() => onSelectMetric?.(primaryMetric)}
-              className="px-3 py-1.5 rounded-lg bg-white hover:bg-blue-50 text-[#243C88] text-[11px] font-bold transition-colors cursor-pointer shadow-xs shrink-0 flex items-center gap-1"
+              className="px-3 py-1.5 rounded-lg bg-white hover:bg-[#EEF2FF] text-[#0F1E3D] text-[11px] font-bold transition-colors cursor-pointer shadow-xs shrink-0 flex items-center gap-1"
             >
               <span>Details</span>
               <span>→</span>
@@ -58,16 +79,16 @@ export default function CycleBenchmarksPanel({
           </div>
 
           {/* Target Footer + Progress Bar */}
-          <div className="mt-3 space-y-1.5">
-            <p className="text-[10.5px] text-blue-100 font-medium tabular-nums">
+          <div className="relative mt-3.5 space-y-1.5">
+            <p className="text-[10.5px] text-white/75 font-medium tabular-nums">
               Target: {primaryMetric.target} <span className="mx-1">•</span> {primaryMetric.progress}%
             </p>
-            <div className="w-full h-1.5 rounded-full bg-white/20 overflow-hidden">
+            <div className="w-full h-1.5 rounded-full bg-white/15 overflow-hidden">
               <div
                 className="h-full rounded-full"
                 style={{
                   width: `${primaryMetric.progress}%`,
-                  background: 'linear-gradient(90deg, #90a8f7a9 0%, #4cade6ff 100%)',
+                  background: 'linear-gradient(90deg, #6A8BFA 0%, #E6552B 100%)',
                 }}
               />
             </div>
@@ -75,56 +96,64 @@ export default function CycleBenchmarksPanel({
         </div>
       )}
 
-      {/* 2x2 Benchmark Grid matching original card colors & left-border accents */}
+      {/* 2x2 Benchmark Grid using NYRO logo accents */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-        {benchmarks.map((item) => (
-          <div
-            key={item.title}
-            className="rounded-[16px] border border-slate-200/70 bg-white/95 dark:border-borderDefault dark:bg-subtle/40 p-3 flex flex-col justify-between gap-2.5 shadow-[0_2px_9px_rgba(50,80,140,0.035)] transition duration-200 hover:shadow-md"
-            style={{ borderLeft: `3px solid ${item.color}70` }}
-          >
-            {/* Top Icon + Growth Pill */}
-            <div className="flex items-center justify-between gap-1.5">
-              <div
-                className="w-8 h-8 rounded-full flex items-center justify-center shrink-0"
-                style={{ backgroundColor: item.light }}
-              >
-                {renderIcon(item.icon, 16, item.color)}
-              </div>
-
-              <span className="inline-flex items-center gap-0.5 whitespace-nowrap rounded-full bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold leading-4 text-emerald-700">
-                <span>↑</span>
-                <span>{item.growth}</span>
-              </span>
-            </div>
-
-            {/* Title + Subtitle + Amount */}
-            <div className="space-y-0.5">
-              <div className="flex items-center justify-between gap-1">
-                <span className="text-[12px] font-bold text-slate-800 dark:text-inkPrimary">
-                  {item.title}
-                </span>
-                <span className="text-[10px] text-slate-500 dark:text-inkMuted truncate">
-                  {item.subtitle}
-                </span>
-              </div>
-              <p className="text-[15px] font-bold text-slate-800 dark:text-inkPrimary tabular-nums tracking-tight">
-                {item.amount}
-              </p>
-            </div>
-
-            {/* Footer Inspect Action */}
-            <button
-              type="button"
-              onClick={() => onSelectMetric?.(item)}
-              className="pt-1.5 border-t border-slate-100 dark:border-borderSubtle flex items-center justify-between text-[10.5px] font-semibold cursor-pointer hover:underline"
-              style={{ color: item.color }}
+        {benchmarks.map((item, idx) => {
+          const accent = NYRO_CARD_ACCENTS[idx % NYRO_CARD_ACCENTS.length]
+          return (
+            <div
+              key={item.title}
+              className="rounded-xl border border-borderDefault bg-surface p-3 flex flex-col justify-between gap-2.5 shadow-2xs transition duration-150 hover:shadow-sm hover:border-brand/35"
+              style={{ boxShadow: `inset 3px 0 0 0 ${accent.color}` }}
             >
-              <span>Details</span>
-              <span>→</span>
-            </button>
-          </div>
-        ))}
+              {/* Top Icon + Growth Pill */}
+              <div className="flex items-center justify-between gap-1.5 pl-1">
+                <div
+                  className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
+                  style={{ backgroundColor: accent.bg }}
+                >
+                  {renderIcon(item.icon, 16, accent.color)}
+                </div>
+
+                <span
+                  className="inline-flex items-center gap-0.5 whitespace-nowrap rounded-md px-1.5 py-0.5 text-[10px] font-semibold leading-4"
+                  style={{
+                    backgroundColor: 'rgba(46, 72, 158, 0.08)',
+                    color: '#2E489E',
+                  }}
+                >
+                  <span>↑</span>
+                  <span>{item.growth}</span>
+                </span>
+              </div>
+
+              {/* Title + Subtitle + Amount */}
+              <div className="space-y-0.5 pl-1">
+                <div className="flex items-center justify-between gap-1">
+                  <span className="text-[12px] font-bold text-inkPrimary">
+                    {item.title}
+                  </span>
+                  <span className="text-[10px] text-inkMuted truncate">
+                    {item.subtitle}
+                  </span>
+                </div>
+                <p className="text-[15px] font-bold text-inkPrimary tabular-nums tracking-tight">
+                  {item.amount}
+                </p>
+              </div>
+
+              {/* Footer Inspect Action */}
+              <button
+                type="button"
+                onClick={() => onSelectMetric?.(item)}
+                className="pl-1 pt-1.5 border-t border-borderSubtle flex items-center justify-between text-[10.5px] font-semibold text-brand cursor-pointer hover:underline"
+              >
+                <span>Details</span>
+                <span>→</span>
+              </button>
+            </div>
+          )
+        })}
       </div>
     </div>
   )

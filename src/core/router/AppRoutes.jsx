@@ -25,6 +25,7 @@ const TransferReturnView = lazy(() => import('../../features/wallet/TransferRetu
 const AddMoneyView = lazy(() => import('../../features/services/AddMoneyView'))
 const InvoicePage = lazy(() => import('../../features/services/InvoicePage'))
 const PayoutManagementView = lazy(() => import('../../features/payout/PayoutManagementView'))
+const UpiPayoutView = lazy(() => import('../../features/services/UpiPayoutView'))
 const ServiceWorkspaceView = lazy(() => import('../../features/services/ServiceWorkspaceView'))
 const BbpsBillPaymentPage = lazy(() => import('../../features/services/BbpsBillPaymentPage'))
 const TransactionReportView = lazy(() => import('../../features/transactions/TransactionReportView'))
@@ -614,6 +615,21 @@ export default function AppRoutes({
                   <Suspense fallback={<FormPageSkeleton />}>
                     <PayoutManagementView
                       onBackToDashboard={() => navigate(PATHS.USER_DASHBOARD)}
+                      onSubmitEntry={onSimulateTransaction}
+                      onShowToast={onShowToast}
+                    />
+                  </Suspense>
+                </PortalServiceGuard>
+              </ErrorBoundary>
+            }
+          />
+          <Route
+            path="services/upi-payout"
+            element={
+              <ErrorBoundary name="UpiPayoutBoundary">
+                <PortalServiceGuard portalCode="upipayout" serviceName="UPI Payout">
+                  <Suspense fallback={<FormPageSkeleton />}>
+                    <UpiPayoutView
                       onSubmitEntry={onSimulateTransaction}
                       onShowToast={onShowToast}
                     />

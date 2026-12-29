@@ -214,10 +214,41 @@
 .btn-brand {
   background-color: var(--brand-primary);
   color: #ffffff;
-  transition: background-color 0.15s ease, opacity 0.15s ease;
+  border: 1px solid transparent;
+  transition: background-color 0.15s ease, opacity 0.15s ease, transform 0.1s ease;
 }
 .btn-brand:hover:not(:disabled) {
   background-color: var(--brand-primary-hover);
+}
+.btn-brand:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand-primary) 28%, transparent);
+}
+
+.btn-secondary {
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  border: 1px solid var(--border-default);
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
+}
+.btn-secondary:hover:not(:disabled) {
+  background-color: var(--brand-tint);
+  border-color: color-mix(in srgb, var(--brand-primary) 35%, var(--border-default));
+  color: var(--brand-primary);
+}
+.btn-secondary:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand-primary) 20%, transparent);
+}
+
+.btn-danger {
+  background-color: #dc2626;
+  color: #ffffff;
+  border: 1px solid transparent;
+  transition: background-color 0.15s ease, opacity 0.15s ease, transform 0.1s ease;
+}
+.btn-danger:hover:not(:disabled) {
+  background-color: #b91c1c;
 }
 
 .text-inkPrimary { color: var(--text-primary); }
