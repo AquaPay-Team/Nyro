@@ -153,7 +153,7 @@ export const services = [
   {
     id: 'bbps',
     name: 'BBPS',
-    portalCode: 'bbps',
+    portalCode: 'nixafinbbps',
     description: 'Credit card bill fetch and instant BBPS bill payments',
     actionName: 'Pay Bills',
     category: 'Bharat Connect',

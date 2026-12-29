@@ -4,7 +4,7 @@ const OVERRIDES_STORAGE_KEY = 'nyro_portal_service_overrides'
 const CACHE_STORAGE_KEY = 'nyro_portal_services_cache'
 export const PORTAL_SERVICES_UPDATED_EVENT = 'nyro:portal-services-updated'
 
-export const ALLOWED_PORTAL_SERVICE_IDS = [1, 2, 7, 8, 10, 13, 29]
+export const ALLOWED_PORTAL_SERVICE_IDS = [1, 2, 7, 8, 10, 13, 29, 34]
 const ALLOWED_PORTAL_SERVICE_ID_SET = new Set(ALLOWED_PORTAL_SERVICE_IDS)
 const PORTAL_SERVICE_ID_TO_CODE = Object.freeze({
   1: 'domesticrem',
@@ -14,6 +14,7 @@ const PORTAL_SERVICE_ID_TO_CODE = Object.freeze({
   10: 'addmoney',
   13: 'creditcard-online',
   29: 'rupayqr',
+  34: 'nixafinbbps',
 })
 
 let inflightListPromise = null

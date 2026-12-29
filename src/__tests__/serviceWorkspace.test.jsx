@@ -206,7 +206,7 @@ describe('ServiceWorkspaceView', () => {
   })
 
   it('hides and blocks disabled Admin Service Manager services across User Sidebar, Dashboard, and Workspace', async () => {
-    await portalMasterService.toggleService(7, false)
+    await portalMasterService.toggleService(34, false)
     const qc = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     })
@@ -232,7 +232,7 @@ describe('ServiceWorkspaceView', () => {
     expect(screen.getByText('BBPS is currently turned off in Service Manager.')).toBeTruthy()
     expect(screen.getAllByText('Payout').length).toBeGreaterThan(0)
 
-    await portalMasterService.toggleService(7, true)
+    await portalMasterService.toggleService(34, true)
     await waitFor(() => {
       expect(screen.getByRole('button', { name: 'BBPS' })).toBeTruthy()
       expect(

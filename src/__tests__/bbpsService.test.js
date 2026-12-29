@@ -23,7 +23,7 @@ describe('bbpsService direct DigiPhonePay integration', () => {
 
     const billers = await bbpsService.getCreditCardBillers()
     expect(fetchMock).toHaveBeenCalledWith(
-      'https://digiphonepay.com/public/api/service/inspaycc/creditcard',
+      'https://digiphonepay.com/public/api/service/bbps-billpay/creditcard',
       expect.objectContaining({
         method: 'GET',
         headers: expect.objectContaining({
@@ -66,11 +66,12 @@ describe('bbpsService direct DigiPhonePay integration', () => {
     })
 
     const [url, options] = fetchMock.mock.calls[0]
-    expect(url).toBe('https://digiphonepay.com/public/api/service/inspaycc/fetch-bill')
+    expect(url).toBe('https://digiphonepay.com/public/api/service/bbps-billpay/fetch-bill')
     expect(options.method).toBe('POST')
-    expect(options.body.get('opcode')).toBe('KKBK')
+    expect(options.body.get('param1')).toBe('0345')
+    expect(options.body.get('param2')).toBe('KKBK')
+    expect(options.body.get('biller_id')).toBe('CREDITCARD')
     expect(options.body.get('mobile')).toBe('7738647711')
-    expect(options.body.get('card')).toBe('0345')
     expect(bill.dueDate).toBe('2026-12-16')
     expect(bill.totalAmount).toBe(16426.78)
     expect(bill.fetchReference).toBe('TSB123456')
@@ -100,7 +101,7 @@ describe('bbpsService direct DigiPhonePay integration', () => {
     })
 
     const [url, options] = fetchMock.mock.calls[0]
-    expect(url).toBe('https://digiphonepay.com/public/api/service/inspaycc/bill-payment')
+    expect(url).toBe('https://digiphonepay.com/public/api/service/bbps-billpay/bill-payment')
     expect(options.body.get('pan')).toBe('ABCDE1234F')
     expect(options.body.get('fetch_id')).toBe('TSB123456')
     expect(options.body.get('opcode')).toBe('KKBK')

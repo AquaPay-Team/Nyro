@@ -183,7 +183,7 @@ function normalizeBillerList(payload) {
 export const bbpsService = {
   async getCreditCardBillers() {
     const payload = await callDigiPhonePay({
-      path: '/service/inspaycc/creditcard',
+      path: '/service/bbps-billpay/creditcard',
       method: 'GET',
     })
     return normalizeBillerList(payload)
@@ -199,12 +199,13 @@ export const bbpsService = {
     if (!/^\d{4}$/.test(cleanCard)) throw new Error('Enter the card last 4 digits.')
 
     const payload = await callDigiPhonePay({
-      path: '/service/inspaycc/fetch-bill',
+      path: '/service/bbps-billpay/fetch-bill',
       method: 'POST',
       formFields: {
         mobile: cleanMobile,
-        card: cleanCard,
-        opcode: resolvedOpcode,
+        param1: cleanCard,
+        param2: resolvedOpcode,
+        biller_id: 'CREDITCARD',
       },
     })
 
@@ -299,7 +300,7 @@ export const bbpsService = {
     if (!cleanFetchId) throw new Error('Fetch the credit card bill before making payment.')
 
     const payload = await callDigiPhonePay({
-      path: '/service/inspaycc/bill-payment',
+      path: '/service/bbps-billpay/bill-payment',
       method: 'POST',
       formFields: {
         card: cleanCard,

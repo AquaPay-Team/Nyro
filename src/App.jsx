@@ -30,7 +30,7 @@ const RupayUpiModal = lazy(() => import('./features/wallet/RupayUpiModal'))
 const SERVICE_MODAL_PORTAL_CODES = {
   'Add Money': 'addmoney',
   Payout: 'upipayout',
-  BBPS: 'bbps',
+  BBPS: 'nixafinbbps',
   'Offline Credit Card': 'creditcard',
   'Credit Card': 'creditcard',
   'Rupay UPI Load': 'rupayqr',
