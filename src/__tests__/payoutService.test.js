@@ -159,6 +159,7 @@ describe('payoutService', () => {
   })
 
   it('uses lowercase mode, NYR<profileId> txnid, accepts TXP, and rejects inner TXF', async () => {
+    vi.stubEnv('VITE_PAYOUT_INITIATE_ENDPOINT', '/payout/initiate-endpoint')
     globalThis.fetch.mockResolvedValueOnce(
       makeResponse({
         statuscode: 'TXP',
