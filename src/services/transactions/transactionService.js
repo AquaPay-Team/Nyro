@@ -36,6 +36,41 @@ function getStatementMainUrl() {
   return `${baseUrl}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`
 }
 
+function resolveConfiguredUrl(endpointEnv) {
+  const endpoint = cleanEnvValue(endpointEnv)
+  if (!endpoint) return ''
+  if (/^https?:\/\//i.test(endpoint)) return endpoint
+
+  const baseUrl = cleanEnvValue(
+    import.meta.env.VITE_DIGIPHONE_BASE_URL ||
+      import.meta.env.VITE_PORTAL_BASE_URL ||
+      import.meta.env.VITE_BBPS_BASE_URL,
+  ).replace(/\/+$/, '')
+
+  if (!baseUrl) return ''
+  return `${baseUrl}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`
+}
+
+function getBbpsReportUrl() {
+  return resolveConfiguredUrl(import.meta.env.VITE_BBPS_REPORT_ENDPOINT)
+}
+
+function getPayoutReportUrl() {
+  return resolveConfiguredUrl(import.meta.env.VITE_PAYOUT_REPORT_ENDPOINT)
+}
+
+function getAddMoneyReportUrl() {
+  return resolveConfiguredUrl(import.meta.env.VITE_ADD_MONEY_REPORT_ENDPOINT)
+}
+
+function getCommissionReportUrl() {
+  return resolveConfiguredUrl(import.meta.env.VITE_COMMISSION_REPORT_ENDPOINT)
+}
+
+function getRupayReportUrl() {
+  return resolveConfiguredUrl(import.meta.env.VITE_RUPAY_REPORT_ENDPOINT)
+}
+
 function getProviderToken() {
   const storedUser = tokenStorage.getUser()
   const sessionToken =
@@ -75,7 +110,7 @@ function mapReportTypeToProduct(reportType) {
   const t = String(reportType || '').trim().toLowerCase()
   if (t === 'payout') return 'dmt'
   if (t === 'bbps') return 'bbps'
-  if (t === 'cc') return 'creditcard'
+  if (t === 'cc') return 'credit-card'
   if (t === 'rupay') return 'rupayqr'
   return undefined
 }
@@ -243,7 +278,9 @@ async function fetchStatementAll({
   const body = {
     page,
     per_page: limit,
-    settlement_type: settlementType || 'all',
+  }
+  if (settlementType && settlementType !== 'all') {
+    body.settlement_type = settlementType
   }
   if (fromDate) body.from_date = fromDate
   if (toDate) body.to_date = toDate
@@ -371,6 +408,186 @@ async function fetchStatementMain({
   }
 }
 
+async function fetchServiceReport({
+  url,
+  label = 'report',
+  includeType = true,
+  page = 1,
+  limit = 50,
+  status,
+  search,
+  fromDate,
+  toDate,
+} = {}) {
+  const token = getProviderToken()
+  if (!url || !token) {
+    return { items: [], total: 0, pagination: null }
+  }
+
+  const formData = new FormData()
+  if (includeType) formData.append('type', 'report')
+  formData.append('page', String(page))
+  formData.append('per_page', String(limit))
+  if (fromDate) formData.append('from_date', fromDate)
+  if (toDate) formData.append('to_date', toDate)
+  if (status && status !== 'All') formData.append('status', String(status).toLowerCase())
+  if (search) formData.append('search', String(search))
+
+  let response
+  let rawText = ''
+  try {
+    response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: 'application/json',
+      },
+      body: formData,
+    })
+    rawText = await response.text()
+  } catch {
+    throw new Error(`Unable to load ${label} right now.`)
+  }
+
+  let payload = {}
+  try {
+    payload = rawText ? JSON.parse(rawText) : {}
+  } catch {
+    throw new Error(`${label} service returned an invalid response.`)
+  }
+
+  const codeStr = String(payload?.statuscode || payload?.statusCode || '').trim().toUpperCase()
+  if (!response.ok || (codeStr && codeStr !== 'TXN' && codeStr !== '200')) {
+    throw new Error(payload?.message || payload?.error || `Unable to load ${label}.`)
+  }
+
+  const rawItems = Array.isArray(payload?.data)
+    ? payload.data
+    : Array.isArray(payload?.data?.data)
+      ? payload.data.data
+      : []
+  const items = rawItems.map(normalizeStatementRow)
+  const total = Number(payload?.pagination?.total ?? payload?.data?.total ?? items.length)
+
+  return {
+    items,
+    total: Number.isFinite(total) ? total : items.length,
+    pagination: payload?.pagination || null,
+    filters: payload?.filters || null,
+  }
+}
+
+async function fetchCommissionReport({ fromDate, toDate } = {}) {
+  const url = getCommissionReportUrl()
+  const token = getProviderToken()
+  if (!url || !token) {
+    return { items: [], total: 0, totalAmount: 0, pagination: null }
+  }
+
+  const body = {}
+  if (fromDate) body.from_date = fromDate
+  if (toDate) body.to_date = toDate
+
+  let response
+  let rawText = ''
+  try {
+    response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(body),
+    })
+    rawText = await response.text()
+  } catch {
+    throw new Error('Unable to load commission report right now.')
+  }
+
+  let payload = {}
+  try {
+    payload = rawText ? JSON.parse(rawText) : {}
+  } catch {
+    throw new Error('Commission report service returned an invalid response.')
+  }
+
+  const codeStr = String(payload?.statuscode || payload?.statusCode || '').trim().toUpperCase()
+  if (!response.ok || (codeStr && codeStr !== 'TXN' && codeStr !== '200')) {
+    throw new Error(payload?.message || payload?.error || 'Unable to load commission report.')
+  }
+
+  const rawItems = Array.isArray(payload?.data) ? payload.data : []
+  const items = rawItems.map(normalizeStatementRow)
+  const totalAmount = Number(payload?.total_amount ?? 0)
+
+  return {
+    items,
+    total: items.length,
+    totalAmount: Number.isFinite(totalAmount) ? totalAmount : 0,
+    pagination: null,
+  }
+}
+
+async function fetchRupayReport({ page = 1, limit = 100, fromDate, toDate } = {}) {
+  const url = getRupayReportUrl()
+  const token = getProviderToken()
+  if (!url || !token) {
+    return { items: [], total: 0, pagination: null }
+  }
+
+  const body = {
+    limit,
+    page,
+  }
+  if (fromDate) body.from_date = fromDate
+  if (toDate) body.to_date = toDate
+
+  let response
+  let rawText = ''
+  try {
+    response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(body),
+    })
+    rawText = await response.text()
+  } catch {
+    throw new Error('Unable to load RuPay UPI report right now.')
+  }
+
+  let payload = {}
+  try {
+    payload = rawText ? JSON.parse(rawText) : {}
+  } catch {
+    throw new Error('RuPay UPI report service returned an invalid response.')
+  }
+
+  const codeStr = String(payload?.statuscode || payload?.statusCode || '').trim().toUpperCase()
+  if (!response.ok || (codeStr && codeStr !== 'TXN' && codeStr !== '200')) {
+    throw new Error(payload?.message || payload?.error || 'Unable to load RuPay UPI report.')
+  }
+
+  const rawItems = Array.isArray(payload?.data) ? payload.data : []
+  const items = rawItems.map(normalizeStatementRow)
+  const total = Number(payload?.total ?? items.length)
+
+  return {
+    items,
+    total: Number.isFinite(total) ? total : items.length,
+    pagination: {
+      current_page: Number(payload?.current_page ?? page),
+      last_page: Number(payload?.total_pages ?? 1),
+      per_page: limit,
+      total: Number.isFinite(total) ? total : items.length,
+    },
+  }
+}
+
 /**
  * Production Transaction & Ledger Service
  * Uses provider statement/all endpoint in DigiPhonePay mode, and backend APIs otherwise.
@@ -454,18 +671,71 @@ export const transactionService = {
     fromDate,
     toDate,
   } = {}) {
-    if (tokenStorage.getUser()?.authProvider === 'digiphonepay' && getStatementUrl()) {
-      const mappedProduct = product || mapReportTypeToProduct(reportType)
-      return fetchStatementAll({
-        page,
-        limit,
-        status,
-        product: mappedProduct,
-        search: search || reference,
-        fromDate,
-        toDate,
-        settlementType: 'all',
-      })
+    if (tokenStorage.getUser()?.authProvider === 'digiphonepay') {
+      const normalizedReportType = String(reportType || '').trim().toLowerCase()
+      if (normalizedReportType === 'bbps' && getBbpsReportUrl()) {
+        return fetchServiceReport({
+          url: getBbpsReportUrl(),
+          label: 'BBPS report',
+          page,
+          limit,
+          status,
+          search: search || reference,
+          fromDate,
+          toDate,
+        })
+      }
+      if (normalizedReportType === 'payout' && getPayoutReportUrl()) {
+        return fetchServiceReport({
+          url: getPayoutReportUrl(),
+          label: 'Payout report',
+          page,
+          limit,
+          status,
+          search: search || reference,
+          fromDate,
+          toDate,
+        })
+      }
+      if ((normalizedReportType === 'add' || normalizedReportType === 'addmoney') && getAddMoneyReportUrl()) {
+        return fetchServiceReport({
+          url: getAddMoneyReportUrl(),
+          label: 'Add Money report',
+          includeType: false,
+          page,
+          limit,
+          status,
+          search: search || reference,
+          fromDate,
+          toDate,
+        })
+      }
+      if ((normalizedReportType === 'comm' || normalizedReportType === 'commission') && getCommissionReportUrl()) {
+        return fetchCommissionReport({
+          fromDate,
+          toDate,
+        })
+      }
+      if ((normalizedReportType === 'rupay' || normalizedReportType === 'rupayupi') && getRupayReportUrl()) {
+        return fetchRupayReport({
+          page,
+          limit,
+          fromDate,
+          toDate,
+        })
+      }
+      if (getStatementUrl()) {
+        const mappedProduct = product || mapReportTypeToProduct(reportType)
+        return fetchStatementAll({
+          page,
+          limit,
+          status,
+          product: mappedProduct,
+          search: search || reference,
+          fromDate,
+          toDate,
+        })
+      }
     }
     try {
       const res = await apiClient.get('/reports/transactions', {

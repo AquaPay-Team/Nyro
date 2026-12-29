@@ -20,6 +20,11 @@ describe('transactionService statement/all integration', () => {
     vi.stubEnv('VITE_DIGIPHONE_BASE_URL', MOCK_BASE_URL)
     vi.stubEnv('VITE_STATEMENT_ALL_ENDPOINT', MOCK_ENDPOINT)
     vi.stubEnv('VITE_STATEMENT_MAIN_ENDPOINT', MOCK_MAIN_ENDPOINT)
+    vi.stubEnv('VITE_BBPS_REPORT_ENDPOINT', '')
+    vi.stubEnv('VITE_PAYOUT_REPORT_ENDPOINT', '')
+    vi.stubEnv('VITE_ADD_MONEY_REPORT_ENDPOINT', '')
+    vi.stubEnv('VITE_COMMISSION_REPORT_ENDPOINT', '')
+    vi.stubEnv('VITE_RUPAY_REPORT_ENDPOINT', '')
     vi.stubEnv('VITE_PORTAL_TOKEN', MOCK_TOKEN)
     vi.spyOn(tokenStorage, 'getUser').mockReturnValue({
       id: '132',
@@ -165,7 +170,6 @@ describe('transactionService statement/all integration', () => {
     expect(JSON.parse(opts.body)).toEqual({
       page: 1,
       per_page: 50,
-      settlement_type: 'all',
       from_date: '2026-12-22',
       to_date: '2026-12-22',
       product: 'dmt',
@@ -277,5 +281,222 @@ describe('transactionService statement/all integration', () => {
     await transactionService.listStatements({ ledgerType: 'main', page: 1, limit: 10 })
     const [, opts] = globalThis.fetch.mock.calls[0]
     expect(opts.body.get('user_id')).toBeNull()
+  })
+
+  it('calls POST FormData bbpscc/report for listReports(bbps) when VITE_BBPS_REPORT_ENDPOINT is configured', async () => {
+    const mockBbpsReportUrl = 'https://example.test/api/service/bbpscc/report'
+    vi.stubEnv('VITE_BBPS_REPORT_ENDPOINT', mockBbpsReportUrl)
+    globalThis.fetch.mockResolvedValueOnce(
+      makeResponse({
+        statuscode: 'TXN',
+        message: 'Reports fetched successfully',
+        filters: { from_date: '2026-12-29', to_date: '2026-12-29', status: null, search: null, user_id: null },
+        data: [],
+        pagination: { current_page: 1, last_page: 1, per_page: 50, total: 0, next_page: null, prev_page: null },
+      }),
+    )
+
+    const res = await transactionService.listReports({
+      reportType: 'bbps',
+      page: 1,
+      limit: 50,
+      fromDate: '2026-12-29',
+      toDate: '2026-12-29',
+    })
+
+    expect(globalThis.fetch).toHaveBeenCalledTimes(1)
+    const [url, opts] = globalThis.fetch.mock.calls[0]
+    expect(url).toBe(mockBbpsReportUrl)
+    expect(opts.method).toBe('POST')
+    expect(opts.headers.Authorization).toBe(`Bearer ${MOCK_TOKEN}`)
+    expect(opts.body).toBeInstanceOf(FormData)
+    expect(opts.body.get('type')).toBe('report')
+    expect(opts.body.get('page')).toBe('1')
+    expect(opts.body.get('per_page')).toBe('50')
+    expect(opts.body.get('from_date')).toBe('2026-12-29')
+    expect(opts.body.get('to_date')).toBe('2026-12-29')
+    expect(res.items).toEqual([])
+    expect(res.total).toBe(0)
+    expect(res.pagination?.per_page).toBe(50)
+  })
+
+  it('calls POST FormData dmt/report for listReports(payout) when VITE_PAYOUT_REPORT_ENDPOINT is configured', async () => {
+    const mockPayoutReportUrl = 'https://example.test/api/service/dmt/report'
+    vi.stubEnv('VITE_PAYOUT_REPORT_ENDPOINT', mockPayoutReportUrl)
+    globalThis.fetch.mockResolvedValueOnce(
+      makeResponse({
+        statuscode: 'TXN',
+        message: 'Reports fetched successfully',
+        filters: { from_date: '2026-12-29', to_date: '2026-12-29', status: null, search: null, user_id: null },
+        data: [],
+        pagination: { current_page: 1, last_page: 1, per_page: 50, total: 0, next_page: null, prev_page: null },
+      }),
+    )
+
+    const res = await transactionService.listReports({
+      reportType: 'payout',
+      page: 1,
+      limit: 50,
+      fromDate: '2026-12-29',
+      toDate: '2026-12-29',
+    })
+
+    expect(globalThis.fetch).toHaveBeenCalledTimes(1)
+    const [url, opts] = globalThis.fetch.mock.calls[0]
+    expect(url).toBe(mockPayoutReportUrl)
+    expect(opts.method).toBe('POST')
+    expect(opts.body).toBeInstanceOf(FormData)
+    expect(opts.body.get('type')).toBe('report')
+    expect(opts.body.get('page')).toBe('1')
+    expect(opts.body.get('per_page')).toBe('50')
+    expect(opts.body.get('from_date')).toBe('2026-12-29')
+    expect(opts.body.get('to_date')).toBe('2026-12-29')
+    expect(res.items).toEqual([])
+    expect(res.total).toBe(0)
+    expect(res.pagination?.per_page).toBe(50)
+  })
+
+  it('sends product "credit-card" to statement/all for listReports(cc)', async () => {
+    globalThis.fetch.mockResolvedValueOnce(
+      makeResponse({
+        statuscode: 'TXN',
+        message: 'All statement fetched successfully',
+        filters: { from_date: '2026-12-29', to_date: '2026-12-29', product: 'credit-card', status: null, search: null, user_id: null },
+        data: [],
+        pagination: { current_page: 1, last_page: 1, per_page: 50, total: 0, next_page: null, prev_page: null },
+      }),
+    )
+
+    const res = await transactionService.listReports({
+      reportType: 'cc',
+      page: 1,
+      limit: 50,
+      fromDate: '2026-12-29',
+      toDate: '2026-12-29',
+    })
+
+    const [url, opts] = globalThis.fetch.mock.calls[0]
+    expect(url).toBe(`${MOCK_BASE_URL}${MOCK_ENDPOINT}`)
+    expect(opts.method).toBe('POST')
+    expect(JSON.parse(opts.body)).toMatchObject({
+      page: 1,
+      per_page: 50,
+      from_date: '2026-12-29',
+      to_date: '2026-12-29',
+      product: 'credit-card',
+    })
+    expect(res.items).toEqual([])
+    expect(res.total).toBe(0)
+  })
+
+  it('calls POST FormData payin/payu-education/report (without type) for listReports(add)', async () => {
+    const mockAddReportUrl = 'https://example.test/api/service/payin/payu-education/report'
+    vi.stubEnv('VITE_ADD_MONEY_REPORT_ENDPOINT', mockAddReportUrl)
+    globalThis.fetch.mockResolvedValueOnce(
+      makeResponse({
+        statuscode: 'TXN',
+        message: 'Reports fetched successfully',
+        filters: { from_date: '2026-12-29', to_date: '2026-12-29', product: null, status: null, search: null, user_id: null },
+        data: [],
+        pagination: { current_page: 1, last_page: 1, per_page: 20, total: 0, next_page: null, prev_page: null },
+      }),
+    )
+
+    const res = await transactionService.listReports({
+      reportType: 'add',
+      page: 1,
+      limit: 20,
+      fromDate: '2026-12-29',
+      toDate: '2026-12-29',
+    })
+
+    expect(globalThis.fetch).toHaveBeenCalledTimes(1)
+    const [url, opts] = globalThis.fetch.mock.calls[0]
+    expect(url).toBe(mockAddReportUrl)
+    expect(opts.method).toBe('POST')
+    expect(opts.body).toBeInstanceOf(FormData)
+    expect(opts.body.get('type')).toBeNull()
+    expect(opts.body.get('page')).toBe('1')
+    expect(opts.body.get('per_page')).toBe('20')
+    expect(opts.body.get('from_date')).toBe('2026-12-29')
+    expect(opts.body.get('to_date')).toBe('2026-12-29')
+    expect(res.items).toEqual([])
+    expect(res.total).toBe(0)
+    expect(res.pagination?.per_page).toBe(20)
+  })
+
+  it('calls POST JSON statement/commission for listReports(comm)', async () => {
+    const mockCommUrl = 'https://example.test/api/statement/commission'
+    vi.stubEnv('VITE_COMMISSION_REPORT_ENDPOINT', mockCommUrl)
+    globalThis.fetch.mockResolvedValueOnce(
+      makeResponse({
+        statuscode: 'TXN',
+        message: 'Commission statement fetched successfully',
+        total_amount: 0,
+        data: [],
+      }),
+    )
+
+    const res = await transactionService.listReports({
+      reportType: 'comm',
+      fromDate: '2026-12-29',
+      toDate: '2026-12-29',
+    })
+
+    expect(globalThis.fetch).toHaveBeenCalledTimes(1)
+    const [url, opts] = globalThis.fetch.mock.calls[0]
+    expect(url).toBe(mockCommUrl)
+    expect(opts.method).toBe('POST')
+    expect(opts.headers['Content-Type']).toBe('application/json')
+    expect(JSON.parse(opts.body)).toEqual({
+      from_date: '2026-12-29',
+      to_date: '2026-12-29',
+    })
+    expect(res.items).toEqual([])
+    expect(res.total).toBe(0)
+    expect(res.totalAmount).toBe(0)
+  })
+
+  it('calls POST JSON statement/rupayupi for listReports(rupay)', async () => {
+    const mockRupayUrl = 'https://example.test/api/statement/rupayupi'
+    vi.stubEnv('VITE_RUPAY_REPORT_ENDPOINT', mockRupayUrl)
+    globalThis.fetch.mockResolvedValueOnce(
+      makeResponse({
+        statuscode: 'TXN',
+        message: 'RuPay UPI Report Fetched Successfully',
+        current_page: 1,
+        total_pages: 1,
+        total: 0,
+        data: [],
+      }),
+    )
+
+    const res = await transactionService.listReports({
+      reportType: 'rupay',
+      page: 1,
+      limit: 100,
+      fromDate: '2026-12-29',
+      toDate: '2026-12-29',
+    })
+
+    expect(globalThis.fetch).toHaveBeenCalledTimes(1)
+    const [url, opts] = globalThis.fetch.mock.calls[0]
+    expect(url).toBe(mockRupayUrl)
+    expect(opts.method).toBe('POST')
+    expect(opts.headers['Content-Type']).toBe('application/json')
+    expect(JSON.parse(opts.body)).toEqual({
+      from_date: '2026-12-29',
+      to_date: '2026-12-29',
+      limit: 100,
+      page: 1,
+    })
+    expect(res.items).toEqual([])
+    expect(res.total).toBe(0)
+    expect(res.pagination).toEqual({
+      current_page: 1,
+      last_page: 1,
+      per_page: 100,
+      total: 0,
+    })
   })
 })

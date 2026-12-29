@@ -146,7 +146,7 @@ export const userNavigationConfig = [
     items: [
       { id: 'svc-payout', label: 'Payout', action: 'route', path: PATHS.USER_SERVICES_PAYOUT, portalCode: 'upipayout' },
       { id: 'svc-add', label: 'Add Money', action: 'route', path: PATHS.USER_SERVICES_ADD_MONEY, portalCode: 'addmoney' },
-      { id: 'svc-bbps', label: 'BBPS', action: 'route', path: '/user/services/bbps', featureKey: 'enableBilling', portalCode: 'bbps' },
+      { id: 'svc-bbps', label: 'BBPS', action: 'route', path: '/user/services/bbps', featureKey: 'enableBilling', portalCode: 'nixafinbbps' },
       { id: 'svc-cc', label: 'Offline Credit Card', action: 'route', path: '/user/services/offline-cc', featureKey: 'enableBilling', portalCode: 'creditcard' },
       { id: 'svc-cms', label: 'CMS', action: 'route', path: '/user/services/cms' },
       { id: 'svc-aeps', label: 'AEPS', action: 'route', path: '/user/services/aeps' },

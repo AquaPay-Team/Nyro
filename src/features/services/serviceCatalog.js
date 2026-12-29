@@ -5,7 +5,7 @@ export const SERVICE_CATALOG = Object.freeze({
   bbps: {
     slug: 'bbps',
     name: 'BBPS',
-    portalCode: 'bbps',
+    portalCode: 'nixafinbbps',
     title: 'BBPS Services',
     subtitle: 'Credit card bill fetch and instant BBPS bill payments.',
     productLabel: 'BBPS Credit Card Bill Payment',
@@ -122,7 +122,7 @@ export const SERVICE_CATALOG = Object.freeze({
 export const SERVICE_NAME_TO_ROUTE_SLUG = Object.freeze({
   'Add Money': 'add-money',
   Payout: 'payout',
-  BBPS: 'bbps',
+  BBPS: 'nixafinbbps',
   'Offline Credit Card': 'offline-cc',
   'Credit Card': 'offline-cc',
   CMS: 'cms',

@@ -635,7 +635,7 @@ export default function AppRoutes({
                     </div>
                   }
                 >
-                  <PortalServiceGuard portalCode="bbps" serviceName="BBPS">
+                  <PortalServiceGuard portalCode="nixafinbbps" serviceName="BBPS">
                     <Suspense fallback={<FormPageSkeleton />}>
                       <BbpsBillPaymentPage
                         onSubmitEntry={onSimulateTransaction}
