@@ -1,14 +1,27 @@
 import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowLeft, CheckCircle2, Clock, Loader2, XCircle } from 'lucide-react'
+import {
+  ArrowLeft,
+  AtSign,
+  Check,
+  CheckCircle2,
+  Clock,
+  Loader2,
+  ScanLine,
+  ShieldCheck,
+  User,
+  XCircle,
+} from 'lucide-react'
 import { useAuth } from '../../core/auth/AuthProvider'
 import { PATHS } from '../../routes/paths'
 import { isValidUpiVpa, upiPayoutService } from '../../services/services/upiPayoutService'
 import { sanitizeErrorMessage } from '../../utils/errorHandler'
 
+const QUICK_AMOUNTS = [500, 1000, 2000, 5000]
+
 /**
  * UPI Payout Service (/user/services/upi-payout).
- * Simple 3-field Scan & Pay form: Amount, UPI ID, Beneficiary Name.
+ * Clean Modern Fintech Sheet with Scan & Pay Header.
  */
 export default function UpiPayoutView({ onSubmitEntry, onShowToast }) {
   const navigate = useNavigate()
@@ -22,6 +35,9 @@ export default function UpiPayoutView({ onSubmitEntry, onShowToast }) {
   const [result, setResult] = useState(null)
 
   const submitLockRef = useRef(false)
+  const isVpaValid = upiVpa.trim().length > 0 && isValidUpiVpa(upiVpa.trim())
+  const numericAmount = Number(amount.trim() || 0)
+  const hasValidAmount = Number.isFinite(numericAmount) && numericAmount > 0
 
   const handleReset = () => {
     setAmount('')
@@ -37,16 +53,16 @@ export default function UpiPayoutView({ onSubmitEntry, onShowToast }) {
     if (submitLockRef.current || isSubmitting) return
 
     const cleanAmount = amount.trim()
-    const numericAmount = Number(cleanAmount)
+    const parsedAmount = Number(cleanAmount)
     const cleanVpa = upiVpa.trim()
     const cleanName = beneficiaryName.trim()
 
-    if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
+    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
       setError('Enter a valid amount.')
       return
     }
     if (!isValidUpiVpa(cleanVpa)) {
-      setError('Enter a valid UPI ID (e.g. name@bank).')
+      setError('Enter a valid UPI ID (e.g. rohit.sharma@okaxis).')
       return
     }
     if (!cleanName) {
@@ -74,7 +90,7 @@ export default function UpiPayoutView({ onSubmitEntry, onShowToast }) {
 
       if (String(res.status || '').toUpperCase() !== 'FAILED') {
         await onSubmitEntry?.({
-          amount: numericAmount.toFixed(2),
+          amount: parsedAmount.toFixed(2),
           product: `UPI Payout · ${cleanName}`,
         })
       }
@@ -89,12 +105,13 @@ export default function UpiPayoutView({ onSubmitEntry, onShowToast }) {
   }
 
   return (
-    <section className="max-w-lg mx-auto space-y-4">
-      <div className="flex items-center justify-between gap-3">
+    <section className="max-w-xl mx-auto space-y-5 pb-10">
+      {/* Clean Header */}
+      <div className="nyro-slide-left flex items-center justify-between gap-3">
         <div className="min-w-0">
           <nav
             aria-label="Breadcrumb"
-            className="flex items-center gap-1.5 text-[11px] font-medium text-inkMuted mb-0.5"
+            className="flex items-center gap-1.5 text-[11.5px] font-medium text-inkMuted mb-0.5"
           >
             <button
               type="button"
@@ -108,81 +125,93 @@ export default function UpiPayoutView({ onSubmitEntry, onShowToast }) {
             <span>/</span>
             <span className="text-inkPrimary font-semibold truncate">UPI Payout</span>
           </nav>
-          <h1 className="text-[20px] font-bold text-inkPrimary tracking-tight">
+          <h1 className="text-[22px] font-bold text-inkPrimary tracking-tight leading-tight">
             UPI Payout
           </h1>
         </div>
+
         <button
           type="button"
           onClick={() => navigate(PATHS.USER_DASHBOARD)}
-          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-borderDefault bg-surface hover:bg-subtle text-xs font-semibold text-inkPrimary cursor-pointer shrink-0"
+          className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl border border-borderDefault bg-surface hover:bg-subtle text-[12.5px] font-semibold text-inkPrimary transition-all duration-150 active:scale-95 cursor-pointer shrink-0"
         >
           <ArrowLeft className="w-3.5 h-3.5 text-inkSecondary" />
           <span>Back</span>
         </button>
       </div>
 
+      {/* Main Card */}
       {result ? (
-        <div className="bg-surface border border-borderDefault rounded-2xl shadow-sm p-6 space-y-5">
-          <div className="flex items-start gap-3">
+        <div className="nyro-modal-in bg-surface border border-borderDefault rounded-2xl shadow-sm overflow-hidden">
+          <div className="flex items-center gap-3.5 px-6 py-5 bg-subtle/60 border-b border-borderSubtle">
             {String(result.status).toLowerCase() === 'pending' ? (
-              <Clock className="w-6 h-6 text-amber-500 shrink-0 mt-0.5" />
+              <span className="nyro-pop-in inline-flex items-center justify-center w-11 h-11 rounded-full bg-amber-500/15 text-amber-600 shrink-0">
+                <Clock className="w-5 h-5" />
+              </span>
             ) : String(result.status).toLowerCase() === 'failed' ? (
-              <XCircle className="w-6 h-6 text-rose-500 shrink-0 mt-0.5" />
+              <span className="nyro-pop-in inline-flex items-center justify-center w-11 h-11 rounded-full bg-rose-500/15 text-rose-600 shrink-0">
+                <XCircle className="w-5 h-5" />
+              </span>
             ) : (
-              <CheckCircle2 className="w-6 h-6 text-emerald-500 shrink-0 mt-0.5" />
+              <span className="nyro-pop-in inline-flex items-center justify-center w-11 h-11 rounded-full bg-emerald-500/15 text-emerald-600 shrink-0">
+                <CheckCircle2 className="w-5 h-5" />
+              </span>
             )}
             <div className="min-w-0">
-              <h2 className="text-[15px] font-bold text-inkPrimary">
+              <h2 className="text-[16px] font-bold text-inkPrimary">
                 UPI Payout {result.status}
               </h2>
-              <p className="text-xs text-inkMuted mt-0.5">{result.message}</p>
+              <p className="text-[12.5px] text-inkMuted mt-0.5 truncate">{result.message}</p>
             </div>
           </div>
 
-          <div className="rounded-xl bg-subtle/40 border border-borderSubtle p-4 space-y-2 text-[12.5px]">
-            <div className="flex justify-between gap-3">
+          <div className="divide-y divide-borderSubtle text-[13px]">
+            <div className="flex items-center justify-between gap-4 px-6 py-3.5">
               <span className="text-inkMuted">Amount</span>
-              <span className="font-bold text-inkPrimary tabular-nums">
+              <span className="font-bold text-[#0F1E3D] dark:text-white tabular-nums text-[15px]">
                 ₹{Number(result.amount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
               </span>
             </div>
-            <div className="flex justify-between gap-3">
+            <div className="flex items-center justify-between gap-4 px-6 py-3.5">
               <span className="text-inkMuted">UPI ID</span>
-              <span className="font-semibold text-inkPrimary break-all">{result.upiVpa}</span>
+              <span className="font-semibold text-inkPrimary break-all text-right">
+                {result.upiVpa}
+              </span>
             </div>
-            <div className="flex justify-between gap-3">
+            <div className="flex items-center justify-between gap-4 px-6 py-3.5">
               <span className="text-inkMuted">Beneficiary</span>
-              <span className="font-semibold text-inkPrimary">{result.beneficiaryName}</span>
+              <span className="font-semibold text-inkPrimary text-right">
+                {result.beneficiaryName}
+              </span>
             </div>
-            <div className="flex justify-between gap-3">
+            <div className="flex items-center justify-between gap-4 px-6 py-3.5">
               <span className="text-inkMuted">TXN ID</span>
-              <span className="font-mono text-[11.5px] font-semibold text-inkPrimary">
+              <span className="font-mono text-[12px] font-semibold text-inkPrimary text-right">
                 {result.txnid}
               </span>
             </div>
             {result.utr && (
-              <div className="flex justify-between gap-3">
+              <div className="flex items-center justify-between gap-4 px-6 py-3.5">
                 <span className="text-inkMuted">UTR</span>
-                <span className="font-mono text-[11.5px] font-semibold text-inkPrimary">
+                <span className="font-mono text-[12px] font-semibold text-inkPrimary text-right">
                   {result.utr}
                 </span>
               </div>
             )}
           </div>
 
-          <div className="flex items-center justify-center gap-3">
+          <div className="px-6 py-4 bg-subtle/40 border-t border-borderSubtle flex items-center gap-3">
             <button
               type="button"
               onClick={handleReset}
-              className="px-5 py-2 rounded-lg border border-borderDefault bg-surface hover:bg-subtle text-xs font-semibold text-inkPrimary cursor-pointer"
+              className="flex-1 h-11 rounded-xl border border-borderDefault bg-surface hover:bg-subtle text-[13px] font-semibold text-inkPrimary transition-all duration-150 active:scale-[0.98] cursor-pointer"
             >
               New Payout
             </button>
             <button
               type="button"
               onClick={() => navigate(PATHS.USER_DASHBOARD)}
-              className="px-6 py-2 rounded-lg text-white text-xs font-semibold btn-brand cursor-pointer"
+              className="nyro-btn-shine btn-brand flex-1 h-11 rounded-xl text-white text-[13px] font-semibold transition-all duration-150 active:scale-[0.98] cursor-pointer"
             >
               Done
             </button>
@@ -191,21 +220,106 @@ export default function UpiPayoutView({ onSubmitEntry, onShowToast }) {
       ) : (
         <form
           onSubmit={handleSubmit}
-          className="bg-surface border border-borderDefault rounded-2xl shadow-sm p-6 space-y-5"
+          className="nyro-animate-in nyro-delay-1 bg-surface border border-borderDefault rounded-2xl shadow-sm overflow-hidden"
         >
-          <h2 className="text-[16px] font-bold text-inkPrimary">Scan &amp; Pay</h2>
+          {/* Clean Scan & Pay Header */}
+          <div className="flex items-center justify-between gap-3 px-6 py-4 bg-subtle/60 border-b border-borderSubtle">
+            <div className="flex items-center gap-3 min-w-0">
+              <span className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-[#0F1E3D] text-white shrink-0 shadow-xs">
+                <ScanLine className="w-5 h-5" />
+              </span>
+              <div className="min-w-0">
+                <h2 className="text-[15px] font-bold text-inkPrimary leading-snug">
+                  Scan &amp; Pay
+                </h2>
+                <p className="text-[12px] text-inkMuted truncate">
+                  Instant transfer to any UPI ID
+                </p>
+              </div>
+            </div>
 
-          <div className="space-y-4">
-            {/* Amount */}
-            <div>
+            {isVpaValid && (
+              <span className="nyro-pop-in inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 text-[11px] font-semibold shrink-0">
+                <Check className="w-3 h-3 stroke-[3]" />
+                Valid
+              </span>
+            )}
+          </div>
+
+          {/* Form Body */}
+          <div className="p-6 space-y-5">
+            {/* Beneficiary Name */}
+            <div className="nyro-animate-in nyro-delay-1">
+              <label
+                htmlFor="upi-payout-name"
+                className="block text-[12px] font-semibold text-inkPrimary mb-1.5"
+              >
+                Beneficiary Name
+              </label>
+              <div className="relative flex items-center transition-transform duration-150 focus-within:-translate-y-0.5">
+                <User className="w-4 h-4 text-inkMuted absolute left-3.5 pointer-events-none" />
+                <input
+                  id="upi-payout-name"
+                  type="text"
+                  value={beneficiaryName}
+                  onChange={(e) => {
+                    setBeneficiaryName(e.target.value)
+                    setError('')
+                  }}
+                  placeholder="Enter beneficiary name"
+                  disabled={isSubmitting}
+                  className="w-full h-11 pl-10 pr-3.5 rounded-xl border border-borderDefault bg-surface text-[13.5px] font-medium text-inkPrimary placeholder:text-inkMuted focus:border-[#2E489E] focus:ring-2 focus:ring-[#2E489E]/15 focus:outline-none transition-all"
+                />
+              </div>
+            </div>
+
+            {/* UPI ID */}
+            <div className="nyro-animate-in nyro-delay-2">
+              <label
+                htmlFor="upi-payout-vpa"
+                className="block text-[12px] font-semibold text-inkPrimary mb-1.5"
+              >
+                UPI ID
+              </label>
+              <div className="relative flex items-center transition-transform duration-150 focus-within:-translate-y-0.5">
+                <AtSign className="w-4 h-4 text-inkMuted absolute left-3.5 pointer-events-none" />
+                <input
+                  id="upi-payout-vpa"
+                  type="text"
+                  value={upiVpa}
+                  onChange={(e) => {
+                    setUpiVpa(e.target.value.trim())
+                    setError('')
+                  }}
+                  placeholder="rohit.sharma@okaxis"
+                  disabled={isSubmitting}
+                  className={`w-full h-11 pl-10 pr-9 rounded-xl border bg-surface text-[13.5px] font-medium text-inkPrimary placeholder:text-inkMuted focus:outline-none focus:ring-2 transition-all ${
+                    isVpaValid
+                      ? 'border-emerald-500/70 focus:border-emerald-600 focus:ring-emerald-500/15'
+                      : 'border-borderDefault focus:border-[#2E489E] focus:ring-[#2E489E]/15'
+                  }`}
+                />
+                {isVpaValid && (
+                  <span className="nyro-pop-in absolute right-3 inline-flex items-center justify-center w-5 h-5 rounded-full bg-emerald-500/15 text-emerald-600">
+                    <Check className="w-3 h-3 stroke-[3]" />
+                  </span>
+                )}
+              </div>
+              <p className="text-[11.5px] text-inkMuted mt-1.5">
+                Copy the recipient&apos;s UPI ID from GPay, PhonePe, or Paytm and paste it here.
+              </p>
+            </div>
+
+            {/* Amount + Chips */}
+            <div className="nyro-animate-in nyro-delay-3">
               <label
                 htmlFor="upi-payout-amount"
-                className="block text-[12.5px] font-semibold text-inkPrimary mb-1.5"
+                className="block text-[12px] font-semibold text-inkPrimary mb-1.5"
               >
                 Amount
               </label>
-              <div className="flex items-stretch h-10 rounded-lg border border-borderDefault bg-surface overflow-hidden focus-within:border-brand transition-colors">
-                <span className="inline-flex items-center justify-center w-10 bg-brandTint/60 border-r border-borderDefault text-[13px] font-bold text-brand shrink-0">
+              <div className="flex items-stretch h-12 rounded-xl border border-borderDefault bg-surface overflow-hidden focus-within:border-[#2E489E] focus-within:ring-2 focus-within:ring-[#2E489E]/15 focus-within:-translate-y-0.5 transition-all duration-150">
+                <span className="inline-flex items-center justify-center w-12 bg-subtle/80 border-r border-borderDefault text-[15px] font-bold text-[#0F1E3D] dark:text-white shrink-0">
                   ₹
                 </span>
                 <input
@@ -220,86 +334,79 @@ export default function UpiPayoutView({ onSubmitEntry, onShowToast }) {
                   }}
                   placeholder="Enter amount"
                   disabled={isSubmitting}
-                  className="flex-1 px-3 bg-transparent text-[13px] font-medium text-inkPrimary placeholder:text-inkMuted focus:outline-none tabular-nums"
+                  className="flex-1 px-3.5 bg-transparent text-[16px] font-bold text-[#0F1E3D] dark:text-white placeholder:text-inkMuted placeholder:font-normal focus:outline-none tabular-nums"
                 />
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 mt-2.5">
+                {QUICK_AMOUNTS.map((preset) => {
+                  const isSelected = Number(amount) === preset
+                  return (
+                    <button
+                      key={preset}
+                      type="button"
+                      disabled={isSubmitting}
+                      onClick={() => {
+                        setAmount(String(preset))
+                        setError('')
+                      }}
+                      className={`h-7 px-3 rounded-lg text-[11.5px] font-semibold border transition-all duration-150 active:scale-95 cursor-pointer tabular-nums ${
+                        isSelected
+                          ? 'bg-[#2E489E] text-white border-[#2E489E]'
+                          : 'bg-surface text-inkSecondary border-borderDefault hover:border-[#2E489E]/50 hover:text-[#2E489E]'
+                      }`}
+                    >
+                      ₹{preset.toLocaleString('en-IN')}
+                    </button>
+                  )
+                })}
               </div>
             </div>
 
-            {/* UPI ID */}
-            <div>
-              <label
-                htmlFor="upi-payout-vpa"
-                className="block text-[12.5px] font-semibold text-inkPrimary mb-1.5"
+            {error && (
+              <p
+                role="alert"
+                className="nyro-pop-in text-[12px] font-semibold text-rose-600 dark:text-rose-400"
               >
-                UPI ID
-              </label>
-              <input
-                id="upi-payout-vpa"
-                type="text"
-                value={upiVpa}
-                onChange={(e) => {
-                  setUpiVpa(e.target.value.trim())
-                  setError('')
-                }}
-                placeholder="name@bank"
-                disabled={isSubmitting}
-                className="w-full h-10 px-3 rounded-lg border border-borderDefault bg-surface text-[13px] font-medium text-inkPrimary placeholder:text-inkMuted focus:border-brand focus:outline-none transition-colors"
-              />
-            </div>
-
-            {/* Beneficiary Name */}
-            <div>
-              <label
-                htmlFor="upi-payout-name"
-                className="block text-[12.5px] font-semibold text-inkPrimary mb-1.5"
-              >
-                Beneficiary Name
-              </label>
-              <input
-                id="upi-payout-name"
-                type="text"
-                value={beneficiaryName}
-                onChange={(e) => {
-                  setBeneficiaryName(e.target.value)
-                  setError('')
-                }}
-                placeholder="Enter beneficiary name"
-                disabled={isSubmitting}
-                className="w-full h-10 px-3 rounded-lg border border-borderDefault bg-surface text-[13px] font-medium text-inkPrimary placeholder:text-inkMuted focus:border-brand focus:outline-none transition-colors"
-              />
-            </div>
+                {error}
+              </p>
+            )}
           </div>
 
-          {error && (
-            <p role="alert" className="text-xs font-semibold text-rose-600 dark:text-rose-400">
-              {error}
-            </p>
-          )}
-
-          {/* Cancel / Pay Buttons */}
-          <div className="flex items-center justify-center gap-3 pt-1">
-            <button
-              type="button"
-              onClick={() => navigate(PATHS.USER_DASHBOARD)}
-              disabled={isSubmitting}
-              className="btn-secondary min-w-[116px] h-10 px-5 rounded-lg text-[13px] font-semibold disabled:opacity-50 cursor-pointer"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="btn-brand min-w-[116px] h-10 px-5 inline-flex items-center justify-center gap-1.5 rounded-lg text-[13px] font-semibold shadow-2xs disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-            >
-              {isSubmitting ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Paying...</span>
-                </>
-              ) : (
-                <span>Pay</span>
-              )}
-            </button>
+          {/* Action Footer */}
+          <div className="px-6 py-4 bg-subtle/40 border-t border-borderSubtle space-y-3">
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => navigate(PATHS.USER_DASHBOARD)}
+                disabled={isSubmitting}
+                className="h-11 px-5 rounded-xl border border-borderDefault bg-surface hover:bg-subtle text-[13px] font-semibold text-inkPrimary transition-all duration-150 active:scale-[0.98] disabled:opacity-50 cursor-pointer shrink-0"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={isSubmitting}
+                className="nyro-btn-shine btn-brand flex-1 h-11 inline-flex items-center justify-center gap-2 rounded-xl text-[13.5px] font-semibold shadow-sm shadow-[#2E489E]/20 transition-all duration-150 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+              >
+                {isSubmitting ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Paying...</span>
+                  </>
+                ) : (
+                  <span className="tabular-nums">
+                    {hasValidAmount
+                      ? `Pay ₹${numericAmount.toLocaleString('en-IN')}`
+                      : 'Pay'}
+                  </span>
+                )}
+              </button>
+            </div>
+            <div className="flex items-center justify-center gap-1.5 text-[11px] text-inkMuted">
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+              <span>Double-check the UPI ID before initiating payment.</span>
+            </div>
           </div>
         </form>
       )}

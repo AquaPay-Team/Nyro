@@ -42,27 +42,28 @@ export default function CustomerVerificationCard({
     ]
 
     return (
-      <div className="bg-surface border border-borderDefault rounded-2xl p-5 shadow-xs space-y-4">
+      <div className="bg-surface border border-borderDefault rounded-2xl p-5 shadow-xs space-y-4 transition-shadow duration-200 hover:shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-3 pb-3.5 border-b border-borderSubtle">
-          <div className="flex items-center gap-2.5">
-            <span className="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 text-[12px] font-bold">
+          <div className="flex items-center gap-3">
+            <span className="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 text-[13px] font-bold border border-emerald-500/20 shrink-0">
               ✓
             </span>
             <div>
-              <h2 className="text-[15.5px] font-bold text-inkPrimary leading-snug">
+              <h2 className="text-[15px] font-bold text-inkPrimary leading-snug">
                 Customer Verification
               </h2>
-              <p className="text-[12px] text-inkMuted">
+              <p className="text-[12px] text-inkMuted mt-0.5 tabular-nums">
                 Verified customer profile · +91 {verifiedCustomer.mobile || mobile}
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
-            <span className="text-[12px] font-semibold text-inkSecondary tabular-nums">
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11.5px] font-semibold bg-[#2E489E]/10 text-[#2E489E] dark:bg-blue-950/50 dark:text-blue-300 tabular-nums">
               {accountCount} / {maxAccounts} Bank Accounts
             </span>
-            <span className="text-[12px] font-semibold text-emerald-700 dark:text-emerald-400">
+            <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-emerald-700 dark:text-emerald-400">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
               Verified
             </span>
           </div>
@@ -72,12 +73,12 @@ export default function CustomerVerificationCard({
           {summaryTiles.map((tile) => (
             <div
               key={tile.label}
-              className="rounded-xl bg-subtle/80 border border-borderSubtle px-4 py-3"
+              className="rounded-xl bg-subtle/70 border border-borderSubtle border-l-[3px] border-l-[#2E489E]/60 px-4 py-3 transition-colors hover:bg-subtle"
             >
-              <span className="block text-[11px] font-medium text-inkMuted">
+              <span className="block text-[11px] font-medium text-inkMuted uppercase tracking-wide">
                 {tile.label}
               </span>
-              <span className="block text-[13px] font-semibold text-inkPrimary mt-0.5 truncate tabular-nums">
+              <span className="block text-[13.5px] font-semibold text-inkPrimary mt-0.5 truncate tabular-nums">
                 {tile.value}
               </span>
             </div>
@@ -111,23 +112,23 @@ export default function CustomerVerificationCard({
   }
 
   return (
-    <div className="bg-surface border border-borderDefault rounded-2xl p-6 shadow-xs">
-      <div className="flex items-center gap-2.5 pb-4 mb-5 border-b border-borderSubtle">
-        <span className="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-[#243C88]/10 text-[#243C88] dark:text-blue-400 text-[12px] font-bold">
+    <div className="bg-surface border border-borderDefault rounded-2xl p-5 sm:p-6 shadow-xs transition-shadow duration-200 hover:shadow-sm">
+      <div className="flex items-center gap-3 pb-4 mb-5 border-b border-borderSubtle">
+        <span className="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-[#2E489E]/10 text-[#2E489E] dark:bg-blue-950/50 dark:text-blue-300 text-[13px] font-bold border border-[#2E489E]/15 shrink-0">
           2
         </span>
         <div>
-          <h2 className="text-[16px] font-bold text-inkPrimary leading-snug">
+          <h2 className="text-[15.5px] font-bold text-inkPrimary leading-snug">
             Customer Verification
           </h2>
-          <p className="text-[12.5px] text-inkMuted mt-0.5">
-            Complete customer details to continue.
+          <p className="text-[12px] text-inkMuted mt-0.5">
+            Complete customer details to unlock beneficiary registration and payouts.
           </p>
         </div>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-4">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           <div>
             <label className="block text-[12px] font-semibold text-inkPrimary mb-1.5">
               Mobile Number
@@ -136,11 +137,11 @@ export default function CustomerVerificationCard({
               type="text"
               readOnly
               value={mobile}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-borderDefault bg-subtle/60 text-[13px] font-medium text-inkPrimary focus:outline-none tabular-nums"
+              className="w-full h-11 px-3.5 rounded-xl border border-borderDefault bg-subtle/60 text-[13px] font-semibold text-inkSecondary focus:outline-none tabular-nums"
             />
           </div>
 
-          <div>
+          <div className="sm:col-span-1 lg:col-span-2">
             <label
               htmlFor="cust-full-name"
               className="block text-[12px] font-semibold text-inkPrimary mb-1.5"
@@ -154,7 +155,7 @@ export default function CustomerVerificationCard({
               disabled={isSubmitting}
               onChange={(e) => setFullName(e.target.value)}
               placeholder="Enter customer name"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-borderDefault bg-surface text-[13px] text-inkPrimary placeholder:text-inkMuted focus:outline-none focus:border-[#243C88] focus:ring-2 focus:ring-[#243C88]/15 disabled:opacity-60"
+              className="w-full h-11 px-3.5 rounded-xl border border-borderDefault bg-surface text-[13px] text-inkPrimary placeholder:text-inkMuted focus:outline-none focus:border-[#2E489E] focus:ring-2 focus:ring-[#2E489E]/15 disabled:opacity-60 transition-all"
             />
           </div>
 
@@ -171,7 +172,7 @@ export default function CustomerVerificationCard({
               value={dob}
               disabled={isSubmitting}
               onChange={(e) => setDob(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-borderDefault bg-surface text-[13px] text-inkPrimary focus:outline-none focus:border-[#243C88] focus:ring-2 focus:ring-[#243C88]/15 disabled:opacity-60"
+              className="w-full h-11 px-3.5 rounded-xl border border-borderDefault bg-surface text-[13px] text-inkPrimary focus:outline-none focus:border-[#2E489E] focus:ring-2 focus:ring-[#2E489E]/15 disabled:opacity-60 transition-all"
             />
           </div>
 
@@ -189,7 +190,7 @@ export default function CustomerVerificationCard({
               disabled={isSubmitting}
               onChange={(e) => setCity(e.target.value)}
               placeholder="Enter city"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-borderDefault bg-surface text-[13px] text-inkPrimary placeholder:text-inkMuted focus:outline-none focus:border-[#243C88] focus:ring-2 focus:ring-[#243C88]/15 disabled:opacity-60"
+              className="w-full h-11 px-3.5 rounded-xl border border-borderDefault bg-surface text-[13px] text-inkPrimary placeholder:text-inkMuted focus:outline-none focus:border-[#2E489E] focus:ring-2 focus:ring-[#2E489E]/15 disabled:opacity-60 transition-all"
             />
           </div>
 
@@ -211,12 +212,12 @@ export default function CustomerVerificationCard({
                 setAadhaar(e.target.value.replace(/\D/g, '').slice(0, 12))
               }
               placeholder="Enter 12-digit Aadhaar"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-borderDefault bg-surface text-[13px] text-inkPrimary placeholder:text-inkMuted focus:outline-none focus:border-[#243C88] focus:ring-2 focus:ring-[#243C88]/15 tabular-nums disabled:opacity-60"
+              className="w-full h-11 px-3.5 rounded-xl border border-borderDefault bg-surface text-[13px] text-inkPrimary placeholder:text-inkMuted focus:outline-none focus:border-[#2E489E] focus:ring-2 focus:ring-[#2E489E]/15 tabular-nums disabled:opacity-60 transition-all"
             />
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-borderSubtle">
           {error ? (
             <p className="text-[12px] font-medium text-rose-600 dark:text-rose-400">
               {error}
@@ -230,7 +231,7 @@ export default function CustomerVerificationCard({
           <button
             type="submit"
             disabled={isSubmitting}
-            className="px-6 py-2.5 rounded-xl text-white text-[13px] font-semibold transition-colors shadow-xs cursor-pointer btn-brand disabled:opacity-60 disabled:cursor-not-allowed"
+            className="h-11 px-6 rounded-xl text-white text-[13px] font-semibold transition-all duration-150 active:scale-[0.98] shadow-sm shadow-[#2E489E]/20 cursor-pointer btn-brand disabled:opacity-60 disabled:cursor-not-allowed"
           >
             {isSubmitting ? 'Verifying...' : 'Verify Customer'}
           </button>
