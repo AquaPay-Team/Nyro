@@ -184,10 +184,11 @@ export default function LoginPage({ onLoginSuccess, initialMode = 'credentials' 
     setOtpError('')
     const isTenDigitMobile = /^\d{10}$/.test(cleanTarget)
     try {
-      await authService.requestOtp({
-        mobile: isTenDigitMobile ? cleanTarget : undefined,
-        email: isTenDigitMobile ? undefined : cleanTarget,
-      })
+      if (isTenDigitMobile) {
+        await authService.forgotPassword({ identifier: cleanTarget })
+      } else {
+        await authService.requestOtp({ email: cleanTarget })
+      }
       setRecoveryOtp(['', '', '', '', '', ''])
       setMode('forgot-otp')
     } catch (err) {

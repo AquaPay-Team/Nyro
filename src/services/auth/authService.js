@@ -65,8 +65,12 @@ export const authService = {
   },
 
   async forgotPassword({ identifier }) {
+    const cleanId = String(identifier || '').trim()
+    if (isDigiPhoneAuthEnabled()) {
+      return digiPhoneAuthService.sendForgotPasswordOtp({ mobile: cleanId })
+    }
     const res = await apiClient.post('/auth/forgot-password', {
-      identifier: String(identifier || '').trim(),
+      identifier: cleanId,
     })
     return res?.data || res
   },
@@ -111,6 +115,13 @@ export const authService = {
 
   async resetPassword({ token, mobile, otp, newPassword, password }) {
     const nextPassword = password || newPassword
+    if (isDigiPhoneAuthEnabled()) {
+      return digiPhoneAuthService.resetForgotPassword({
+        mobile,
+        otp,
+        password: nextPassword,
+      })
+    }
     return apiClient.post('/auth/reset-password', {
       ...(token ? { token } : {}),
       ...(mobile && !token ? { mobile } : {}),

@@ -32,6 +32,32 @@ function resolveLoginUrl() {
   return `${baseUrl}${normalizedPath}`
 }
 
+function resolveForgotPasswordUrl() {
+  const endpoint = cleanEnvValue(import.meta.env.VITE_FORGOT_PASSWORD_ENDPOINT)
+  const baseUrl = cleanEnvValue(
+    import.meta.env.VITE_DIGIPHONE_BASE_URL ||
+      import.meta.env.VITE_PORTAL_BASE_URL ||
+      import.meta.env.VITE_BBPS_BASE_URL,
+  ).replace(/\/+$/, '')
+
+  if (!endpoint) {
+    throw new Error(
+      'Forgot password endpoint is not configured. Set VITE_FORGOT_PASSWORD_ENDPOINT in .env.local.',
+    )
+  }
+
+  if (/^https?:\/\//i.test(endpoint)) {
+    return endpoint
+  }
+
+  if (!baseUrl) {
+    throw new Error('Provider base URL is not configured in .env.local.')
+  }
+
+  const normalizedPath = endpoint.startsWith('/') ? endpoint : `/${endpoint}`
+  return `${baseUrl}${normalizedPath}`
+}
+
 function buildRetailerUser({ mobile, payload }) {
   const cleanMobile = String(mobile || '').trim()
   const rawUser = payload?.user || payload?.data?.user || payload?.data || {}
@@ -161,6 +187,103 @@ export const digiPhoneAuthService = {
       accessToken: payload.token,
       message: payload?.message || 'You are logged in successfully.',
       user,
+    }
+  },
+
+  async sendForgotPasswordOtp({ mobile }) {
+    const cleanMobile = String(mobile || '').trim()
+    if (!/^\d{10}$/.test(cleanMobile)) {
+      throw new Error('Enter a valid 10-digit registered mobile number.')
+    }
+
+    const url = resolveForgotPasswordUrl()
+    let response
+    let rawText = ''
+    try {
+      response = await fetch(url, {
+        method: 'POST',
+        headers: {
+          Accept: 'application/json',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ mobile: cleanMobile }),
+      })
+      rawText = await response.text()
+    } catch {
+      throw new Error('Unable to reach password recovery service right now.')
+    }
+
+    let payload = {}
+    try {
+      payload = rawText ? JSON.parse(rawText) : {}
+    } catch {
+      throw new Error('Password recovery service returned an invalid response.')
+    }
+
+    const codeStr = String(payload?.statuscode || payload?.statusCode || '')
+      .trim()
+      .toUpperCase()
+    if (!response.ok || !['TXNOTP', 'TXN', '200'].includes(codeStr)) {
+      throw new Error(payload?.message || payload?.error || 'Failed to send recovery OTP.')
+    }
+
+    return {
+      statuscode: codeStr,
+      message: payload?.message || 'OTP sent successfully.',
+    }
+  },
+
+  async resetForgotPassword({ mobile, otp, password }) {
+    const cleanMobile = String(mobile || '').trim()
+    const cleanOtp = String(otp || '').trim()
+    const cleanPassword = String(password || '')
+
+    if (!/^\d{10}$/.test(cleanMobile)) {
+      throw new Error('Enter a valid 10-digit registered mobile number.')
+    }
+    if (!cleanOtp) {
+      throw new Error('Enter the OTP sent to your mobile.')
+    }
+    if (!cleanPassword) {
+      throw new Error('Enter a new password.')
+    }
+
+    const url = resolveForgotPasswordUrl()
+    const formData = new FormData()
+    formData.append('mobile', cleanMobile)
+    formData.append('otp', cleanOtp)
+    formData.append('password', cleanPassword)
+
+    let response
+    let rawText = ''
+    try {
+      response = await fetch(url, {
+        method: 'POST',
+        headers: { Accept: 'application/json' },
+        body: formData,
+      })
+      rawText = await response.text()
+    } catch {
+      throw new Error('Unable to reach password reset service right now.')
+    }
+
+    let payload = {}
+    try {
+      payload = rawText ? JSON.parse(rawText) : {}
+    } catch {
+      throw new Error('Password reset service returned an invalid response.')
+    }
+
+    const codeStr = String(payload?.statuscode || payload?.statusCode || '')
+      .trim()
+      .toUpperCase()
+    if (!response.ok || !['TXN', '200'].includes(codeStr)) {
+      throw new Error(payload?.message || payload?.error || 'Failed to reset password.')
+    }
+
+    return {
+      statuscode: codeStr,
+      message: payload?.message || 'Password reset successfully',
     }
   },
 }

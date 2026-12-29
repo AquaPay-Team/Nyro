@@ -101,4 +101,64 @@ describe('digiPhoneAuthService (Frontend-only /auth/login with RT role)', () => 
     expect(apiPostSpy).not.toHaveBeenCalled()
     expect(apiGetSpy).not.toHaveBeenCalled()
   })
+
+  it('sends forgot-password OTP via VITE_FORGOT_PASSWORD_ENDPOINT and accepts TXNOTP', async () => {
+    vi.stubEnv('VITE_AUTH_MODE', 'digiphonepay')
+    vi.stubEnv('VITE_FORGOT_PASSWORD_ENDPOINT', 'https://provider.example.test/api/auth/forget-password')
+
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: async () =>
+        JSON.stringify({
+          statuscode: 'TXNOTP',
+          message: 'OTP sent successfully via SMS, WhatsApp and Email.',
+        }),
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    const res = await authService.forgotPassword({ identifier: '8949012308' })
+
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(url).toBe('https://provider.example.test/api/auth/forget-password')
+    expect(init.method).toBe('POST')
+    expect(init.headers['Content-Type']).toBe('application/json')
+    expect(JSON.parse(init.body)).toEqual({ mobile: '8949012308' })
+    expect(res.statuscode).toBe('TXNOTP')
+    expect(res.message).toBe('OTP sent successfully via SMS, WhatsApp and Email.')
+  })
+
+  it('resets password via FormData (mobile, otp, password) on VITE_FORGOT_PASSWORD_ENDPOINT', async () => {
+    vi.stubEnv('VITE_AUTH_MODE', 'digiphonepay')
+    vi.stubEnv('VITE_FORGOT_PASSWORD_ENDPOINT', 'https://provider.example.test/api/auth/forget-password')
+
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: async () =>
+        JSON.stringify({
+          statuscode: 'TXN',
+          message: 'Password reset successfully',
+        }),
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    const res = await authService.resetPassword({
+      mobile: '8949012308',
+      otp: '123456',
+      newPassword: 'NewPassword@123',
+    })
+
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(url).toBe('https://provider.example.test/api/auth/forget-password')
+    expect(init.method).toBe('POST')
+    expect(init.body).toBeInstanceOf(FormData)
+    expect(init.body.get('mobile')).toBe('8949012308')
+    expect(init.body.get('otp')).toBe('123456')
+    expect(init.body.get('password')).toBe('NewPassword@123')
+    expect(res.statuscode).toBe('TXN')
+    expect(res.message).toBe('Password reset successfully')
+  })
 })
