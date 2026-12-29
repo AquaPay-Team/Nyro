@@ -3,10 +3,6 @@ import { useBanksQuery } from '../../../hooks/queries/usePayoutQuery'
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
-/**
- * Modal dialog for adding and registering a new beneficiary bank account:
- * 1. Live Bank Select -> 2. Account Number -> 3. Auto-fetched IFSC -> 4. Holder Name -> 5. Email -> Add Bank
- */
 export default function AddBankAccountModal({
   isOpen,
   onClose,
@@ -106,7 +102,7 @@ export default function AddBankAccountModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F1E3D]/60 backdrop-blur-[2px] p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F1E3D]/60 backdrop-blur-sm p-4"
       onClick={() => {
         if (!isSubmitting) onClose?.()
       }}
@@ -115,7 +111,7 @@ export default function AddBankAccountModal({
         role="dialog"
         aria-modal="true"
         onClick={(e) => e.stopPropagation()}
-        className="bg-surface border border-borderDefault rounded-2xl max-w-md w-full p-6 shadow-2xl"
+        className="nyro-modal-in bg-surface border border-borderDefault rounded-2xl max-w-md w-full p-6 shadow-2xl"
       >
         {/* Header */}
         <div className="flex items-start justify-between gap-3 pb-4 mb-5 border-b border-borderSubtle">
@@ -148,7 +144,6 @@ export default function AddBankAccountModal({
         </div>
 
         <form onSubmit={handleSubmit} autoComplete="off" className="space-y-4">
-          {/* 1. Select Bank (Live API) */}
           <div>
             <label
               htmlFor="add-bank-name"
@@ -161,7 +156,7 @@ export default function AddBankAccountModal({
               value={bankName}
               onChange={handleBankChange}
               disabled={isLoadingBanks}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-borderDefault bg-surface text-[13px] font-medium text-inkPrimary focus:outline-none focus:border-[#243C88] focus:ring-2 focus:ring-[#243C88]/15 cursor-pointer"
+              className="w-full h-11 px-3.5 rounded-xl border border-borderDefault bg-surface text-[13px] font-medium text-inkPrimary focus:outline-none focus:border-[#2E489E] focus:ring-2 focus:ring-[#2E489E]/15 cursor-pointer transition-all"
             >
               <option value="">
                 {isLoadingBanks ? 'Loading banks...' : '-- Select Bank --'}
@@ -186,7 +181,6 @@ export default function AddBankAccountModal({
             )}
           </div>
 
-          {/* 2. Bank Account Number */}
           <div>
             <label
               htmlFor="add-bank-acc"
@@ -204,11 +198,10 @@ export default function AddBankAccountModal({
               value={accountNumber}
               onChange={handleAccountChange}
               placeholder="e.g. 9922000100063271"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-borderDefault bg-surface text-[13px] text-inkPrimary placeholder:text-inkMuted focus:outline-none focus:border-[#243C88] focus:ring-2 focus:ring-[#243C88]/15 tabular-nums"
+              className="w-full h-11 px-3.5 rounded-xl border border-borderDefault bg-surface text-[13px] text-inkPrimary placeholder:text-inkMuted focus:outline-none focus:border-[#2E489E] focus:ring-2 focus:ring-[#2E489E]/15 tabular-nums transition-all"
             />
           </div>
 
-          {/* 3. IFSC Code (Read-only) */}
           <div>
             <label
               htmlFor="add-bank-ifsc"
@@ -222,11 +215,10 @@ export default function AddBankAccountModal({
               maxLength={11}
               value={ifscCode}
               readOnly
-              className="w-full px-3.5 py-2.5 rounded-xl border border-borderDefault bg-subtle/50 text-[13px] font-medium text-inkSecondary uppercase focus:outline-none cursor-not-allowed tabular-nums"
+              className="w-full h-11 px-3.5 rounded-xl border border-borderDefault bg-subtle/60 text-[13px] font-semibold text-inkSecondary uppercase focus:outline-none cursor-not-allowed tabular-nums"
             />
           </div>
 
-          {/* 4. Account Holder Name */}
           <div>
             <label
               htmlFor="beneficiary-holder-field"
@@ -245,11 +237,10 @@ export default function AddBankAccountModal({
                 setError('')
               }}
               placeholder="e.g. Shubham"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-borderDefault bg-surface text-[13px] text-inkPrimary placeholder:text-inkMuted focus:outline-none focus:border-[#243C88] focus:ring-2 focus:ring-[#243C88]/15"
+              className="w-full h-11 px-3.5 rounded-xl border border-borderDefault bg-surface text-[13px] text-inkPrimary placeholder:text-inkMuted focus:outline-none focus:border-[#2E489E] focus:ring-2 focus:ring-[#2E489E]/15 transition-all"
             />
           </div>
 
-          {/* 5. Email Address (Required for v3 beneficiary register) */}
           <div>
             <label
               htmlFor="beneficiary-email-field"
@@ -268,7 +259,7 @@ export default function AddBankAccountModal({
                 setError('')
               }}
               placeholder="e.g. name@gmail.com"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-borderDefault bg-surface text-[13px] text-inkPrimary placeholder:text-inkMuted focus:outline-none focus:border-[#243C88] focus:ring-2 focus:ring-[#243C88]/15"
+              className="w-full h-11 px-3.5 rounded-xl border border-borderDefault bg-surface text-[13px] text-inkPrimary placeholder:text-inkMuted focus:outline-none focus:border-[#2E489E] focus:ring-2 focus:ring-[#2E489E]/15 transition-all"
             />
           </div>
 
@@ -278,20 +269,19 @@ export default function AddBankAccountModal({
             </p>
           )}
 
-          {/* Actions */}
-          <div className="flex items-center justify-end gap-2.5 pt-2">
+          <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-borderSubtle">
             <button
               type="button"
               onClick={onClose}
               disabled={isSubmitting}
-              className="px-4 py-2 rounded-lg border border-borderDefault bg-surface hover:bg-subtle text-[13px] font-semibold text-inkPrimary transition-colors cursor-pointer"
+              className="h-10 px-4 rounded-xl border border-borderDefault bg-surface hover:bg-subtle text-[13px] font-semibold text-inkPrimary transition-all duration-150 active:scale-[0.98] cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isSubmitting}
-              className="px-5 py-2 rounded-lg text-white text-[13px] font-semibold transition-colors shadow-xs cursor-pointer btn-brand disabled:opacity-60"
+              className="h-10 px-5 rounded-xl text-white text-[13px] font-semibold transition-all duration-150 active:scale-[0.98] shadow-sm shadow-[#2E489E]/20 cursor-pointer btn-brand disabled:opacity-60"
             >
               {isSubmitting ? 'Registering...' : 'Add Bank'}
             </button>

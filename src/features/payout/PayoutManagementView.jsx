@@ -372,12 +372,19 @@ export default function PayoutManagementView({
       )
     : ''
 
+  const currentStepIndex = step === 'idle' ? 1 : step === 'needs_kyc' ? 2 : 3
+  const stepItems = [
+    { id: 1, label: 'Find Customer' },
+    { id: 2, label: 'KYC Verification' },
+    { id: 3, label: 'Beneficiaries & Payout' },
+  ]
+
   return (
     <div className="space-y-5 pb-10">
       {actionBanner && (
         <div
           role="alert"
-          className={`fixed right-5 top-5 z-[100] flex w-full max-w-sm items-start justify-between gap-3 rounded-lg border-l-4 px-4 py-3 text-xs font-medium shadow-lg transition-all ${
+          className={`fixed right-5 top-5 z-[100] flex w-full max-w-sm items-start justify-between gap-3 rounded-xl border-l-4 px-4 py-3 text-xs font-medium shadow-xl nyro-modal-in ${
             actionBanner.tone === 'error'
               ? 'border-rose-600 bg-rose-50 text-rose-900'
               : actionBanner.tone === 'info'
@@ -389,19 +396,20 @@ export default function PayoutManagementView({
           <button
             type="button"
             onClick={() => setActionBanner(null)}
-            className="shrink-0 text-[11px] font-semibold opacity-70 hover:opacity-100"
+            className="shrink-0 text-[11px] font-semibold opacity-70 hover:opacity-100 cursor-pointer"
           >
             ✕
           </button>
         </div>
       )}
 
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+      {/* Header */}
+      <div className="nyro-animate-in flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-xl font-bold tracking-tight text-inkPrimary">
+          <h1 className="text-[22px] font-bold tracking-tight text-inkPrimary leading-tight">
             Payout &amp; Beneficiary Management
           </h1>
-          <p className="text-xs text-inkMuted">
+          <p className="text-[12.5px] text-inkMuted mt-0.5">
             Verify customer KYC, manage up to 10 linked bank accounts, and initiate instant payouts.
           </p>
         </div>
@@ -409,42 +417,92 @@ export default function PayoutManagementView({
           <button
             type="button"
             onClick={onBackToDashboard}
-            className="self-start sm:self-auto px-3.5 py-2 rounded-xl border border-borderDefault bg-surface hover:bg-subtle text-xs font-semibold text-inkPrimary transition-colors cursor-pointer"
+            className="self-start sm:self-auto px-4 py-2 rounded-xl border border-borderDefault bg-surface hover:bg-subtle text-[12.5px] font-semibold text-inkPrimary transition-all duration-150 active:scale-[0.98] shadow-xs cursor-pointer"
           >
-            Back to Dashboard
+            ← Back to Dashboard
           </button>
         )}
       </div>
 
+      {/* Compact 3-Step Progress Strip (Plan A) */}
+      <div className="nyro-animate-in nyro-delay-1 bg-surface border border-borderDefault rounded-2xl px-4 py-3 shadow-xs">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
+          {stepItems.map((item, idx) => {
+            const isDone = currentStepIndex > item.id
+            const isActive = currentStepIndex === item.id
+            return (
+              <div key={item.id} className="flex items-center flex-1 min-w-0 gap-2.5">
+                <span
+                  className={`inline-flex items-center justify-center w-6 h-6 rounded-full text-[11.5px] font-bold shrink-0 transition-all duration-200 ${
+                    isDone
+                      ? 'bg-emerald-600 text-white'
+                      : isActive
+                      ? 'bg-[#2E489E] text-white shadow-sm shadow-[#2E489E]/30'
+                      : 'bg-subtle text-inkMuted border border-borderDefault'
+                  }`}
+                >
+                  {isDone ? '✓' : item.id}
+                </span>
+                <span
+                  className={`text-[12.5px] truncate transition-colors ${
+                    isActive
+                      ? 'font-bold text-[#0F1E3D] dark:text-white'
+                      : isDone
+                      ? 'font-semibold text-emerald-700 dark:text-emerald-400'
+                      : 'font-medium text-inkMuted'
+                  }`}
+                >
+                  {item.label}
+                </span>
+                {idx < stepItems.length - 1 && (
+                  <div
+                    className={`hidden sm:block flex-1 h-[2px] rounded-full transition-colors ${
+                      currentStepIndex > item.id ? 'bg-emerald-500/60' : 'bg-borderSubtle'
+                    }`}
+                  />
+                )}
+              </div>
+            )
+          })}
+        </div>
+      </div>
+
       {kycError && (
-        <div className="border-l-4 border-rose-600 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-800">
+        <div className="nyro-animate-in rounded-xl border-l-4 border-rose-600 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-800">
           {kycError}
         </div>
       )}
 
-      <FindCustomerCard
-        mobile={mobileInput}
-        isFetched={step !== 'idle'}
-        isLoading={lookupMutation.isPending}
-        error={lookupError}
-        onMobileChange={handleMobileChange}
-        onClear={handleResetCustomer}
-        onFetch={handleFetchCustomer}
-      />
-
-      {(step === 'needs_kyc' || step === 'verified') && (
-        <CustomerVerificationCard
-          mobile={activeMobile}
-          verifiedCustomer={step === 'verified' ? verifiedCustomer : null}
-          accountCount={beneficiaries.length}
-          maxAccounts={10}
-          isSubmitting={verifyKycMutation.isPending}
-          onVerifyCustomer={handleVerifyCustomer}
+      {/* Step 1: Command Bar */}
+      <div className="nyro-animate-in nyro-delay-2">
+        <FindCustomerCard
+          mobile={mobileInput}
+          isFetched={step !== 'idle'}
+          isLoading={lookupMutation.isPending}
+          error={lookupError}
+          onMobileChange={handleMobileChange}
+          onClear={handleResetCustomer}
+          onFetch={handleFetchCustomer}
         />
+      </div>
+
+      {/* Step 2: Customer Verification */}
+      {(step === 'needs_kyc' || step === 'verified') && (
+        <div className="nyro-animate-in nyro-delay-1">
+          <CustomerVerificationCard
+            mobile={activeMobile}
+            verifiedCustomer={step === 'verified' ? verifiedCustomer : null}
+            accountCount={beneficiaries.length}
+            maxAccounts={10}
+            isSubmitting={verifyKycMutation.isPending}
+            onVerifyCustomer={handleVerifyCustomer}
+          />
+        </div>
       )}
 
+      {/* Step 3: Beneficiaries */}
       {step === 'verified' && (
-        <div ref={beneficiarySectionRef} className="scroll-mt-6">
+        <div ref={beneficiarySectionRef} className="scroll-mt-6 nyro-animate-in nyro-delay-2">
           <BeneficiaryListCard
             beneficiaries={beneficiaries}
             maxAccounts={10}

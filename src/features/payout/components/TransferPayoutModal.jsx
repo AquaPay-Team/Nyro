@@ -78,7 +78,7 @@ export default function TransferPayoutModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F1E3D]/60 backdrop-blur-[2px] p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F1E3D]/60 backdrop-blur-sm p-4"
       onClick={() => {
         if (!isSubmitting) onClose?.()
       }}
@@ -87,18 +87,23 @@ export default function TransferPayoutModal({
         role="dialog"
         aria-modal="true"
         onClick={(e) => e.stopPropagation()}
-        className="bg-surface border border-borderDefault rounded-2xl max-w-md w-full p-6 shadow-2xl"
+        className="nyro-modal-in bg-surface border border-borderDefault rounded-2xl max-w-md w-full p-6 shadow-2xl"
       >
         <div className="flex items-center justify-between pb-4 mb-5 border-b border-borderSubtle">
-          <h3 className="text-[16px] font-bold text-inkPrimary leading-snug">
-            Transfer Payout
-          </h3>
+          <div>
+            <h3 className="text-[16px] font-bold text-inkPrimary leading-snug">
+              Transfer Payout
+            </h3>
+            <p className="text-[12px] text-inkMuted mt-0.5">
+              Review beneficiary details and enter transfer amount.
+            </p>
+          </div>
           <button
             type="button"
             disabled={isSubmitting}
             onClick={onClose}
             aria-label="Close modal"
-            className="text-inkMuted hover:text-inkPrimary p-1 rounded-lg hover:bg-subtle transition-colors cursor-pointer disabled:opacity-50"
+            className="text-inkMuted hover:text-inkPrimary p-1.5 rounded-lg hover:bg-subtle transition-colors cursor-pointer disabled:opacity-50"
           >
             <svg
               className="w-4 h-4"
@@ -114,58 +119,29 @@ export default function TransferPayoutModal({
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="block text-[11.5px] font-medium text-inkMuted mb-1">
-              Bank Name
-            </label>
-            <input
-              type="text"
-              readOnly
-              value={beneficiary.bank}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-borderDefault bg-subtle/50 text-[13px] font-medium text-inkSecondary focus:outline-none"
-            />
-          </div>
-
-          <div>
-            <label className="block text-[11.5px] font-medium text-inkMuted mb-1">
-              IFSC Code
-            </label>
-            <input
-              type="text"
-              readOnly
-              value={beneficiary.ifsc}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-borderDefault bg-subtle/50 text-[13px] font-medium text-inkSecondary focus:outline-none tabular-nums"
-            />
-          </div>
-
-          <div>
-            <label className="block text-[11.5px] font-medium text-inkMuted mb-1">
-              Account Number
-            </label>
-            <input
-              type="text"
-              readOnly
-              value={maskAccount(beneficiary.accountNumber)}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-borderDefault bg-subtle/50 text-[13px] font-medium text-inkSecondary focus:outline-none tabular-nums"
-            />
-          </div>
-
-          <div>
-            <label className="block text-[11.5px] font-medium text-inkMuted mb-1">
-              Account Holder Name
-            </label>
-            <input
-              type="text"
-              readOnly
-              value={beneficiary.name}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-borderDefault bg-subtle/50 text-[13px] font-medium text-inkSecondary focus:outline-none"
-            />
+          <div className="rounded-xl border border-borderSubtle bg-subtle/60 divide-y divide-borderSubtle text-[12.5px]">
+            <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+              <span className="text-inkMuted">Bank Name</span>
+              <span className="font-semibold text-inkPrimary text-right">{beneficiary.bank}</span>
+            </div>
+            <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+              <span className="text-inkMuted">IFSC Code</span>
+              <span className="font-mono font-semibold text-inkPrimary tabular-nums">{beneficiary.ifsc}</span>
+            </div>
+            <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+              <span className="text-inkMuted">Account Number</span>
+              <span className="font-semibold text-inkPrimary tabular-nums">{maskAccount(beneficiary.accountNumber)}</span>
+            </div>
+            <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+              <span className="text-inkMuted">Account Holder</span>
+              <span className="font-semibold text-inkPrimary text-right">{beneficiary.name}</span>
+            </div>
           </div>
 
           <div>
             <label
               htmlFor="transfer-payout-type"
-              className="block text-[11.5px] font-medium text-[#243C88] dark:text-blue-400 mb-1"
+              className="block text-[12px] font-semibold text-[#2E489E] dark:text-blue-400 mb-1.5"
             >
               Transfer Type
             </label>
@@ -174,7 +150,7 @@ export default function TransferPayoutModal({
               value={transferType}
               disabled={isSubmitting}
               onChange={(e) => setTransferType(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-[#243C88]/60 bg-surface text-[13px] font-medium text-inkPrimary focus:outline-none focus:border-[#243C88] focus:ring-2 focus:ring-[#243C88]/15 cursor-pointer disabled:opacity-60"
+              className="w-full h-11 px-3.5 rounded-xl border border-[#2E489E]/50 bg-surface text-[13px] font-semibold text-inkPrimary focus:outline-none focus:border-[#2E489E] focus:ring-2 focus:ring-[#2E489E]/15 cursor-pointer disabled:opacity-60 transition-all"
             >
               {TRANSFER_TYPES.map((type) => (
                 <option key={type} value={type}>
@@ -187,7 +163,7 @@ export default function TransferPayoutModal({
           <div>
             <label
               htmlFor="transfer-payout-amount"
-              className="block text-[11.5px] font-medium text-inkMuted mb-1"
+              className="block text-[12px] font-semibold text-inkPrimary mb-1.5"
             >
               Amount (INR)
             </label>
@@ -203,7 +179,8 @@ export default function TransferPayoutModal({
                 setAmount(e.target.value)
                 if (error) setError('')
               }}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-borderDefault bg-surface text-[13px] font-semibold text-inkPrimary focus:outline-none focus:border-[#243C88] focus:ring-2 focus:ring-[#243C88]/15 tabular-nums disabled:opacity-60"
+              placeholder="Min ₹100 – Max ₹1,00,000"
+              className="w-full h-11 px-3.5 rounded-xl border border-borderDefault bg-surface text-[14px] font-bold text-inkPrimary placeholder:text-inkMuted placeholder:font-normal focus:outline-none focus:border-[#2E489E] focus:ring-2 focus:ring-[#2E489E]/15 tabular-nums disabled:opacity-60 transition-all"
             />
           </div>
 
@@ -213,19 +190,19 @@ export default function TransferPayoutModal({
             </p>
           )}
 
-          <div className="flex items-center justify-end gap-2.5 pt-2">
+          <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-borderSubtle">
             <button
               type="button"
               disabled={isSubmitting}
               onClick={onClose}
-              className="px-4 py-2 rounded-lg border border-borderDefault bg-surface hover:bg-subtle text-[13px] font-semibold text-inkPrimary transition-colors cursor-pointer disabled:opacity-50"
+              className="h-10 px-4 rounded-xl border border-borderDefault bg-surface hover:bg-subtle text-[13px] font-semibold text-inkPrimary transition-all duration-150 active:scale-[0.98] cursor-pointer disabled:opacity-50"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isSubmitting}
-              className="px-4 py-2 rounded-lg text-white text-[13px] font-semibold transition-colors shadow-xs cursor-pointer btn-brand disabled:opacity-60 disabled:cursor-not-allowed"
+              className="h-10 px-5 rounded-xl text-white text-[13px] font-semibold transition-all duration-150 active:scale-[0.98] shadow-sm shadow-[#2E489E]/20 cursor-pointer btn-brand disabled:opacity-60 disabled:cursor-not-allowed"
             >
               {isSubmitting ? 'Processing...' : 'Process Payout'}
             </button>

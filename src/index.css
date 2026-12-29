@@ -431,3 +431,112 @@
 .animate-slide-in-left {
   animation: slideInLeft 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
+/* ===== NYRO Page & Modal Animations ===== */
+@keyframes nyroFadeUp {
+  0% {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes nyroScaleIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.96) translateY(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.nyro-animate-in {
+  animation: nyroFadeUp 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.nyro-delay-1 {
+  animation-delay: 60ms;
+}
+
+.nyro-delay-2 {
+  animation-delay: 120ms;
+}
+
+.nyro-delay-3 {
+  animation-delay: 180ms;
+}
+
+.nyro-modal-in {
+  animation: nyroScaleIn 0.25s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes nyroSlideLeft {
+  0% {
+    opacity: 0;
+    transform: translateX(-14px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes nyroPopIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.88);
+  }
+  70% {
+    transform: scale(1.04);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes nyroBtnShine {
+  0% {
+    transform: translateX(-100%) skewX(-18deg);
+  }
+  100% {
+    transform: translateX(220%) skewX(-18deg);
+  }
+}
+
+.nyro-slide-left {
+  animation: nyroSlideLeft 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.nyro-pop-in {
+  animation: nyroPopIn 0.25s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.nyro-btn-shine {
+  position: relative;
+  overflow: hidden;
+}
+
+.nyro-btn-shine::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 45%;
+  height: 100%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.22),
+    transparent
+  );
+  transform: translateX(-100%) skewX(-18deg);
+  pointer-events: none;
+}
+
+.nyro-btn-shine:hover:not(:disabled)::after {
+  animation: nyroBtnShine 0.65s ease-out;
+}
