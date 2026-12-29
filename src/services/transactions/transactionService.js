@@ -71,6 +71,10 @@ function getRupayReportUrl() {
   return resolveConfiguredUrl(import.meta.env.VITE_RUPAY_REPORT_ENDPOINT)
 }
 
+function getUpiPayoutReportUrl() {
+  return resolveConfiguredUrl(import.meta.env.VITE_UPI_PAYOUT_REPORT_ENDPOINT)
+}
+
 function getProviderToken() {
   const storedUser = tokenStorage.getUser()
   const sessionToken =
@@ -588,6 +592,54 @@ async function fetchRupayReport({ page = 1, limit = 100, fromDate, toDate } = {}
   }
 }
 
+async function fetchUpiPayoutReport() {
+  const url = getUpiPayoutReportUrl()
+  const token = getProviderToken()
+  if (!url || !token) {
+    return { items: [], total: 0, pagination: null }
+  }
+
+  const formData = new FormData()
+  formData.append('type', 'report')
+
+  let response
+  let rawText = ''
+  try {
+    response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: 'application/json',
+      },
+      body: formData,
+    })
+    rawText = await response.text()
+  } catch {
+    throw new Error('Unable to load UPI Payout report right now.')
+  }
+
+  let payload = {}
+  try {
+    payload = rawText ? JSON.parse(rawText) : {}
+  } catch {
+    throw new Error('UPI Payout report service returned an invalid response.')
+  }
+
+  const codeStr = String(payload?.statuscode || payload?.statusCode || '').trim().toUpperCase()
+  if (!response.ok || (codeStr && codeStr !== 'TXN' && codeStr !== '200')) {
+    throw new Error(payload?.message || payload?.error || 'Unable to load UPI Payout report.')
+  }
+
+  const rawItems = Array.isArray(payload?.data) ? payload.data : []
+  const items = rawItems.map(normalizeStatementRow)
+
+  return {
+    items,
+    total: items.length,
+    pagination: payload?.pagination || null,
+  }
+}
+
 /**
  * Production Transaction & Ledger Service
  * Uses provider statement/all endpoint in DigiPhonePay mode, and backend APIs otherwise.
@@ -723,6 +775,9 @@ export const transactionService = {
           fromDate,
           toDate,
         })
+      }
+      if ((normalizedReportType === 'upipayout' || normalizedReportType === 'upi-payout') && getUpiPayoutReportUrl()) {
+        return fetchUpiPayoutReport()
       }
       if (getStatementUrl()) {
         const mappedProduct = product || mapReportTypeToProduct(reportType)

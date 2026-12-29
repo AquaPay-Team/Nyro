@@ -3,6 +3,7 @@ import { PATHS } from '../routes/paths'
 const buildReportSubmenuItems = (basePath, prefix = 'rep') => [
   { id: `${prefix}-all`, label: 'All Transaction Report', action: 'report', reportType: 'all', title: 'All Transaction Report', path: `${basePath}?type=all` },
   { id: `${prefix}-payout`, label: 'Payout Report', action: 'report', reportType: 'payout', title: 'Payout Report', path: `${basePath}?type=payout` },
+  { id: `${prefix}-upipayout`, label: 'UPI Payout Report', action: 'report', reportType: 'upipayout', title: 'UPI Payout Report', path: `${basePath}?type=upipayout` },
   { id: `${prefix}-bbps`, label: 'BBPS Report', action: 'report', reportType: 'bbps', title: 'BBPS Report', path: `${basePath}?type=bbps`, featureKey: 'enableBilling' },
   { id: `${prefix}-cc`, label: 'Credit Card Report', action: 'report', reportType: 'cc', title: 'Credit Card Report', path: `${basePath}?type=cc`, featureKey: 'enableBilling' },
   { id: `${prefix}-add`, label: 'Add Money Report', action: 'report', reportType: 'add', title: 'Add Money Report', path: `${basePath}?type=add` },

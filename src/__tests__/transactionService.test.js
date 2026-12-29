@@ -25,6 +25,7 @@ describe('transactionService statement/all integration', () => {
     vi.stubEnv('VITE_ADD_MONEY_REPORT_ENDPOINT', '')
     vi.stubEnv('VITE_COMMISSION_REPORT_ENDPOINT', '')
     vi.stubEnv('VITE_RUPAY_REPORT_ENDPOINT', '')
+    vi.stubEnv('VITE_UPI_PAYOUT_REPORT_ENDPOINT', '')
     vi.stubEnv('VITE_PORTAL_TOKEN', MOCK_TOKEN)
     vi.spyOn(tokenStorage, 'getUser').mockReturnValue({
       id: '132',
@@ -498,5 +499,41 @@ describe('transactionService statement/all integration', () => {
       per_page: 100,
       total: 0,
     })
+  })
+
+  it('calls POST FormData upi-payout/report for listReports(upipayout)', async () => {
+    const mockUpiReportUrl = 'https://example.test/api/service/upi-payout/report'
+    vi.stubEnv('VITE_UPI_PAYOUT_REPORT_ENDPOINT', mockUpiReportUrl)
+    globalThis.fetch.mockResolvedValueOnce(
+      makeResponse({
+        statuscode: 'TXN',
+        message: 'Reports fetched successfully',
+        data: [
+          {
+            id: 396658,
+            txnid: 'T1321797943712051',
+            amount: '100.00',
+            charge: '15.00',
+            utr: '720881413566',
+            status: 'success',
+            trans_type: 'debit',
+            product: 'upipayout',
+            created_at: '22/12/26 18:18',
+          },
+        ],
+      }),
+    )
+
+    const res = await transactionService.listReports({ reportType: 'upipayout' })
+
+    expect(globalThis.fetch).toHaveBeenCalledTimes(1)
+    const [url, opts] = globalThis.fetch.mock.calls[0]
+    expect(url).toBe(mockUpiReportUrl)
+    expect(opts.method).toBe('POST')
+    expect(opts.body).toBeInstanceOf(FormData)
+    expect(opts.body.get('type')).toBe('report')
+    expect(res.total).toBe(1)
+    expect(res.items[0].txnId).toBe('T1321797943712051')
+    expect(res.items[0].status).toBe('Success')
   })
 })
