@@ -4,13 +4,15 @@ import { services } from '../../data/dashboardData'
 import ErrorBoundary from '../../components/common/ErrorBoundary'
 import { usePortalServices } from '../../hooks/usePortalServices'
 
-const SCROLL_SPEED_PX_PER_SEC = 35 // Configurable speed (30-40 px/sec)
+const SCROLL_SPEED_PX_PER_SEC = 38 // Smooth continuous speed (px/sec)
+const LOOP_COPIES = 4 // Enough copies so maxScroll always exceeds one full loop width
 
 export default function ServicesSection({ onOpenModal, onShowToast }) {
   const { isPortalServiceEnabled } = usePortalServices()
   const scrollRef = useRef(null)
   const animFrameRef = useRef(null)
   const lastTimeRef = useRef(null)
+  const posRef = useRef(0) // Floating-point accumulator prevents sub-pixel rounding stalls
   const isHoveredRef = useRef(false)
   const isInteractingRef = useRef(false)
   const isDraggingRef = useRef(false)
@@ -25,13 +27,22 @@ export default function ServicesSection({ onOpenModal, onShowToast }) {
     [isPortalServiceEnabled],
   )
 
-  // Duplicate items for a seamless, continuous infinite scroll loop
+  const shouldScroll = visibleServices.length > 3
+
+  // Repeat items only when more than 3 enabled services are present
   const duplicatedServices = useMemo(() => {
-    return visibleServices.length > 0 ? [...visibleServices, ...visibleServices] : []
-  }, [visibleServices])
+    if (visibleServices.length === 0) return []
+    if (!shouldScroll) return visibleServices
+    const items = []
+    for (let i = 0; i < LOOP_COPIES; i += 1) {
+      items.push(...visibleServices)
+    }
+    return items
+  }, [visibleServices, shouldScroll])
 
   useEffect(() => {
     if (scrollRef.current) {
+      posRef.current = 0
       scrollRef.current.scrollLeft = 0
     }
   }, [visibleServices.length])
@@ -54,30 +65,38 @@ export default function ServicesSection({ onOpenModal, onShowToast }) {
     }
   }, [])
 
-  // Seamless boundary wrap helper
+  // Seamless boundary wrap helper using one cycle width (scrollWidth / LOOP_COPIES)
   const handleInfiniteWrap = () => {
+    if (!shouldScroll) return
     const el = scrollRef.current
     if (!el) return
-    const halfWidth = el.scrollWidth / 2
-    if (halfWidth <= 0) return
+    const cycleWidth = el.scrollWidth / LOOP_COPIES
+    if (cycleWidth <= 0) return
 
-    if (el.scrollLeft >= halfWidth) {
-      el.scrollLeft -= halfWidth
-    } else if (el.scrollLeft <= 0) {
-      el.scrollLeft += halfWidth
+    let next = el.scrollLeft
+    if (next >= cycleWidth * 2) {
+      next -= cycleWidth
+      el.scrollLeft = next
+    } else if (next <= 0) {
+      next += cycleWidth
+      el.scrollLeft = next
     }
+    posRef.current = el.scrollLeft
   }
 
-  // Continuous Auto-Scroll Engine using requestAnimationFrame
+  // Continuous Auto-Scroll Engine using requestAnimationFrame + float accumulator
   useEffect(() => {
-    if (isReducedMotion) return
+    if (isReducedMotion || !shouldScroll) return undefined
+
+    lastTimeRef.current = performance.now()
 
     const step = (timestamp) => {
       if (!lastTimeRef.current) {
         lastTimeRef.current = timestamp
       }
 
-      const elapsed = (timestamp - lastTimeRef.current) / 1000
+      // Clamp elapsed to prevent big jumps after tab switch
+      const elapsed = Math.min((timestamp - lastTimeRef.current) / 1000, 0.1)
       lastTimeRef.current = timestamp
 
       const el = scrollRef.current
@@ -88,9 +107,16 @@ export default function ServicesSection({ onOpenModal, onShowToast }) {
         !isDraggingRef.current &&
         !document.hidden
       ) {
-        // Increment continuous scrollLeft
-        el.scrollLeft += SCROLL_SPEED_PX_PER_SEC * elapsed
-        handleInfiniteWrap()
+        const cycleWidth = el.scrollWidth / LOOP_COPIES
+        if (cycleWidth > 0) {
+          posRef.current += SCROLL_SPEED_PX_PER_SEC * elapsed
+          if (posRef.current >= cycleWidth * 2) {
+            posRef.current -= cycleWidth
+          } else if (posRef.current < 0) {
+            posRef.current += cycleWidth
+          }
+          el.scrollLeft = posRef.current
+        }
       }
 
       animFrameRef.current = requestAnimationFrame(step)
@@ -100,7 +126,6 @@ export default function ServicesSection({ onOpenModal, onShowToast }) {
 
     const handleVisibilityChange = () => {
       if (!document.hidden) {
-        // Reset timestamp when tab resumes to prevent large jump
         lastTimeRef.current = performance.now()
       }
     }
@@ -113,7 +138,7 @@ export default function ServicesSection({ onOpenModal, onShowToast }) {
       }
       document.removeEventListener('visibilitychange', handleVisibilityChange)
     }
-  }, [isReducedMotion])
+  }, [isReducedMotion, shouldScroll])
 
   // Manual button scroll handler
   const handleScroll = (direction) => {
@@ -204,25 +229,27 @@ export default function ServicesSection({ onOpenModal, onShowToast }) {
         </div>
 
         <div className="flex items-center gap-2">
-          {/* Scroll Navigation Chevrons */}
-          <div className="flex items-center gap-1">
-            <button
-              type="button"
-              onClick={() => handleScroll('left')}
-              aria-label="Scroll services left"
-              className="btn-secondary size-7 rounded-lg flex items-center justify-center cursor-pointer"
-            >
-              <Icon name="left" size={13} strokeWidth={2.4} />
-            </button>
-            <button
-              type="button"
-              onClick={() => handleScroll('right')}
-              aria-label="Scroll services right"
-              className="btn-secondary size-7 rounded-lg flex items-center justify-center cursor-pointer"
-            >
-              <Icon name="right" size={13} strokeWidth={2.4} />
-            </button>
-          </div>
+          {/* Scroll Navigation Chevrons (only when scrolling is active) */}
+          {shouldScroll && (
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => handleScroll('left')}
+                aria-label="Scroll services left"
+                className="btn-secondary size-7 rounded-lg flex items-center justify-center cursor-pointer"
+              >
+                <Icon name="left" size={13} strokeWidth={2.4} />
+              </button>
+              <button
+                type="button"
+                onClick={() => handleScroll('right')}
+                aria-label="Scroll services right"
+                className="btn-secondary size-7 rounded-lg flex items-center justify-center cursor-pointer"
+              >
+                <Icon name="right" size={13} strokeWidth={2.4} />
+              </button>
+            </div>
+          )}
 
           <button
             type="button"
@@ -258,7 +285,11 @@ export default function ServicesSection({ onOpenModal, onShowToast }) {
             handleInfiniteWrap()
             lastTimeRef.current = performance.now()
           }}
-          className="flex gap-4 overflow-x-auto pb-2 pt-0.5 select-none cursor-grab active:cursor-grabbing no-scrollbar [&::-webkit-scrollbar]:hidden"
+          className={
+            shouldScroll
+              ? 'flex gap-4 overflow-x-auto pb-2 pt-0.5 select-none cursor-grab active:cursor-grabbing no-scrollbar [&::-webkit-scrollbar]:hidden'
+              : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 pb-2 pt-0.5'
+          }
           style={{
             scrollBehavior: 'auto', // Avoid CSS animation conflicts with requestAnimationFrame
             scrollbarWidth: 'none',
@@ -270,7 +301,7 @@ export default function ServicesSection({ onOpenModal, onShowToast }) {
               key={`${s.id}-${index}`}
               name={`ServiceCard-${s.id}-${index}`}
               fallback={
-                <div className="w-[270px] sm:w-[285px] shrink-0 rounded-2xl border border-borderDefault bg-surface p-5 min-h-[162px] flex flex-col justify-between text-center shadow-xs">
+                <div className={`${shouldScroll ? 'w-[270px] sm:w-[285px] shrink-0' : 'w-full'} rounded-2xl border border-borderDefault bg-surface p-5 min-h-[162px] flex flex-col justify-between text-center shadow-xs`}>
                   <div className="text-sm font-bold text-inkPrimary">{s.name}</div>
                   <div className="text-xs text-inkMuted">Temporarily unavailable</div>
                 </div>
@@ -285,7 +316,7 @@ export default function ServicesSection({ onOpenModal, onShowToast }) {
                     onOpenModal(s.name)
                   }
                 }}
-                className="w-[270px] sm:w-[285px] shrink-0 relative overflow-hidden rounded-2xl border border-borderDefault bg-surface p-5 flex flex-col justify-between text-left shadow-xs hover:shadow-md hover:border-brand/40 hover:-translate-y-0.5 transition-all duration-200 cursor-pointer group"
+                className={`${shouldScroll ? 'w-[270px] sm:w-[285px] shrink-0' : 'w-full'} relative overflow-hidden rounded-2xl border border-borderDefault bg-surface p-5 flex flex-col justify-between text-left shadow-xs hover:shadow-md hover:border-brand/40 hover:-translate-y-0.5 transition-all duration-200 cursor-pointer group`}
               >
                 {/* Top Row: Elevated Icon */}
                 <div className="flex items-center justify-between w-full pointer-events-none">
