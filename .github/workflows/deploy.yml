@@ -33,26 +33,35 @@ jobs:
       - name: Install Vercel CLI
         run: npm install --global vercel@50
 
+      - name: Verify Vercel secrets & link config
+        run: |
+          if [ -z "$VERCEL_TOKEN" ]; then echo "::error::VERCEL_TOKEN secret is empty or missing"; exit 1; fi
+          if [ -z "$VERCEL_ORG_ID" ]; then echo "::error::VERCEL_ORG_ID secret is empty or missing"; exit 1; fi
+          if [ -z "$VERCEL_PROJECT_ID" ]; then echo "::error::VERCEL_PROJECT_ID secret is empty or missing"; exit 1; fi
+          echo "Secrets present: token_len=${#VERCEL_TOKEN}, org_len=${#VERCEL_ORG_ID}, project_len=${#VERCEL_PROJECT_ID}"
+          mkdir -p .vercel
+          printf '{"orgId":"%s","projectId":"%s"}\n' "$VERCEL_ORG_ID" "$VERCEL_PROJECT_ID" > .vercel/project.json
+
       - name: Pull Vercel environment (Production)
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        run: vercel pull --yes --environment=production
+        run: vercel pull --yes --environment=production --scope="$VERCEL_ORG_ID"
 
       - name: Build project (Production)
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        run: vercel build --prod
+        run: vercel build --prod --scope="$VERCEL_ORG_ID"
 
       - name: Deploy to Vercel (Production)
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        run: vercel deploy --prebuilt --prod --yes
+        run: vercel deploy --prebuilt --prod --yes --scope="$VERCEL_ORG_ID"
 
       - name: Pull Vercel environment (Preview)
         if: github.event_name == 'pull_request'
-        run: vercel pull --yes --environment=preview
+        run: vercel pull --yes --environment=preview --scope="$VERCEL_ORG_ID"
 
       - name: Build project (Preview)
         if: github.event_name == 'pull_request'
-        run: vercel build
+        run: vercel build --scope="$VERCEL_ORG_ID"
 
       - name: Deploy to Vercel (Preview)
         if: github.event_name == 'pull_request'
-        run: vercel deploy --prebuilt --yes
+        run: vercel deploy --prebuilt --yes --scope="$VERCEL_ORG_ID"
