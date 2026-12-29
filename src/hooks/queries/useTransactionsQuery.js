@@ -55,12 +55,16 @@ export function useMetricsQuery(enabled = true) {
     queryKey: TRANSACTION_QUERY_KEYS.metrics,
     queryFn: () => walletService.getMetrics(),
     enabled,
+    staleTime: 5 * 60 * 1000,
+    gcTime: 15 * 60 * 1000,
+    refetchOnWindowFocus: false,
   })
 }
 
 /**
- * FAST single-fetch hook: loads recent successful statements ONCE (limit: 200)
+ * FAST single-fetch hook: loads recent successful statements ONCE (limit: 50)
  * and caches for 10 minutes so switching 7D / 30D / 90D / 1Y is instant (0ms).
+ * Keeping limit at 50 avoids downloading 200 heavy nested user objects on every load.
  */
 export function useVolumeChartQuery(_period = '30 Days', enabled = true) {
   return useQuery({
@@ -69,7 +73,7 @@ export function useVolumeChartQuery(_period = '30 Days', enabled = true) {
       transactionService.listStatements({
         ledgerType: 'main',
         page: 1,
-        limit: 200,
+        limit: 50,
         status: 'success',
       }),
     enabled,
