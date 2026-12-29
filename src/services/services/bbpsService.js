@@ -299,17 +299,22 @@ export const bbpsService = {
     if (!resolvedOpcode) throw new Error('Credit card biller opcode is required.')
     if (!cleanFetchId) throw new Error('Fetch the credit card bill before making payment.')
 
+    const requestId = `txn_${Date.now()}_${Math.floor(Math.random() * 1000)}`
+    const formFields = {
+      param1: cleanCard,
+      amount,
+      pan: cleanPan || '',
+      fetch_id: cleanFetchId,
+      param2: resolvedOpcode,
+      mobile: cleanMobile,
+      biller_id: 'CREDITCARD',
+      requestId,
+    }
+
     const payload = await callDigiPhonePay({
       path: '/service/bbps-billpay/bill-payment',
       method: 'POST',
-      formFields: {
-        card: cleanCard,
-        amount,
-        pan: cleanPan,
-        fetch_id: cleanFetchId,
-        opcode: resolvedOpcode,
-        mobile: cleanMobile,
-      },
+      formFields,
     })
 
     const txData =

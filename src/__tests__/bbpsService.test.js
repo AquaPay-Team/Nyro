@@ -102,9 +102,14 @@ describe('bbpsService direct DigiPhonePay integration', () => {
 
     const [url, options] = fetchMock.mock.calls[0]
     expect(url).toBe('https://digiphonepay.com/public/api/service/bbps-billpay/bill-payment')
+    expect(options.body.get('biller_id')).toBe('CREDITCARD')
+    expect(options.body.get('param1')).toBe('0345')
+    expect(options.body.get('param2')).toBe('KKBK')
+    expect(options.body.get('requestId')).toMatch(/^txn_\d+_\d+$/)
     expect(options.body.get('pan')).toBe('ABCDE1234F')
     expect(options.body.get('fetch_id')).toBe('TSB123456')
-    expect(options.body.get('opcode')).toBe('KKBK')
+    expect(options.body.get('mobile')).toBe('7738647711')
+    expect(options.body.get('amount')).toBe('100')
     expect(res.status).toBe('Success')
     expect(res.txnId).toBe('TXN-99')
     expect(res.utr).toBe('UTR-77')

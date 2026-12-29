@@ -16,7 +16,7 @@ import { sanitizeErrorMessage } from '../../utils/errorHandler'
 import { Skeleton } from '../../components/common/SkeletonLoaders'
 import { PATHS } from '../../routes/paths'
 
-const PAN_REGEX = /^[A-Z]{5}[0-9]{4}[A-Z]{1}$/
+const MIN_CC_TXN_LIMIT = 100
 const MAX_CC_TXN_LIMIT = 49999
 
 function BillerPageSkeleton() {
@@ -221,11 +221,13 @@ export default function BbpsBillPaymentPage({ onSubmitEntry, onShowToast }) {
         billerId: bill?.billerId || resolvedBillerId,
         cardName: bill?.cardName || selectedCardName,
         opcode: bill?.opcode || resolvedOpcode,
+        category: bill?.category || biller?.category || 'Credit Card',
         customerName: bill?.customerName || 'Cardholder',
         mobile: bill?.mobile || cleanMobile,
         last4: bill?.last4 || cleanLast4,
         billDate: bill?.billDate || '—',
         dueDate: bill?.dueDate || '—',
+        minimumDue: Number(bill?.minimumDue ?? 0) || 0,
         fetchReference: bill?.fetchReference || '',
         totalAmount: Number.isFinite(totalAmount) ? totalAmount : 0,
       }
@@ -253,13 +255,9 @@ export default function BbpsBillPaymentPage({ onSubmitEntry, onShowToast }) {
     if (payLockRef.current || isPaying || !fetchedBill) return
 
     const cleanPan = panNumber.trim().toUpperCase()
-    if (!PAN_REGEX.test(cleanPan)) {
-      setFormError('Enter a valid 10-character PAN Card number (e.g. ABCDE1234F).')
-      return
-    }
     const numericAmt = Number(payAmount)
-    if (!Number.isFinite(numericAmt) || numericAmt <= 0) {
-      setFormError('Enter a valid payment amount.')
+    if (!Number.isFinite(numericAmt) || numericAmt < MIN_CC_TXN_LIMIT) {
+      setFormError(`Minimum payment amount is ₹${MIN_CC_TXN_LIMIT}.`)
       return
     }
     if (numericAmt > MAX_CC_TXN_LIMIT) {
@@ -316,13 +314,11 @@ export default function BbpsBillPaymentPage({ onSubmitEntry, onShowToast }) {
     }
   }
 
-  const panValid = PAN_REGEX.test(panNumber.trim().toUpperCase())
   const numericPayAmt = Number(payAmount)
   const canPay =
     Boolean(fetchedBill) &&
-    panValid &&
     Number.isFinite(numericPayAmt) &&
-    numericPayAmt > 0 &&
+    numericPayAmt >= MIN_CC_TXN_LIMIT &&
     numericPayAmt <= MAX_CC_TXN_LIMIT &&
     !isPaying
 
@@ -618,166 +614,187 @@ export default function BbpsBillPaymentPage({ onSubmitEntry, onShowToast }) {
           )}
 
           {!isFetching && fetchedBill && (
-            /* Clean Real Statement Bill Sheet */
+            /* Credit Card Payment Summary & Settlement Form */
             <form
               onSubmit={handlePayBill}
-              className="rounded-xl border border-borderDefault bg-surface shadow-sm overflow-hidden animate-slide-in-left"
+              className="rounded-xl border border-borderDefault bg-surface shadow-sm p-5 space-y-5 animate-slide-in-left"
             >
-              {/* Bill Header */}
-              <div className="px-5 py-3.5 border-b border-borderDefault flex flex-wrap items-center justify-between gap-2 bg-subtle/30">
-                <div className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                  <span className="text-[13px] font-bold text-inkPrimary">
-                    Live Bill Details Verified
-                  </span>
+              {/* Biller Information */}
+              <div className="rounded-xl bg-subtle/40 border border-borderSubtle p-4 space-y-3">
+                <h3 className="text-[14px] font-bold text-inkPrimary">Biller Information</h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-2 text-[12.5px]">
+                  <div className="flex items-start justify-between gap-3">
+                    <span className="text-inkMuted shrink-0">Biller Category:</span>
+                    <span className="font-semibold text-inkPrimary text-right">
+                      {fetchedBill.category || 'Credit Card'}
+                    </span>
+                  </div>
+                  <div className="flex items-start justify-between gap-3">
+                    <span className="text-inkMuted shrink-0">Customer Name:</span>
+                    <span className="font-semibold text-inkPrimary text-right">
+                      {!fetchedBill.customerName || fetchedBill.customerName === 'Cardholder'
+                        ? 'Cardholder'
+                        : fetchedBill.customerName}
+                    </span>
+                  </div>
+                  <div className="flex items-start justify-between gap-3">
+                    <span className="text-inkMuted shrink-0">Biller Name:</span>
+                    <span className="font-semibold text-inkPrimary text-right">
+                      {fetchedBill.cardName}
+                    </span>
+                  </div>
+                  <div className="flex items-start justify-between gap-3">
+                    <span className="text-inkMuted shrink-0">Reference ID:</span>
+                    <span className="font-semibold text-inkPrimary text-right break-all font-mono text-[11.5px]">
+                      {fetchedBill.fetchReference || '—'}
+                    </span>
+                  </div>
+                  <div className="flex items-start justify-between gap-3">
+                    <span className="text-inkMuted shrink-0">Biller ID / Operator:</span>
+                    <span className="font-semibold text-inkPrimary text-right font-mono">
+                      {fetchedBill.opcode}
+                    </span>
+                  </div>
+                  <div className="flex items-start justify-between gap-3">
+                    <span className="text-inkMuted shrink-0">Mobile Number:</span>
+                    <span className="font-semibold text-inkPrimary text-right tabular-nums">
+                      {fetchedBill.mobile}
+                    </span>
+                  </div>
                 </div>
+              </div>
 
-                <span className="px-2.5 py-0.5 rounded-md bg-emerald-500/10 border border-emerald-500/20 text-[11px] font-mono font-semibold text-emerald-700 dark:text-emerald-300 tabular-nums">
-                  Card •••• {fetchedBill.last4}
+              {/* Payment Details */}
+              <div className="rounded-xl bg-subtle/40 border border-borderSubtle p-4 space-y-3">
+                <h3 className="text-[14px] font-bold text-inkPrimary">Payment Details</h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-2 text-[12.5px]">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-inkMuted">Bill Amount:</span>
+                    <span className="font-bold text-inkPrimary tabular-nums">
+                      ₹{fetchedBill.totalAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-inkMuted">Bill Date:</span>
+                    <span className="font-semibold text-inkPrimary tabular-nums">
+                      {fetchedBill.billDate}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-inkMuted">Minimum Due:</span>
+                    <span className="font-semibold text-inkPrimary tabular-nums">
+                      ₹{Number(fetchedBill.minimumDue || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-inkMuted">Due Date:</span>
+                    <span className="font-semibold text-inkPrimary tabular-nums">
+                      {fetchedBill.dueDate}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Registered Mobile & Last 4 Digits (read-only) */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-[12px] font-semibold text-inkPrimary mb-1.5">
+                    Registered Mobile Number <span className="text-rose-500">*</span>
+                  </label>
+                  <input
+                    type="tel"
+                    value={fetchedBill.mobile}
+                    readOnly
+                    className="w-full h-10 px-3.5 rounded-lg border border-borderDefault bg-subtle/40 text-[13px] font-medium text-inkPrimary tabular-nums cursor-default"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[12px] font-semibold text-inkPrimary mb-1.5">
+                    Last 4 Digits of Card <span className="text-rose-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={fetchedBill.last4}
+                    readOnly
+                    className="w-full h-10 px-3.5 rounded-lg border border-borderDefault bg-subtle/40 text-[13px] font-medium text-inkPrimary tabular-nums tracking-widest cursor-default"
+                  />
+                </div>
+              </div>
+
+              {/* Enter Amount to Pay */}
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label
+                    htmlFor="bbps-pay-amount-input"
+                    className="text-[12px] font-semibold text-inkPrimary"
+                  >
+                    Enter Amount to Pay <span className="text-rose-500">*</span>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const capped = Math.min(fetchedBill.totalAmount, MAX_CC_TXN_LIMIT)
+                      setPayAmount(String(capped))
+                      setFormError('')
+                    }}
+                    className="text-[11px] font-semibold text-brand hover:underline cursor-pointer"
+                  >
+                    Fill Full Due
+                  </button>
+                </div>
+                <input
+                  id="bbps-pay-amount-input"
+                  type="number"
+                  min={MIN_CC_TXN_LIMIT}
+                  max={MAX_CC_TXN_LIMIT}
+                  step="0.01"
+                  value={payAmount}
+                  onChange={(e) => {
+                    setPayAmount(e.target.value)
+                    setFormError('')
+                  }}
+                  placeholder="Enter amount"
+                  className="w-full h-10 px-3.5 rounded-lg border border-borderDefault bg-surface focus:border-brand focus:outline-none text-[14px] font-bold text-inkPrimary tabular-nums"
+                />
+                <span className="block text-[11px] text-inkMuted mt-1">
+                  Minimum ₹{MIN_CC_TXN_LIMIT} and maximum less than ₹{MAX_CC_TXN_LIMIT.toLocaleString('en-IN')}.
                 </span>
               </div>
 
-              {/* Statement Grid */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 border-b border-borderDefault divide-y sm:divide-y-0 sm:divide-x divide-borderDefault">
-                <div className="p-4">
-                  <span className="block text-[11px] font-medium text-inkMuted">
-                    Customer Name
-                  </span>
-                  <span
-                    className="block text-[13px] font-semibold text-inkPrimary mt-1 truncate"
-                    title={
-                      !fetchedBill.customerName || fetchedBill.customerName === 'Cardholder'
-                        ? 'Cardholder name is masked by the issuing bank on BBPS'
-                        : fetchedBill.customerName
-                    }
-                  >
-                    {!fetchedBill.customerName || fetchedBill.customerName === 'Cardholder'
-                      ? 'Masked by Bank'
-                      : fetchedBill.customerName}
-                  </span>
-                </div>
-
-                <div className="p-4">
-                  <span className="block text-[11px] font-medium text-inkMuted">Bill Date</span>
-                  <span className="block text-[13px] font-semibold text-inkPrimary mt-1 tabular-nums">
-                    {fetchedBill.billDate}
-                  </span>
-                </div>
-
-                <div className="p-4">
-                  <span className="block text-[11px] font-medium text-inkMuted">Due Date</span>
-                  <span className="block text-[13px] font-semibold text-inkPrimary mt-1 tabular-nums">
-                    {fetchedBill.dueDate}
-                  </span>
-                </div>
-
-                <div className="p-4 bg-subtle/25">
-                  <span className="block text-[11px] font-medium text-inkMuted">
-                    Total Bill Due
-                  </span>
-                  <span className="block text-[16px] font-bold text-inkPrimary mt-0.5 tabular-nums">
-                    ₹ {fetchedBill.totalAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                  </span>
-                </div>
+              {/* Important Note */}
+              <div className="rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50/90 dark:bg-amber-950/30 p-3.5 space-y-1">
+                <p className="text-[12.5px] font-bold text-amber-800 dark:text-amber-300">
+                  ⚠ Important Note
+                </p>
+                <p className="text-[12px] text-amber-900 dark:text-amber-200">
+                  <strong>All Banks:</strong> Maximum payment limit ₹{MAX_CC_TXN_LIMIT.toLocaleString('en-IN')}.
+                </p>
               </div>
 
-              {/* Payment Fields & Settlement CTA */}
-              <div className="p-5 space-y-4">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label
-                      htmlFor="bbps-pan-input"
-                      className="block text-[12px] font-semibold text-inkPrimary mb-1.5"
-                    >
-                      Cardholder PAN Number <span className="text-rose-500">*</span>
-                    </label>
-                    <input
-                      id="bbps-pan-input"
-                      type="text"
-                      maxLength={10}
-                      value={panNumber}
-                      onChange={(e) => {
-                        setPanNumber(e.target.value.toUpperCase())
-                        setFormError('')
-                      }}
-                      placeholder="ABCDE1234F"
-                      className="w-full h-10 px-3.5 rounded-lg border border-borderDefault bg-surface focus:border-brand focus:outline-none text-[13px] font-semibold uppercase tracking-wider text-inkPrimary placeholder:normal-case placeholder:tracking-normal placeholder:text-inkMuted placeholder:opacity-55"
-                    />
-                    <span className="block text-[11px] text-inkMuted mt-1">
-                      {panNumber
-                        ? panValid
-                          ? 'Valid PAN format'
-                          : 'Format: 5 letters + 4 digits + 1 letter'
-                        : 'Enter 10-character PAN to enable payment'}
-                    </span>
-                  </div>
-
-                  <div>
-                    <div className="flex items-center justify-between mb-1.5">
-                      <label
-                        htmlFor="bbps-pay-amount-input"
-                        className="text-[12px] font-semibold text-inkPrimary"
-                      >
-                        Payable Amount (₹) <span className="text-rose-500">*</span>
-                      </label>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const capped = Math.min(fetchedBill.totalAmount, MAX_CC_TXN_LIMIT)
-                          setPayAmount(String(capped))
-                          setFormError('')
-                        }}
-                        className="text-[11px] font-semibold text-brand hover:underline cursor-pointer"
-                      >
-                        Fill Full Due
-                      </button>
-                    </div>
-                    <input
-                      id="bbps-pay-amount-input"
-                      type="number"
-                      min="1"
-                      max={MAX_CC_TXN_LIMIT}
-                      step="0.01"
-                      value={payAmount}
-                      onChange={(e) => {
-                        setPayAmount(e.target.value)
-                        setFormError('')
-                      }}
-                      placeholder="Enter amount"
-                      className="w-full h-10 px-3.5 rounded-lg border border-borderDefault bg-surface focus:border-brand focus:outline-none text-[14px] font-bold text-inkPrimary tabular-nums"
-                    />
-                    <span className="block text-[11px] font-medium text-rose-600 dark:text-rose-400 mt-1">
-                      Per-transaction cap: ₹{MAX_CC_TXN_LIMIT.toLocaleString('en-IN')}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-end gap-3 pt-3 border-t border-borderSubtle">
-                  <button
-                    type="button"
-                    onClick={() => navigate(PATHS.USER_SERVICES_BBPS)}
-                    disabled={isPaying}
-                    className="px-4 py-2 rounded-lg border border-borderDefault bg-surface hover:bg-subtle disabled:opacity-50 text-xs font-semibold text-inkSecondary cursor-pointer"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={!canPay || isPaying}
-                    className="inline-flex items-center gap-2 px-5 py-2 rounded-lg text-white text-[13px] font-semibold shadow-2xs disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer btn-brand"
-                  >
-                    {isPaying ? (
-                      <>
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                        <span>Processing Payment...</span>
-                      </>
-                    ) : (
-                      <span>
-                        Pay ₹{Number(payAmount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                      </span>
-                    )}
-                  </button>
-                </div>
+              {/* Action Buttons */}
+              <div className="grid grid-cols-2 gap-3 pt-1">
+                <button
+                  type="button"
+                  onClick={() => navigate(PATHS.USER_SERVICES_BBPS)}
+                  disabled={isPaying}
+                  className="h-10 rounded-lg border border-borderDefault bg-surface hover:bg-subtle disabled:opacity-50 text-[13px] font-semibold text-inkPrimary cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={!canPay || isPaying}
+                  className="h-10 inline-flex items-center justify-center gap-2 rounded-lg text-white text-[13px] font-semibold shadow-2xs disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer btn-brand"
+                >
+                  {isPaying ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>Processing Payment...</span>
+                    </>
+                  ) : (
+                    <span>Pay</span>
+                  )}
+                </button>
               </div>
             </form>
           )}

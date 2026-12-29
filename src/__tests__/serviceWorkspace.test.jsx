@@ -156,14 +156,12 @@ describe('ServiceWorkspaceView', () => {
       totalAmount: 1311.32,
     })
 
-    const verifiedHeading = await screen.findByText('Live Bill Details Verified')
-    expect(verifiedHeading).toBeTruthy()
-    expect(verifiedHeading.closest('form')?.className).toContain('animate-slide-in-left')
-    expect(screen.getByText(/₹ 1,311\.32/)).toBeTruthy()
-
-    const capNote = screen.getByText(/Per-transaction cap:/i)
-    expect(capNote.className).toContain('text-rose-600')
-    expect(capNote.className).toContain('font-medium')
+    const billerHeading = await screen.findByText('Biller Information')
+    expect(billerHeading).toBeTruthy()
+    expect(billerHeading.closest('form')?.className).toContain('animate-slide-in-left')
+    expect(screen.getByText('Payment Details')).toBeTruthy()
+    expect(screen.getByText(/₹1,311\.32/)).toBeTruthy()
+    expect(screen.getByText(/All Banks:/i)).toBeTruthy()
 
     const mobileInput = screen.getByPlaceholderText('10-digit mobile number')
     const last4Input = screen.getByPlaceholderText('e.g. 4821')
@@ -173,12 +171,7 @@ describe('ServiceWorkspaceView', () => {
     expect(last4Input.readOnly).toBe(true)
     expect(screen.getByRole('button', { name: 'Fetch Bill' }).disabled).toBe(true)
 
-    const payButton = screen.getByRole('button', { name: /Pay ₹1,311\.32/i })
-    expect(payButton.disabled).toBe(true)
-
-    fireEvent.change(screen.getByPlaceholderText('ABCDE1234F'), {
-      target: { value: 'ABCDE1234F' },
-    })
+    const payButton = screen.getByRole('button', { name: 'Pay' })
     expect(payButton.disabled).toBe(false)
 
     fireEvent.click(payButton)
@@ -188,7 +181,6 @@ describe('ServiceWorkspaceView', () => {
         expect.objectContaining({
           billerId: 'UTIB',
           opcode: 'UTIB',
-          pan: 'ABCDE1234F',
           amount: '1311.32',
           fetchReference: 'BILL-REF-99',
         }),
