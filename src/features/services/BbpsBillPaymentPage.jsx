@@ -317,7 +317,6 @@ export default function BbpsBillPaymentPage({ onSubmitEntry, onShowToast }) {
   }
 
   const numericPayAmt = Number(payAmount)
-  const hasValidPayAmt = Number.isFinite(numericPayAmt) && numericPayAmt >= MIN_CC_TXN_LIMIT
   const canPay =
     Boolean(fetchedBill) &&
     Number.isFinite(numericPayAmt) &&
@@ -615,7 +614,7 @@ export default function BbpsBillPaymentPage({ onSubmitEntry, onShowToast }) {
             /* Polished Modern Credit Card Bill Summary & Payment Card */
             <form
               onSubmit={handlePayBill}
-              className="nyro-modal-in rounded-2xl border border-borderDefault bg-surface shadow-sm overflow-hidden"
+              className="animate-slide-in-left rounded-2xl border border-borderDefault bg-surface shadow-sm overflow-hidden"
             >
               {/* Top Bill Summary Header */}
               <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 bg-subtle/60 border-b border-borderSubtle">
@@ -681,36 +680,39 @@ export default function BbpsBillPaymentPage({ onSubmitEntry, onShowToast }) {
               </div>
 
               <div className="p-6 space-y-5">
-                {/* Clean Biller Information Details */}
-                <div className="rounded-xl border border-borderSubtle bg-subtle/35 p-4 grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-2.5 text-[12.5px]">
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="text-inkMuted shrink-0">Category</span>
-                    <span className="font-semibold text-inkPrimary text-right">
-                      {fetchedBill.category || 'Credit Card'}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="text-inkMuted shrink-0">Biller Name</span>
-                    <span className="font-semibold text-inkPrimary text-right truncate">
-                      {fetchedBill.cardName}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="text-inkMuted shrink-0">Operator Code</span>
-                    <span className="font-mono text-[12px] font-semibold text-inkPrimary text-right">
-                      {fetchedBill.opcode}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="text-inkMuted shrink-0">Reference ID</span>
-                    <span className="font-mono text-[11.5px] font-semibold text-inkPrimary text-right break-all">
-                      {fetchedBill.fetchReference || '—'}
-                    </span>
+                <div className="space-y-2.5">
+                  <h3 className="text-[13.5px] font-bold text-inkPrimary">Biller Information</h3>
+                  <div className="rounded-xl border border-borderSubtle bg-subtle/35 p-4 grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-2.5 text-[12.5px]">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-inkMuted shrink-0">Category</span>
+                      <span className="font-semibold text-inkPrimary text-right">
+                        {fetchedBill.category || 'Credit Card'}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-inkMuted shrink-0">Biller Name</span>
+                      <span className="font-semibold text-inkPrimary text-right truncate">
+                        {fetchedBill.cardName}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-inkMuted shrink-0">Operator Code</span>
+                      <span className="font-mono text-[12px] font-semibold text-inkPrimary text-right">
+                        {fetchedBill.opcode}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-inkMuted shrink-0">Reference ID</span>
+                      <span className="font-mono text-[11.5px] font-semibold text-inkPrimary text-right break-all">
+                        {fetchedBill.fetchReference || '—'}
+                      </span>
+                    </div>
                   </div>
                 </div>
 
                 {/* Amount Input */}
                 <div>
+                  <h3 className="text-[13.5px] font-bold text-inkPrimary mb-2.5">Payment Details</h3>
                   <div className="flex items-center justify-between mb-1.5">
                     <label
                       htmlFor="bbps-pay-amount-input"
@@ -768,7 +770,7 @@ export default function BbpsBillPaymentPage({ onSubmitEntry, onShowToast }) {
                         isAmountFocused ? 'text-[13px] font-semibold' : 'text-[11.5px] font-medium'
                       }`}
                     >
-                      All Banks Allowed: Min ₹{MIN_CC_TXN_LIMIT} — Max{' '}
+                      All Banks: Min ₹{MIN_CC_TXN_LIMIT} — Max{' '}
                       <span className={isAmountFocused ? 'font-bold' : ''}>
                         ₹{maxLimitLabel}
                       </span>{' '}
@@ -801,9 +803,7 @@ export default function BbpsBillPaymentPage({ onSubmitEntry, onShowToast }) {
                       </>
                     ) : (
                       <span className="tabular-nums">
-                        {hasValidPayAmt
-                          ? `Pay ₹${numericPayAmt.toLocaleString('en-IN')}`
-                          : 'Pay'}
+                        Pay
                       </span>
                     )}
                   </button>
