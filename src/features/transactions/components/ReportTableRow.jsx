@@ -216,9 +216,8 @@ export default function ReportTableRow({
           : 'bg-surface hover:bg-[#F9FBFF] dark:hover:bg-white/[0.04]'
         }`}
     >
-      {/* 0. Checkbox + curved left status accent bar */}
+      {/* 0. Checkbox */}
       <td
-        style={{ boxShadow: `inset 4px 0 0 0 ${statusAccentColor}` }}
         className="py-4 pl-5 pr-2 align-top rounded-l-xl border-y border-l border-borderSubtle"
       >
         <label className="inline-flex items-center cursor-pointer mt-0.5">

@@ -104,7 +104,6 @@ export default function CycleBenchmarksPanel({
             <div
               key={item.title}
               className="rounded-xl border border-borderDefault bg-surface p-3 flex flex-col justify-between gap-2.5 shadow-2xs transition duration-150 hover:shadow-sm hover:border-brand/35"
-              style={{ boxShadow: `inset 3px 0 0 0 ${accent.color}` }}
             >
               {/* Top Icon + Growth Pill */}
               <div className="flex items-center justify-between gap-1.5 pl-1">

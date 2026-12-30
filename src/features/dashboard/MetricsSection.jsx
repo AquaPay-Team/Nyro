@@ -267,9 +267,17 @@ function SummaryContent() {
         </span>
       </div>
 
-      {/* Main 2-Column Layout */}
-      <div className="grid grid-cols-1 items-stretch gap-4 xl:grid-cols-[minmax(0,1.75fr)_minmax(310px,0.95fr)]">
-        {/* Left Card: Transaction Volume Chart + Status Breakdown */}
+      {/* Main 2-Column Layout: Benchmark Cards on LEFT, Volume Chart on RIGHT */}
+      <div className="grid grid-cols-1 items-stretch gap-4 xl:grid-cols-[minmax(310px,0.95fr)_minmax(0,1.75fr)]">
+        {/* Left Panel: Cycle Benchmarks */}
+        <CycleBenchmarksPanel
+          primaryMetric={primaryMetric}
+          benchmarks={benchmarkCards}
+          onSelectMetric={setSelectedMetric}
+          renderIcon={DashboardIcon}
+        />
+
+        {/* Right Card: Transaction Volume Chart + Status Breakdown */}
         <div className="min-w-0 rounded-xl border border-borderSubtle bg-subtle/30 p-3.5 sm:p-4 flex flex-col justify-between">
           <div>
             <div className="mb-2.5 flex flex-wrap items-start justify-between gap-2">
@@ -314,14 +322,6 @@ function SummaryContent() {
             />
           </div>
         </div>
-
-        {/* Right Panel: Cycle Benchmarks */}
-        <CycleBenchmarksPanel
-          primaryMetric={primaryMetric}
-          benchmarks={benchmarkCards}
-          onSelectMetric={setSelectedMetric}
-          renderIcon={DashboardIcon}
-        />
       </div>
 
       <MetricDetailsModal

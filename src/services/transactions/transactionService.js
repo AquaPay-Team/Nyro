@@ -113,6 +113,7 @@ function splitCreatedAt(createdAt) {
 function mapReportTypeToProduct(reportType) {
   const t = String(reportType || '').trim().toLowerCase()
   if (t === 'payout') return 'dmt'
+  if (t === 'upipayout' || t === 'upi-payout') return 'upipayout'
   if (t === 'bbps') return 'bbps'
   if (t === 'cc') return 'credit-card'
   if (t === 'rupay') return 'rupayqr'
@@ -121,6 +122,7 @@ function mapReportTypeToProduct(reportType) {
 
 function mapReportTypeToCategory(product) {
   const p = String(product || '').trim().toLowerCase()
+  if (p.includes('upipayout') || p.includes('upi payout') || p.includes('upi-payout')) return 'upipayout'
   if (p === 'dmt' || p.includes('payout') || p.includes('smartdmt') || p.includes('nixafin')) return 'payout'
   if (p.includes('bbps')) return 'bbps'
   if (p.includes('credit')) return 'cc'

@@ -516,6 +516,10 @@ export default function PayoutManagementView({
               setTransferError('')
               setTransferTarget(account)
             }}
+            onVerifyBank={(account) => {
+              setVerifyBeneError('')
+              setRegisteredBeneficiary(account)
+            }}
           />
         </div>
       )}

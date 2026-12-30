@@ -53,6 +53,7 @@ export default function BeneficiaryListCard({
   error = '',
   onOpenAddBank,
   onPayBank,
+  onVerifyBank,
 }) {
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('all')
@@ -223,7 +224,6 @@ export default function BeneficiaryListCard({
                   >
                     {/* Beneficiary Avatar + Name + ID */}
                     <td
-                      style={{ boxShadow: `inset 4px 0 0 0 ${meta.accentColor}` }}
                       className="py-4 pl-5 pr-3 rounded-l-xl border-y border-l border-borderSubtle whitespace-nowrap"
                     >
                       <div className="flex items-center gap-3">
@@ -299,13 +299,23 @@ export default function BeneficiaryListCard({
 
                     {/* Action */}
                     <td className="py-4 pl-3 pr-5 text-right rounded-r-xl border-y border-r border-borderSubtle whitespace-nowrap">
-                      <button
-                        type="button"
-                        onClick={() => onPayBank?.(account)}
-                        className="btn-brand h-9 px-5 rounded-xl text-[12.5px] font-semibold transition-all duration-150 active:scale-95 cursor-pointer shadow-xs"
-                      >
-                        Pay
-                      </button>
+                      {meta.key === 'active' ? (
+                        <button
+                          type="button"
+                          onClick={() => onPayBank?.(account)}
+                          className="btn-brand h-8 px-4 rounded-lg text-[12.5px] font-semibold active:scale-95 cursor-pointer"
+                        >
+                          Pay
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => onVerifyBank?.(account)}
+                          className="btn-secondary h-8 px-4 rounded-lg text-[12.5px] font-semibold active:scale-95 cursor-pointer"
+                        >
+                          Verify
+                        </button>
+                      )}
                     </td>
                   </tr>
                 )

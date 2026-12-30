@@ -39,26 +39,20 @@ const SAMPLE_TXS = [
 ]
 
 describe('TransactionsTable search & filter', () => {
-  it('filters transactions by status dropdown and search query', () => {
-    render(<TransactionsTable transactions={SAMPLE_TXS} />)
+  it('renders without toolbar and filters transactions via props', () => {
+    const { rerender } = render(<TransactionsTable transactions={SAMPLE_TXS} />)
 
     expect(screen.getByText('Rahul Sharma')).toBeTruthy()
     expect(screen.getByText('Chirag Bambhaniya')).toBeTruthy()
+    expect(screen.queryByPlaceholderText('Search transactions...')).toBeNull()
+    expect(screen.queryByRole('button', { name: /Filter/i })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Export/i })).toBeNull()
 
-    // Open Filter menu and select Pending
-    fireEvent.click(screen.getByRole('button', { name: /Filter/i }))
-    fireEvent.click(screen.getByRole('button', { name: /Pending/i }))
-
+    rerender(<TransactionsTable transactions={SAMPLE_TXS} statusFilter="Pending" />)
     expect(screen.queryByText('Rahul Sharma')).toBeNull()
     expect(screen.getByText('Chirag Bambhaniya')).toBeTruthy()
 
-    // Reset filter to All then search for NYR1001
-    fireEvent.click(screen.getByRole('button', { name: /Filter: Pending/i }))
-    fireEvent.click(screen.getByRole('button', { name: /All/i }))
-
-    const searchInput = screen.getByPlaceholderText('Search transactions...')
-    fireEvent.change(searchInput, { target: { value: 'NYR1001' } })
-
+    rerender(<TransactionsTable transactions={SAMPLE_TXS} statusFilter="All" searchQuery="NYR1001" />)
     expect(screen.getByText('Rahul Sharma')).toBeTruthy()
     expect(screen.queryByText('Chirag Bambhaniya')).toBeNull()
   })

@@ -178,7 +178,14 @@ export default function TransactionReportView({
 
       // Report type filter
       let matchesReport = true
-      if (type === 'payout') {
+      if (type === 'upipayout' || type === 'upi-payout') {
+        const rawProduct = (tx.rawProduct || '').toLowerCase()
+        matchesReport =
+          tx.reportCategory === 'upipayout' ||
+          rawProduct === 'upipayout' ||
+          rawProduct.includes('upipayout') ||
+          product.includes('upi payout')
+      } else if (type === 'payout') {
         const rawProduct = (tx.rawProduct || '').toLowerCase()
         matchesReport =
           tx.reportCategory === 'payout' ||
