@@ -1,4 +1,5 @@
 import { createContext, useContext, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { QueryClientContext } from '@tanstack/react-query'
 import {
   ROLES,
   normalizeRole,
@@ -19,6 +20,7 @@ export const AuthContext = createContext(null)
 const FOCUS_SYNC_THROTTLE_MS = 15000
 
 export function AuthProvider({ children }) {
+  const queryClient = useContext(QueryClientContext)
   const [user, setUser] = useState(() => {
     const stored = tokenStorage.getUser()
     return tokenStorage.getToken() && stored ? stored : null
@@ -30,11 +32,17 @@ export function AuthProvider({ children }) {
 
   const lastVerifyRef = useRef(0)
 
+  const clearQueryCache = useCallback(() => {
+    queryClient?.clear()
+    lastVerifyRef.current = 0
+  }, [queryClient])
+
   const clearSession = useCallback(() => {
     tokenStorage.clear()
+    clearQueryCache()
     setUser(null)
     setIsAuthenticated(false)
-  }, [])
+  }, [clearQueryCache])
 
   const verifySession = useCallback(async (force = false) => {
     const token = tokenStorage.getToken()
@@ -144,25 +152,28 @@ export function AuthProvider({ children }) {
       clearSession()
       return
     }
+    clearQueryCache()
     tokenStorage.setPersistence(rememberMe)
     if (token) tokenStorage.setToken(token)
     if (loggedUser) tokenStorage.setUser(loggedUser)
     setUser(loggedUser || null)
     setIsAuthenticated(Boolean(token || loggedUser))
-  }, [clearSession])
+  }, [clearSession, clearQueryCache])
 
   const loginWithPassword = useCallback(async ({ email, password }) => {
     const data = await authService.loginWithPassword({ email, password })
     const loggedUser = data?.user || data
+    clearQueryCache()
     setUser(loggedUser)
     setIsAuthenticated(true)
     return loggedUser
-  }, [])
+  }, [clearQueryCache])
 
   const verifyOtp = useCallback(async ({ mobile, password, otp }) => {
     const payload = { mobile, otp, ...(password ? { password } : {}) }
     const data = await authService.verifyOtp(payload)
     const loggedUser = data?.user || data
+    clearQueryCache()
     setUser(loggedUser)
     setIsAuthenticated(true)
     if (
@@ -180,7 +191,7 @@ export function AuthProvider({ children }) {
         .catch(() => {})
     }
     return data?.token || data?.accessToken ? { ...data, user: loggedUser } : loggedUser
-  }, [])
+  }, [clearQueryCache])
 
   const logout = useCallback(async () => {
     try {
