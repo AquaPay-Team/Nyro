@@ -1,14 +1,73 @@
-import React from 'react'
+import React, { useEffect, useState } from 'react'
 
 /**
- * Renders the Slip thumbnail (QR / receipt / photo / No Slip) for Rupay UPI Load rows.
+ * Renders the Slip thumbnail (real image with automatic URL fallback, or QR / receipt / No Slip).
  */
-export default function SlipThumbnail({ slipType = 'none', slipLabel = '', onPreview }) {
-  if (!slipType || slipType === 'none') {
+export default function SlipThumbnail({ slipType = 'none', slipLabel = '', slipUrl = '', onPreview }) {
+  const [imgSrc, setImgSrc] = useState(slipUrl || '')
+  const [triedAlternate, setTriedAlternate] = useState(false)
+  const [imgFailed, setImgFailed] = useState(false)
+
+  useEffect(() => {
+    setImgSrc(slipUrl || '')
+    setTriedAlternate(false)
+    setImgFailed(false)
+  }, [slipUrl])
+
+  if (!slipUrl && (!slipType || slipType === 'none')) {
     return <span className="text-[11px] font-medium text-inkSecondary">No Slip</span>
   }
 
+  const handleImageError = () => {
+    if (!triedAlternate && imgSrc) {
+      setTriedAlternate(true)
+      if (imgSrc.includes('/public/storage/')) {
+        setImgSrc(imgSrc.replace('/public/storage/', '/public/'))
+        return
+      }
+      if (imgSrc.includes('/public/')) {
+        setImgSrc(imgSrc.replace('/public/', '/storage/app/public/'))
+        return
+      }
+    }
+    setImgFailed(true)
+  }
+
+  const isPdfUrl = (url) => /\.pdf(\?.*)?$/i.test(String(url || '').trim())
+
   const renderGraphic = () => {
+    if (imgSrc && isPdfUrl(imgSrc)) {
+      return (
+        <div className="w-full h-full bg-rose-50 dark:bg-rose-950/30 flex flex-col items-center justify-center text-rose-600 dark:text-rose-300">
+          <span className="text-[10px] font-bold">PDF</span>
+        </div>
+      )
+    }
+
+    if (imgSrc && !imgFailed) {
+      return (
+        <img
+          src={imgSrc}
+          alt={slipLabel || 'Payment slip'}
+          onError={handleImageError}
+          className="w-full h-full object-cover block"
+        />
+      )
+    }
+
+    if (slipType === 'image' && imgFailed) {
+      return (
+        <div className="w-full h-full bg-subtle flex flex-col items-center justify-center p-1 text-inkMuted">
+          <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
+            <rect x="3" y="3" width="18" height="18" rx="2" />
+            <circle cx="8.5" cy="8.5" r="1.5" />
+            <path d="M21 15l-5-5L5 21" />
+          </svg>
+          <span className="text-[7px] font-semibold mt-0.5">Slip</span>
+        </div>
+      )
+    }
+
     if (slipType === 'qr') {
       return (
         <div className="w-full h-full bg-white flex flex-col items-center justify-center p-1">

@@ -44,57 +44,64 @@ export default function ReportTableRow({
   const statusAccentColor = STATUS_ACCENT_COLORS[status] || STATUS_ACCENT_COLORS.Failed
 
   if (isRupayReport) {
-    const detailsObj = typeof tx.txnDetails === 'object' && tx.txnDetails !== null ? tx.txnDetails : {}
-    const upiName = detailsObj.name || userName.replace(/\s*\(\d+\)/, '')
-    const upiMobile = detailsObj.mobile || detailsObj.mob || phone
-    const qrVendor = detailsObj.qrVendor ?? ''
     const displayAmount =
       typeof tx.amount === 'string' && tx.amount.startsWith('+') ? tx.amount.slice(1) : tx.amount
+    const userId = tx.userId ?? tx.user_id ?? ''
+    const requestByLabel =
+      userId && !String(userName).includes(`(${userId})`)
+        ? `${userName} (${userId})`
+        : userName
 
     return (
-      <tr className="hover:bg-subtle/50 transition-colors border-b border-borderSubtle">
+      <tr className="group transition-all duration-200 shadow-[0_2px_6px_rgba(15,30,61,0.04)] hover:shadow-[0_8px_20px_rgba(36,60,136,0.10)] bg-surface hover:bg-[#F9FBFF] dark:hover:bg-white/[0.04]">
         {/* 1. ID (Date Time) */}
-        <td className="py-3.5 px-4 align-middle whitespace-nowrap text-xs text-inkPrimary">
+        <td className="py-4 px-4 align-middle whitespace-nowrap text-xs font-medium text-inkPrimary rounded-l-xl border-y border-l border-borderSubtle tabular-nums">
           {date} {time}
         </td>
 
         {/* 2. Request By */}
-        <td className="py-3.5 px-4 align-middle">
-          <div className="font-medium text-inkPrimary text-xs">{userName}</div>
-          <div className="text-inkSecondary text-[11px] mt-0.5">{phone}</div>
+        <td className="py-4 px-4 align-middle border-y border-borderSubtle">
+          <div className="font-semibold text-inkPrimary text-xs">{requestByLabel}</div>
+          {phone && phone !== '—' && (
+            <div className="text-inkMuted text-[11px] mt-0.5 tabular-nums">{phone}</div>
+          )}
         </td>
 
-        {/* 3. UPI Details */}
-        <td className="py-3.5 px-4 align-middle">
+        {/* 3. API Ref */}
+        <td className="py-4 px-4 align-middle border-y border-borderSubtle">
           <div className="text-[11.5px] leading-snug space-y-0.5 text-inkPrimary">
-            <div>Name : {upiName}</div>
-            <div>Mobile : {upiMobile}</div>
-            <div>QR Vendor : {qrVendor}</div>
+            <div>
+              <span className="text-inkSecondary">Amount: </span>
+              <strong className="font-bold tabular-nums">₹ {displayAmount}</strong>
+            </div>
+            <div>
+              <span className="text-inkSecondary">UTR: </span>
+              <span className="tabular-nums">{tx.utr || 'NA'}</span>
+            </div>
+            <div>
+              <span className="text-inkSecondary">TXN ID: </span>
+              <span className="font-mono text-[11px]">{tx.txnId}</span>
+            </div>
+            <div>
+              <span className="text-inkSecondary">Ref ID: </span>
+              <span className="font-mono text-[11px]">{tx.refId || tx.txnId}</span>
+            </div>
           </div>
         </td>
 
-        {/* 4. API Ref */}
-        <td className="py-3.5 px-4 align-middle">
-          <div className="text-[11.5px] leading-snug space-y-0.5 text-inkPrimary">
-            <div>Amount : ₹ {displayAmount}</div>
-            <div>UTR: {tx.utr || 'NA'}</div>
-            <div>TXN ID: {tx.txnId}</div>
-            <div>Ref ID: {tx.refId || tx.txnId}</div>
-          </div>
-        </td>
-
-        {/* 5. Slip */}
-        <td className="py-3.5 px-4 align-middle">
+        {/* 4. Slip */}
+        <td className="py-4 px-4 align-middle border-y border-borderSubtle">
           <SlipThumbnail
             slipType={tx.slipType || 'none'}
             slipLabel={tx.slipLabel || ''}
+            slipUrl={tx.slipUrl || ''}
             onPreview={() => onPreviewSlip?.(tx)}
           />
         </td>
 
-        {/* 6. Status */}
-        <td className="py-3.5 px-4 align-middle">
-          <span className={`inline-flex items-center px-3 py-1 rounded-full text-[11px] font-semibold ${statusClass}`}>
+        {/* 5. Status */}
+        <td className="py-4 px-4 align-middle rounded-r-xl border-y border-r border-borderSubtle">
+          <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${statusClass}`}>
             {status}
           </span>
         </td>

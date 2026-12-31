@@ -198,10 +198,14 @@ export default function TransactionReportView({
           operator.includes('payout') ||
           operator.includes('account verify')
       } else if (type === 'rupay' || isRupayReport) {
+        const rawProduct = (tx.rawProduct || '').toLowerCase()
         matchesReport =
           tx.reportCategory === 'rupay' ||
           tx.txnDetails?.type === 'rupay' ||
-          (String(tx.id || '').startsWith('custom-') && product.includes('rupay'))
+          rawProduct.includes('rupay') ||
+          rawProduct.includes('qr') ||
+          product.includes('rupay') ||
+          product.includes('qr')
       } else if (type === 'bbps' || isBbpsReport) {
         matchesReport =
           tx.reportCategory === 'bbps' ||
@@ -505,7 +509,11 @@ export default function TransactionReportView({
     <div className="space-y-6">
       {/* Top Header Row with Breadcrumb & Title */}
       <ReportHeader
-        reportTitle={activeReport.label || activeReport.title}
+        reportTitle={
+          isRupayReport
+            ? 'Rupay UPI Load Report'
+            : activeReport.label || activeReport.title
+        }
         totalRecords={displayTotalResults}
         onBackToDashboard={onBackToDashboard}
       />
@@ -631,13 +639,38 @@ export default function TransactionReportView({
               </button>
             </div>
 
-            <div className="flex justify-center py-2">
-              <div className="scale-150 my-4 pointer-events-none">
-                <SlipThumbnail
-                  slipType={selectedSlipTx.slipType}
-                  slipLabel={selectedSlipTx.slipLabel}
-                />
-              </div>
+            <div className="flex flex-col items-center justify-center py-2 gap-2">
+              {selectedSlipTx.slipUrl ? (
+                <>
+                  {/\.pdf(\?.*)?$/i.test(selectedSlipTx.slipUrl) ? (
+                    <div className="w-full py-10 rounded-xl border border-borderDefault bg-rose-50/60 dark:bg-rose-950/20 flex flex-col items-center justify-center text-rose-600 dark:text-rose-300 gap-1">
+                      <span className="text-sm font-bold">PDF Payment Slip</span>
+                      <span className="text-[11px] text-inkMuted">Click below to view the full document</span>
+                    </div>
+                  ) : (
+                    <img
+                      src={selectedSlipTx.slipUrl}
+                      alt="Uploaded payment slip"
+                      className="max-h-72 w-auto rounded-xl border border-borderDefault object-contain bg-subtle/40"
+                    />
+                  )}
+                  <a
+                    href={selectedSlipTx.slipUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-[11px] font-semibold text-brand hover:underline"
+                  >
+                    Open full slip
+                  </a>
+                </>
+              ) : (
+                <div className="scale-150 my-4 pointer-events-none">
+                  <SlipThumbnail
+                    slipType={selectedSlipTx.slipType}
+                    slipLabel={selectedSlipTx.slipLabel}
+                  />
+                </div>
+              )}
             </div>
 
             <div className="bg-subtle/60 rounded-xl p-3 text-xs space-y-1">

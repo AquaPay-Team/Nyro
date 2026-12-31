@@ -1,13 +1,7 @@
 /**
- * Static Admin UPI Configuration fallback when GET /wallet/rupay-qr is not yet configured,
- * plus pure client-side file reader & INR formatting helpers.
- * All dynamic Rupay load requests and wallet credits live on the backend API.
+ * Pure client-side payment slip file reader & INR formatting helpers
+ * for RuPay UPI Load Requests.
  */
-export const ADMIN_UPI_CONFIG = Object.freeze({
-  payeeName: 'Karan Gehlot',
-  upiId: 'karangehlot5686-1@okicici',
-})
-
 const MAX_SLIP_SIZE_BYTES = 5 * 1024 * 1024
 
 export function parseInrValue(val) {

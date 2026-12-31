@@ -339,6 +339,9 @@ describe('Admin Master & Fund Modules', () => {
       ],
       total: 1,
     })
+    const qrSpy = vi.spyOn(walletService, 'getRupayQr').mockResolvedValue({
+      qr_image: 'https://cdn.example/live-rupay-qr.png',
+    })
     const decideSpy = vi.spyOn(adminPortalService, 'decideRupayRequest').mockResolvedValue({ status: 'Approved' })
 
     const { unmount } = render(
@@ -357,7 +360,11 @@ describe('Admin Master & Fund Modules', () => {
     })
 
     await waitFor(() => {
-      expect(screen.getByText(/Slip screenshot ready for Admin verification/i)).toBeTruthy()
+      expect(screen.getByText(/Slip attached and ready for Admin verification/i)).toBeTruthy()
+    })
+    await waitFor(() => {
+      expect(qrSpy).toHaveBeenCalled()
+      expect(screen.getByRole('button', { name: 'Submit Request' }).disabled).toBe(false)
     })
 
     fireEvent.click(screen.getByRole('button', { name: 'Submit Request' }))

@@ -15,6 +15,8 @@ export default function RupayUpiView({ onBackToDashboard, onSubmitEntry, onShowT
   })
   const [formError, setFormError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [hasQr, setHasQr] = useState(false)
+  const [submittedRequest, setSubmittedRequest] = useState(null)
 
   const handleChange = (e) => {
     const { name, value } = e.target
@@ -47,8 +49,9 @@ export default function RupayUpiView({ onBackToDashboard, onSubmitEntry, onShowT
       onShowToast?.('Please enter a valid amount')
       return
     }
-    if (formData.utr.trim().length < 6) {
-      setFormError('Please enter a valid UTR reference (minimum 6 characters).')
+    const cleanUtr = formData.utr.trim()
+    if (!/^[A-Za-z0-9]{6,32}$/.test(cleanUtr)) {
+      setFormError('Please enter a valid UTR reference (6–32 letters or numbers).')
       return
     }
     if (!formData.slipFileName) {
@@ -57,20 +60,20 @@ export default function RupayUpiView({ onBackToDashboard, onSubmitEntry, onShowT
     }
 
     setFormError('')
+    setSubmittedRequest(null)
     setIsSubmitting(true)
     try {
-      await walletService.submitRupayLoad({
+      const res = await walletService.submitRupayLoad({
         amount: amt.toFixed(2),
         utr: formData.utr.trim(),
         slipFile: formData.slipFile,
         slipFileName: formData.slipFileName,
       })
-      await onSubmitEntry?.({
-        amount: amt.toFixed(2),
-        utr: formData.utr.trim(),
-        slipFileName: formData.slipFileName,
-        status: 'Pending',
-        product: 'Rupay UPI Load',
+      setSubmittedRequest({
+        txnid: res?.txnid || res?.request_id || '—',
+        orderId: res?.order_id || '',
+        amount: res?.amount ?? amt.toFixed(2),
+        status: res?.status || 'pending',
       })
       onShowToast?.(
         `Rupay UPI Load Request of ₹${amt.toFixed(2)} submitted for Admin verification. Main wallet updates after approval.`,
@@ -108,7 +111,7 @@ export default function RupayUpiView({ onBackToDashboard, onSubmitEntry, onShowT
               <span>Dashboard</span>
             </button>
             <span className="text-inkMuted">·</span>
-            <span className="font-semibold text-brand">Rupay Upi Report</span>
+            <span className="font-semibold text-brand">Rupay UPI Load Request</span>
           </nav>
           <div className="flex items-center gap-3">
             <h1 className="text-[24px] font-bold tracking-tight text-inkPrimary">Rupay UPI Load Request</h1>
@@ -181,6 +184,7 @@ export default function RupayUpiView({ onBackToDashboard, onSubmitEntry, onShowT
                     name="utr"
                     value={formData.utr}
                     onChange={handleChange}
+                    required
                     placeholder="Unique Transaction Reference"
                     className="w-full h-10 px-3.5 rounded-lg bg-subtle border border-borderDefault text-[13.5px] text-inkPrimary placeholder:text-inkMuted focus:outline-none focus:bg-surface focus:border-brand focus:ring-2 focus:ring-brand/15 transition-all"
                   />
@@ -208,14 +212,21 @@ export default function RupayUpiView({ onBackToDashboard, onSubmitEntry, onShowT
 
                   {formData.slipDataUrl && (
                     <div className="mt-3 inline-flex items-center gap-3 p-2 rounded-xl border border-borderDefault bg-subtle/40">
-                      <img
-                        src={formData.slipDataUrl}
-                        alt="Payment slip preview"
-                        className="w-16 h-16 rounded-lg object-cover border border-borderDefault"
-                      />
+                      {formData.slipFile?.type === 'application/pdf' ||
+                      /\.pdf$/i.test(formData.slipFileName || '') ? (
+                        <div className="w-16 h-16 rounded-lg border border-borderDefault bg-rose-50 dark:bg-rose-950/30 flex flex-col items-center justify-center text-rose-600 dark:text-rose-300 shrink-0">
+                          <span className="text-[11px] font-bold">PDF</span>
+                        </div>
+                      ) : (
+                        <img
+                          src={formData.slipDataUrl}
+                          alt="Payment slip preview"
+                          className="w-16 h-16 rounded-lg object-cover border border-borderDefault"
+                        />
+                      )}
                       <div className="text-xs pr-2">
                         <p className="font-semibold text-emerald-700 dark:text-emerald-300">
-                          Slip screenshot ready for Admin verification
+                          Slip attached and ready for Admin verification
                         </p>
                         <p className="text-[11px] text-inkMuted truncate max-w-[200px]">
                           {formData.slipFileName}
@@ -231,10 +242,49 @@ export default function RupayUpiView({ onBackToDashboard, onSubmitEntry, onShowT
                   </p>
                 )}
 
+                {submittedRequest && (
+                  <div className="rounded-xl border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/70 dark:bg-emerald-950/30 p-3.5 text-xs space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-emerald-800 dark:text-emerald-200">
+                        Request Submitted — Waiting for Admin Approval
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setSubmittedRequest(null)}
+                        className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 hover:underline cursor-pointer"
+                      >
+                        Dismiss
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-[11.5px] text-inkPrimary pt-1">
+                      <div>
+                        <span className="text-inkSecondary">Amount: </span>
+                        <strong className="tabular-nums">₹{submittedRequest.amount}</strong>
+                      </div>
+                      <div>
+                        <span className="text-inkSecondary">Status: </span>
+                        <span className="font-semibold capitalize text-amber-700 dark:text-amber-300">
+                          {submittedRequest.status}
+                        </span>
+                      </div>
+                      <div className="col-span-2 truncate">
+                        <span className="text-inkSecondary">TXN ID: </span>
+                        <span className="font-mono">{submittedRequest.txnid}</span>
+                      </div>
+                      {submittedRequest.orderId && (
+                        <div className="col-span-2 truncate">
+                          <span className="text-inkSecondary">Order ID: </span>
+                          <span className="font-mono">{submittedRequest.orderId}</span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+
                 <div className="pt-3">
                   <button
                     type="submit"
-                    disabled={isSubmitting}
+                    disabled={isSubmitting || !hasQr}
                     className="w-full h-11 rounded-xl text-[13.5px] font-bold text-white bg-[#2E489E] hover:bg-[#243C88] shadow-md shadow-blue-900/10 hover:shadow-blue-900/20 transition-all active:scale-[0.99] cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                   >
                     {isSubmitting ? 'Submitting...' : 'Submit Request'}
@@ -255,7 +305,7 @@ export default function RupayUpiView({ onBackToDashboard, onSubmitEntry, onShowT
               </div>
             }
           >
-            <AdminQrCard />
+            <AdminQrCard onStatusChange={setHasQr} />
           </ErrorBoundary>
         </div>
       </div>

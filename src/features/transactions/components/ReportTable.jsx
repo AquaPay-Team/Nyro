@@ -395,7 +395,6 @@ export default function ReportTable({
               <>
                 <th className="py-3 px-4 font-semibold text-xs text-inkSecondary rounded-l-xl border-y border-l border-borderSubtle">ID</th>
                 <th className="py-3 px-4 font-semibold text-xs text-inkSecondary border-y border-borderSubtle">Request By</th>
-                <th className="py-3 px-4 font-semibold text-xs text-inkSecondary border-y border-borderSubtle">UPI Details</th>
                 <th className="py-3 px-4 font-semibold text-xs text-inkSecondary border-y border-borderSubtle">API Ref</th>
                 <th className="py-3 px-4 font-semibold text-xs text-inkSecondary border-y border-borderSubtle">Slip</th>
                 <th className="py-3 px-4 font-semibold text-xs text-inkSecondary rounded-r-xl border-y border-r border-borderSubtle">Status</th>

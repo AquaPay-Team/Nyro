@@ -148,7 +148,10 @@ describe('Frontend Audit Security & Regression Suite', () => {
     expect(await screen.findByText('No transfer return records found')).toBeTruthy()
   })
 
-  it('FE-010: RupayUpiView renders Admin UPI QR (Karan Gehlot / karangehlot5686-1@okicici), omits Name/Mobile/QR Vendor, and validates Amount, UTR, and Slip', async () => {
+  it('FE-010: RupayUpiView omits static fallback QR, omits Name/Mobile/QR Vendor, and validates Amount, UTR, and Slip', async () => {
+    vi.spyOn(walletService, 'getRupayQr').mockResolvedValue({
+      qr_image: 'https://cdn.example/live-rupay-qr.png',
+    })
     const onSubmitEntry = vi.fn()
     render(<RupayUpiView onBackToDashboard={() => { }} onSubmitEntry={onSubmitEntry} onShowToast={() => { }} />)
     expect(screen.getByRole('heading', { level: 1, name: 'Rupay UPI Load Request' })).toBeTruthy()
@@ -158,13 +161,14 @@ describe('Frontend Audit Security & Regression Suite', () => {
 
     expect(screen.queryByText('Scan and Pay')).toBeNull()
     expect(screen.queryByText('PhonePe')).toBeNull()
-    const qrImg = screen.getByRole('img', {
-      name: /Admin UPI QR Code for Karan Gehlot \(karangehlot5686-1@okicici\)/i,
-    })
-    expect(qrImg).toBeTruthy()
+    expect(screen.queryByRole('img', { name: /Karan Gehlot/i })).toBeNull()
+
+    const submitBtn = screen.getByRole('button', { name: 'Submit Request' })
+    await waitFor(() => expect(submitBtn.disabled).toBe(false))
 
     fireEvent.change(document.querySelector('input[name="amount"]'), { target: { value: '500' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Submit Request' }))
+    fireEvent.change(document.querySelector('input[name="utr"]'), { target: { value: 'Testing....' } })
+    fireEvent.click(submitBtn)
 
     expect(screen.getByRole('alert').textContent).toMatch(/valid UTR reference/i)
     expect(onSubmitEntry).not.toHaveBeenCalled()

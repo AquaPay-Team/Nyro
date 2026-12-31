@@ -8,7 +8,7 @@ const buildReportSubmenuItems = (basePath, prefix = 'rep') => [
   { id: `${prefix}-cc`, label: 'Credit Card Report', action: 'report', reportType: 'cc', title: 'Credit Card Report', path: `${basePath}?type=cc`, featureKey: 'enableBilling' },
   { id: `${prefix}-add`, label: 'Add Money Report', action: 'report', reportType: 'add', title: 'Add Money Report', path: `${basePath}?type=add` },
   { id: `${prefix}-comm`, label: 'Commission Report', action: 'report', reportType: 'comm', title: 'Commission Report', path: `${basePath}?type=comm` },
-  { id: `${prefix}-rupay`, label: 'Rupay UPI Load Report', action: 'report', reportType: 'rupay', title: 'Rupay UPI Load Report', path: `${basePath}?type=rupay`, featureKey: 'enableRupayUpi' },
+  { id: `${prefix}-rupay`, label: 'Rupay UPI Load Report', action: 'report', reportType: 'rupay', title: 'Rupay UPI Load Report', path: `${basePath}?type=rupay`, featureKey: 'enableRupayUpi', portalCode: 'rupayqr' },
 ]
 
 const buildStatementSubmenuItems = (basePath, prefix = 'stmt') => [

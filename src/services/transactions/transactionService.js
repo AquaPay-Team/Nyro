@@ -542,12 +542,22 @@ async function fetchRupayReport({ page = 1, limit = 100, fromDate, toDate } = {}
     return { items: [], total: 0, pagination: null }
   }
 
+  const formatYmd = (dateObj) => {
+    const y = dateObj.getFullYear()
+    const m = String(dateObj.getMonth() + 1).padStart(2, '0')
+    const d = String(dateObj.getDate()).padStart(2, '0')
+    return `${y}-${m}-${d}`
+  }
+  const today = new Date()
+  const sevenDaysAgo = new Date(today)
+  sevenDaysAgo.setDate(today.getDate() - 7)
+
   const body = {
     limit,
     page,
+    from_date: fromDate || formatYmd(sevenDaysAgo),
+    to_date: toDate || formatYmd(today),
   }
-  if (fromDate) body.from_date = fromDate
-  if (toDate) body.to_date = toDate
 
   let response
   let rawText = ''
@@ -578,8 +588,77 @@ async function fetchRupayReport({ page = 1, limit = 100, fromDate, toDate } = {}
     throw new Error(payload?.message || payload?.error || 'Unable to load RuPay UPI report.')
   }
 
+  const looksLikeSlipPath = (val) => {
+    const s = String(val || '').trim()
+    if (!s) return false
+    return /^(https?:\/\/|data:|blob:)/i.test(s) || /\.(png|jpe?g|webp|gif|pdf)(\?.*)?$/i.test(s) || s.includes('rupayqr-receipts/')
+  }
+
+  const resolveAssetUrl = (rawVal) => {
+    const val = String(rawVal || '').trim().replace(/^\/+/, '')
+    if (!val) return ''
+    if (/^(https?:\/\/|data:|blob:)/i.test(rawVal)) return String(rawVal).trim()
+    const base = cleanEnvValue(
+      import.meta.env.VITE_DIGIPHONE_BASE_URL ||
+        import.meta.env.VITE_PORTAL_BASE_URL ||
+        import.meta.env.VITE_BBPS_BASE_URL,
+    )
+      .replace(/\/+$/, '')
+      .replace(/\/api$/i, '')
+    if (!base) return val
+    if (val.startsWith('rupayqr-receipts/')) {
+      const origin = base.replace(/\/public$/i, '')
+      return `${origin}/storage/app/public/${val}`
+    }
+    if (val.startsWith('storage/') || val.startsWith('uploads/')) {
+      return `${base}/${val}`
+    }
+    return `${base}/${val}`
+  }
+
   const rawItems = Array.isArray(payload?.data) ? payload.data : []
-  const items = rawItems.map(normalizeStatementRow)
+  const items = rawItems.map((row) => {
+    const normalized = normalizeStatementRow(row)
+    const rawSlip =
+      row?.screenshot ??
+      row?.receipt_url ??
+      row?.receipt ??
+      row?.slip_url ??
+      row?.slip ??
+      row?.payment_slip ??
+      row?.image ??
+      (looksLikeSlipPath(row?.name) ? row.name : '')
+    const slipUrl = resolveAssetUrl(rawSlip)
+    const qrVendor =
+      row?.qrvendor ?? row?.qr_vendor ?? row?.vendor ?? row?.provider?.name ?? row?.api_name ?? ''
+    const displayName = row?.user_name || normalized.userName
+    return {
+      ...normalized,
+      userId: row?.user_id ?? '',
+      userName: displayName,
+      reportCategory: 'rupay',
+      rawProduct: normalized.rawProduct || 'rupayupi',
+      slipUrl,
+      slipType: slipUrl ? 'image' : 'none',
+      slipLabel: slipUrl ? 'Slip' : '',
+      txnDetails:
+        normalized.txnDetails && typeof normalized.txnDetails === 'object'
+          ? {
+              ...normalized.txnDetails,
+              type: 'rupay',
+              name: displayName,
+              mobile: row?.customer_mobile || row?.mobile || normalized.phone,
+              qrVendor,
+            }
+          : {
+              type: 'rupay',
+              name: displayName,
+              mobile: row?.customer_mobile || row?.mobile || normalized.phone,
+              desc: normalized.description || 'RuPay UPI Load',
+              qrVendor,
+            },
+    }
+  })
   const total = Number(payload?.total ?? items.length)
 
   return {
