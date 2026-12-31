@@ -160,7 +160,7 @@ describe('Frontend Audit Security & Regression Suite', () => {
     expect(screen.queryByText(/QR Vendor/i)).toBeNull()
 
     expect(screen.queryByText('Scan and Pay')).toBeNull()
-    expect(screen.queryByText('PhonePe')).toBeNull()
+    expect(screen.queryByText(/nyrotech\.wallet@okaxis/i)).toBeNull()
     expect(screen.queryByRole('img', { name: /Karan Gehlot/i })).toBeNull()
 
     const submitBtn = screen.getByRole('button', { name: 'Submit Request' })
