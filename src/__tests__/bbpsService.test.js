@@ -1,7 +1,11 @@
-import { describe, it, expect, vi, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { bbpsService } from '../services/services/bbpsService'
 
 describe('bbpsService direct DigiPhonePay integration', () => {
+  beforeEach(() => {
+    vi.stubEnv('VITE_BBPS_BASE_URL', 'https://digiphonepay.com/public/api')
+  })
+
   afterEach(() => {
     vi.restoreAllMocks()
     vi.unstubAllEnvs()
