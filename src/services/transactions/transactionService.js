@@ -148,6 +148,8 @@ const PRODUCT_DISPLAY_NAMES = Object.freeze({
   payucruise: 'Add Money (NYRO 4)',
   'payu-cruise': 'Add Money (NYRO 4)',
   premiumpg4: 'Add Money (Premium 3)',
+  cf_pg6: 'Add Money (Premium 3)',
+  cfpg6: 'Add Money (Premium 3)',
   premiumpg7: 'Add Money (Premium 5)',
   nixapremium5premiumpg7: 'Add Money (Premium 5)',
   nixafin_v3: 'NIXAFIN_V3_PAYOUT',
@@ -173,7 +175,8 @@ function formatProductLabel(rawProduct, providerName) {
     if (!prov || isSlabRange) {
       if (key.includes('smartdmt')) return 'SMART_DMT_PAYOUT'
       if (key.includes('upi')) return 'UPI_PAYOUT'
-      return 'NIXAFIN_V3_PAYOUT'
+      if (key.includes('nixafin')) return 'NIXAFIN_V3_PAYOUT'
+      return rawProduct ? String(rawProduct).toUpperCase() : 'PAYOUT'
     }
     return prov
   }
@@ -197,22 +200,66 @@ export function normalizeStatementRow(row = {}) {
   const closingNum = Number(row.closing_balance ?? 0)
   const safeUserName = row.user?.name || row.optional2 || row.optional1 || 'Merchant'
   const safePhone = row.mobile || row.user?.mobile || '—'
+  const merchantPhone = row.user?.mobile || row.mobile || '—'
   const safeRole = row.user?.role?.name || 'Retailer'
 
   const hasBankDetails = Boolean(row.optional3 || row.optional4 || row.optional5)
-  const txnDetails = hasBankDetails
+  const isCreditCardRow = String(product || '').trim().toLowerCase().includes('credit')
+  const txnDetails = isCreditCardRow
     ? {
-      type: 'bank',
-      name: row.optional2 || safeUserName,
-      bank: row.optional3 || '—',
-      acNo: row.optional4 || '—',
-      ifsc: row.optional5 || '—',
-    }
-    : {
-      type: 'dmt',
-      name: row.optional1 || safeUserName,
-      desc: row.description || row.provider?.name || product.toUpperCase(),
-    }
+        type: 'cc-biller',
+        billerNo: row.optional2 || 'NA',
+        mobile: row.optional1 || row.mobile || 'NA',
+        provider: row.provider?.name || 'NA',
+      }
+    : hasBankDetails
+      ? {
+          type: 'bank',
+          name: row.optional2 || safeUserName,
+          bank: row.optional3 || '—',
+          acNo: row.optional4 || '—',
+          ifsc: row.optional5 || '—',
+        }
+      : {
+          type: 'dmt',
+          name: row.optional1 || safeUserName,
+          desc: row.description || row.provider?.name || product.toUpperCase(),
+        }
+
+  const normalizedProduct = String(product || '').trim().toLowerCase()
+  const isRupayQrRow = normalizedProduct.includes('rupay')
+  const isNixafinPayoutRow = normalizedProduct.includes('nixafin')
+  const isFundTransferRow =
+    normalizedProduct.includes('fundtransfer') || normalizedProduct.includes('fundreturn')
+  const isUpiPayoutRow =
+    normalizedProduct.includes('upipayout') ||
+    normalizedProduct.includes('upi payout') ||
+    normalizedProduct.includes('upi-payout')
+  const isPosRow =
+    !isRupayQrRow &&
+    !isNixafinPayoutRow &&
+    !isFundTransferRow &&
+    !isUpiPayoutRow &&
+    (normalizedProduct.includes('pos') ||
+      String(row.provider?.name || '').trim().toLowerCase().includes('pos') ||
+      String(row.txnid || '').trim().toUpperCase().startsWith('POS'))
+
+  const allTxnDetails = isRupayQrRow || isNixafinPayoutRow || isFundTransferRow
+    ? (product || 'TRANSACTION').toUpperCase()
+    : isUpiPayoutRow
+      ? {
+          type: 'upipayout',
+          name: row.optional1 || row.optional2 || safeUserName,
+          vpa: row.optional3 || '—',
+        }
+      : isPosRow
+        ? {
+            type: 'pos',
+            name: row.optional4 || row.optional2 || safeUserName,
+            mobile: merchantPhone,
+            cardLast4: row.optional5 || '—',
+          }
+        : txnDetails
 
   const txnId = row.txnid || row.apitxnid || String(row.id || '')
   const productLabel = formatProductLabel(product, row.provider?.name)
@@ -236,6 +283,7 @@ export function normalizeStatementRow(row = {}) {
     userName: safeUserName,
     phone: safePhone,
     mob: safePhone,
+    merchantPhone,
     role: safeRole,
     walletType: row.wallet_type ? `${row.wallet_type} wallet` : 'main wallet',
     transType,
@@ -262,6 +310,7 @@ export function normalizeStatementRow(row = {}) {
     description: row.description || '',
     remark: row.remark || row.description || '',
     txnDetails,
+    allTxnDetails,
   }
 }
 

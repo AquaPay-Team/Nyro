@@ -161,6 +161,16 @@ export const services = [
     color: '#e5562f',
   },
   {
+    id: 'rupay-upi-load',
+    name: 'Rupay UPI Load Request',
+    portalCode: 'rupayqr',
+    description: 'Scan Admin QR, pay via UPI, and upload slip for approval',
+    actionName: 'Load via QR',
+    category: 'Wallet Load',
+    icon: 'phone',
+    color: '#2E489E',
+  },
+  {
     id: 'bbps',
     name: 'BBPS',
     portalCode: 'nixafinbbps',

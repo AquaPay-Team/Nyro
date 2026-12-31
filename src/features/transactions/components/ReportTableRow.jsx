@@ -19,6 +19,8 @@ export default function ReportTableRow({
   tx,
   isSelected = false,
   onToggleSelect,
+  isAllReport = false,
+  isUpiPayoutReport = false,
   isBbpsReport = false,
   isCcReport = false,
   isAddReport = false,
@@ -32,7 +34,8 @@ export default function ReportTableRow({
   const date = tx.date || (tx.timestamp ? tx.timestamp.split(' ')[0] : '—')
   const time = tx.time || (tx.timestamp ? tx.timestamp.split(' ')[1] : '')
   const userName = tx.userName || tx.name || 'Merchant'
-  const phone = tx.phone || '—'
+  const phone =
+    ((isAllReport || isCcReport) && tx.merchantPhone) || tx.phone || '—'
   const role = tx.role || 'Retailer'
   const walletType = tx.walletType || 'main wallet'
   const charge = tx.charge ?? '0.00'
@@ -111,15 +114,33 @@ export default function ReportTableRow({
 
   const useBbpsFormat = isBbpsReport || tx.txnDetails?.type === 'bbps' || tx.reportCategory === 'bbps'
   const useCcFormat = !useBbpsFormat && (isCcReport || tx.txnDetails?.type === 'cc-biller' || tx.reportCategory === 'cc')
-  const useAddFormat = !useBbpsFormat && !useCcFormat && (isAddReport || tx.txnDetails?.type === 'add-money' || tx.reportCategory === 'add')
+  const useAddFormat =
+    !useBbpsFormat &&
+    !useCcFormat &&
+    !isAllReport &&
+    (isAddReport || tx.txnDetails?.type === 'add-money' || tx.reportCategory === 'add')
 
   // Format Transaction Details column
   const renderTxnDetails = () => {
+    const activeDetails =
+      (isAllReport || isUpiPayoutReport) && tx.allTxnDetails
+        ? tx.allTxnDetails
+        : tx.txnDetails
     if (useBbpsFormat) {
       const detailsObj = typeof tx.txnDetails === 'object' && tx.txnDetails !== null ? tx.txnDetails : {}
-      const billerNumber = detailsObj.billerNumber || (detailsObj.mob ? detailsObj.mob.replace(/^(Consumer|Vehicle)\s*#?/i, '') : 'NA')
-      const mobile = detailsObj.mobile || 'NA'
-      const provider = detailsObj.provider || detailsObj.name || tx.operatorName || 'NA'
+      const billerNumber =
+        detailsObj.billerNumber ||
+        (detailsObj.mob ? detailsObj.mob.replace(/^(Consumer|Vehicle)\s*#?/i, '') : '') ||
+        detailsObj.name ||
+        'NA'
+      const mobile =
+        detailsObj.mobile ||
+        (tx.phone && tx.phone !== '—' ? tx.phone : '') ||
+        'NA'
+      const provider =
+        detailsObj.provider ||
+        tx.operatorName ||
+        'NA'
       return (
         <div className="text-[11.5px] leading-snug space-y-0.5 text-inkPrimary">
           <div>Biller Number: {billerNumber}</div>
@@ -131,7 +152,7 @@ export default function ReportTableRow({
 
     if (useCcFormat) {
       const detailsObj = typeof tx.txnDetails === 'object' && tx.txnDetails !== null ? tx.txnDetails : {}
-      const billerNo = detailsObj.billerNo || detailsObj.billerNumber || detailsObj.ccNo || 'NA'
+      const billerNo = detailsObj.billerNo || detailsObj.billerNumber || detailsObj.ccNo || detailsObj.name || 'NA'
       const mobile = detailsObj.mobile || detailsObj.mob || tx.phone || 'NA'
       const provider = detailsObj.provider || 'NA'
       return (
@@ -175,6 +196,31 @@ export default function ReportTableRow({
           {tx.txnDetails.ccNo && (
             <div className="text-inkMuted text-[11px]">CC No: {tx.txnDetails.ccNo}</div>
           )}
+        </div>
+      )
+    }
+
+    if (!activeDetails) return <span className="text-inkMuted text-xs">—</span>
+
+    if (typeof activeDetails === 'string') {
+      return <div className="font-semibold text-inkPrimary text-xs">{activeDetails}</div>
+    }
+
+    if (activeDetails.type === 'upipayout') {
+      return (
+        <div className="text-xs space-y-0.5">
+          <div className="font-semibold text-inkPrimary">Name: {activeDetails.name}</div>
+          <div className="text-inkSecondary text-[11px]">VPA: {activeDetails.vpa}</div>
+        </div>
+      )
+    }
+
+    if (activeDetails.type === 'pos') {
+      return (
+        <div className="text-xs space-y-0.5">
+          <div className="font-semibold text-inkPrimary">Name: {activeDetails.name}</div>
+          <div className="text-inkSecondary text-[11px]">Mobile: {activeDetails.mobile}</div>
+          <div className="text-inkMuted text-[11px]">Card 4 Digit: {activeDetails.cardLast4}</div>
         </div>
       )
     }
@@ -292,7 +338,7 @@ export default function ReportTableRow({
         <div className="text-[11px] text-inkMuted font-mono mt-0.5">
           {useAddFormat ? `UTR : ${tx.utr && tx.utr !== 'NA' ? tx.utr : ''}` : `UTR: ${tx.utr || 'NA'}`}
         </div>
-        {!useBbpsFormat && (
+        {!useBbpsFormat && !isUpiPayoutReport && (
           <>
             <div className="text-[11px] text-inkSecondary mt-0.5">
               Product: {useCcFormat ? 'CREDIT-CARD' : (tx.product || 'SETTLEMENTTRANSFER')}

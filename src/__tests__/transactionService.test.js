@@ -82,7 +82,7 @@ describe('transactionService statement/all integration', () => {
     })
     expect(normalized.date).toBe('22/12/26')
     expect(normalized.time).toBe('14:34')
-    expect(normalized.product).toBe('NIXAFIN_V3_PAYOUT')
+    expect(normalized.product).toBe('DMT')
     expect(JSON.stringify(normalized)).not.toContain('should-not-leak')
   })
 
@@ -136,7 +136,7 @@ describe('transactionService statement/all integration', () => {
         provider: { name: '100 - 10000' },
         status: 'success',
       }).product,
-    ).toBe('NIXAFIN_V3_PAYOUT')
+    ).toBe('SETTLEMENT')
   })
 
   it('calls POST JSON statement/all with Bearer token for listReports', async () => {

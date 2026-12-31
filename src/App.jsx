@@ -24,7 +24,6 @@ import {
 import { sanitizeErrorMessage } from './utils/errorHandler'
 import { FullAppSkeleton } from './components/common/SkeletonLoaders'
 
-const ServiceModal = lazy(() => import('./features/transactions/ServiceModal'))
 const RupayUpiModal = lazy(() => import('./features/wallet/RupayUpiModal'))
 
 const SERVICE_MODAL_PORTAL_CODES = {
@@ -34,6 +33,7 @@ const SERVICE_MODAL_PORTAL_CODES = {
   'Offline Credit Card': 'creditcard',
   'Credit Card': 'creditcard',
   'Rupay UPI Load': 'rupayqr',
+  'Rupay UPI Load Request': 'rupayqr',
 }
 
 export default function App() {
@@ -51,7 +51,16 @@ export default function App() {
       showToast(`${svcName} is currently disabled by Admin.`)
       return
     }
-    setModalService(svcName)
+    if (svcName === 'Rupay UPI Load Request' || svcName === 'Rupay UPI Load') {
+      navigate(PATHS.USER_FUND_RUPAY)
+      return
+    }
+    const slug = SERVICE_NAME_TO_ROUTE_SLUG[svcName]
+    if (slug) {
+      navigate(`/user/services/${slug}`)
+      return
+    }
+    showToast(`${svcName} is currently unavailable.`)
   }
 
   const [currentReport, setCurrentReport] = useState({
@@ -70,7 +79,6 @@ export default function App() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState('All')
-  const [modalService, setModalService] = useState(null)
   const [isRupayModalOpen, setIsRupayModalOpen] = useState(false)
   const [isAppLoading, setIsAppLoading] = useState(true)
 
@@ -168,19 +176,7 @@ export default function App() {
       {/* Row 2: Services Section */}
       <ErrorBoundary name="ServicesBoundary">
         <ServicesSection
-          onOpenModal={(svcName) => {
-            const code = SERVICE_MODAL_PORTAL_CODES[svcName]
-            if (code && !isPortalServiceEnabled(code)) {
-              showToast(`${svcName} is currently disabled by Admin.`)
-              return
-            }
-            const slug = SERVICE_NAME_TO_ROUTE_SLUG[svcName]
-            if (slug) {
-              navigate(`/user/services/${slug}`)
-            } else {
-              setModalService(svcName)
-            }
-          }}
+          onOpenModal={handleOpenServiceModal}
           onShowToast={showToast}
         />
       </ErrorBoundary>
@@ -286,15 +282,6 @@ export default function App() {
 
       {/* Shared Modals */}
       <Suspense fallback={null}>
-        {Boolean(modalService) && (
-          <ServiceModal
-            isOpen={Boolean(modalService)}
-            serviceName={modalService || ''}
-            onClose={() => setModalService(null)}
-            onSubmitEntry={handleCreateTransaction}
-          />
-        )}
-
         {isRupayModalOpen && (
           <RupayUpiModal
             isOpen={isRupayModalOpen}

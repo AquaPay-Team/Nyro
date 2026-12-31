@@ -184,6 +184,8 @@ function SortButtons({ columnKey, activeSort, onSelectSort }) {
 export default function ReportTable({
   transactions = [],
   isLoading = false,
+  isAllReport = false,
+  isUpiPayoutReport = false,
   isBbpsReport = false,
   isCcReport = false,
   isAddReport = false,
@@ -703,6 +705,8 @@ export default function ReportTable({
                   tx={tx}
                   isSelected={selectedIds.has(rowKey)}
                   onToggleSelect={() => toggleRow(rowKey)}
+                  isAllReport={isAllReport}
+                  isUpiPayoutReport={isUpiPayoutReport}
                   isBbpsReport={isBbpsReport}
                   isCcReport={isCcReport}
                   isAddReport={isAddReport}

@@ -18,6 +18,10 @@ export default function TransactionReportView({
 }) {
   const activeReport = reportConfig || DEFAULT_REPORT
   const isPayoutReport = activeReport.reportType === 'payout' || activeReport.id === 'rep-payout'
+  const isUpiPayoutReport =
+    activeReport.reportType === 'upipayout' ||
+    activeReport.reportType === 'upi-payout' ||
+    activeReport.id === 'rep-upipayout'
   const isRupayReport =
     activeReport.reportType === 'rupay' ||
     activeReport.id === 'rep-rupay' ||
@@ -580,6 +584,8 @@ export default function TransactionReportView({
         <ReportTable
           transactions={paginatedTransactions}
           isLoading={isLoading}
+          isAllReport={isAllReport}
+          isUpiPayoutReport={isUpiPayoutReport}
           isBbpsReport={isBbpsReport}
           isCcReport={isCcReport}
           isAddReport={isAddReport}
