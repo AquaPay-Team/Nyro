@@ -1,59 +1,19 @@
 import { apiClient, tokenStorage } from '../../core/http/apiClient'
+import {
+  cleanEnvValue,
+  extractProviderError,
+  getProviderBaseUrl,
+  getProviderToken,
+  isProviderErrorStatus,
+  parseJsonSafe,
+  resolveProviderUrl,
+} from '../../core/http/providerClient'
 import { isDigiPhoneAuthEnabled } from '../auth/authService'
 import { digiPhoneDashboardService } from '../dashboard/digiPhoneDashboardService'
 
 function shouldUseDigiPhoneDashboard() {
   if (tokenStorage.getUser()?.authProvider === 'digiphonepay') return true
   return isDigiPhoneAuthEnabled() && digiPhoneDashboardService.hasCredentials()
-}
-
-function cleanEnvValue(value) {
-  return String(value || '')
-    .trim()
-    .replace(/^['"]+|['"]+$/g, '')
-}
-
-function getProviderBaseUrl() {
-  return cleanEnvValue(
-    import.meta.env.VITE_DIGIPHONE_BASE_URL ||
-      import.meta.env.VITE_PORTAL_BASE_URL ||
-      import.meta.env.VITE_BBPS_BASE_URL,
-  ).replace(/\/+$/, '')
-}
-
-function resolveProviderUrl(endpointValue, missingEndpointMsg) {
-  const endpoint = cleanEnvValue(endpointValue)
-  if (!endpoint) {
-    throw new Error(missingEndpointMsg)
-  }
-  if (/^https?:\/\//i.test(endpoint)) return endpoint
-
-  const baseUrl = getProviderBaseUrl()
-  if (!baseUrl) {
-    throw new Error('Provider base URL is missing in .env.local')
-  }
-  return `${baseUrl}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`
-}
-
-function getProviderToken() {
-  const storedUser = tokenStorage.getUser()
-  const sessionToken =
-    storedUser?.authProvider === 'digiphonepay' ? tokenStorage.getToken() || '' : ''
-
-  const token = cleanEnvValue(
-    sessionToken ||
-      import.meta.env.VITE_PORTAL_TOKEN ||
-      import.meta.env.VITE_BBPS_TOKEN ||
-      tokenStorage.getToken() ||
-      '',
-  )
-    .replace(/^Bearer\s+/i, '')
-    .trim()
-
-  if (!token) {
-    throw new Error('Authentication token is missing. Please log in again.')
-  }
-  return token
 }
 
 function buildRupayTxnId(userId) {
@@ -69,31 +29,6 @@ function resolveQrImageUrl(rawQr) {
   const baseUrl = getProviderBaseUrl().replace(/\/api$/i, '')
   if (!baseUrl) return qr
   return `${baseUrl}/${qr.replace(/^\/+/, '')}`
-}
-
-function extractErrorMessage(payload, fallback) {
-  return (
-    payload?.message ||
-    payload?.error ||
-    payload?.details?.message ||
-    fallback
-  )
-}
-
-function isErrorStatus(payload) {
-  const code = String(payload?.statuscode || '').toUpperCase()
-  const status = String(payload?.status || '').toLowerCase()
-  if (['ERR', 'FAL', 'FAIL', 'ERROR'].includes(code)) return true
-  if (['error', 'failed', 'failure'].includes(status)) return true
-  return false
-}
-
-async function parseJsonSafe(response) {
-  try {
-    return await response.json()
-  } catch {
-    return null
-  }
 }
 
 /**
@@ -131,8 +66,8 @@ export const walletService = {
         },
       })
       const payload = await parseJsonSafe(response)
-      if (!response.ok || isErrorStatus(payload)) {
-        throw new Error(extractErrorMessage(payload, 'Unable to fetch RuPay UPI QR code.'))
+      if (!response.ok || isProviderErrorStatus(payload)) {
+        throw new Error(extractProviderError(payload, 'Unable to fetch RuPay UPI QR code.'))
       }
       const rawQr =
         payload?.qr_image ??
@@ -192,9 +127,9 @@ export const walletService = {
         body: formData,
       })
       const payload = await parseJsonSafe(response)
-      if (!response.ok || isErrorStatus(payload)) {
+      if (!response.ok || isProviderErrorStatus(payload)) {
         throw new Error(
-          extractErrorMessage(payload, 'Failed to submit RuPay UPI load request.'),
+          extractProviderError(payload, 'Failed to submit RuPay UPI load request.'),
         )
       }
       return payload?.data || payload

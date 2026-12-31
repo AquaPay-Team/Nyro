@@ -1,51 +1,20 @@
 import { tokenStorage } from '../../core/http/apiClient'
+import {
+  getProviderToken as getSharedProviderToken,
+  resolveProviderUrl,
+} from '../../core/http/providerClient'
 
 const UPI_VPA_REGEX = /^[a-zA-Z0-9._-]+@[a-zA-Z0-9.-]+$/
 
-function cleanEnvValue(value) {
-  return String(value || '')
-    .trim()
-    .replace(/^['"]+|['"]+$/g, '')
-}
-
 function getUpiPayoutUrl() {
-  const endpoint = cleanEnvValue(import.meta.env.VITE_UPI_PAYOUT_ENDPOINT)
-  if (!endpoint) {
-    throw new Error('VITE_UPI_PAYOUT_ENDPOINT is missing in .env.local')
-  }
-  if (/^https?:\/\//i.test(endpoint)) return endpoint
-
-  const baseUrl = cleanEnvValue(
-    import.meta.env.VITE_DIGIPHONE_BASE_URL ||
-      import.meta.env.VITE_PORTAL_BASE_URL ||
-      import.meta.env.VITE_BBPS_BASE_URL,
-  ).replace(/\/+$/, '')
-
-  if (!baseUrl) {
-    throw new Error('Provider base URL is missing in .env.local')
-  }
-  return `${baseUrl}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`
+  return resolveProviderUrl(
+    import.meta.env.VITE_UPI_PAYOUT_ENDPOINT,
+    'VITE_UPI_PAYOUT_ENDPOINT is missing in .env.local',
+  )
 }
 
 function getProviderToken() {
-  const storedUser = tokenStorage.getUser()
-  const sessionToken =
-    storedUser?.authProvider === 'digiphonepay' ? tokenStorage.getToken() || '' : ''
-
-  const token = cleanEnvValue(
-    sessionToken ||
-      import.meta.env.VITE_PORTAL_TOKEN ||
-      import.meta.env.VITE_BBPS_TOKEN ||
-      tokenStorage.getToken() ||
-      '',
-  )
-    .replace(/^Bearer\s+/i, '')
-    .trim()
-
-  if (!token) {
-    throw new Error('Authentication token is missing for UPI Payout.')
-  }
-  return token
+  return getSharedProviderToken('Authentication token is missing for UPI Payout.')
 }
 
 function buildTxnId(userId) {

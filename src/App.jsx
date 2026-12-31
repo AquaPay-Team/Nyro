@@ -1,4 +1,4 @@
-import { Suspense, lazy, useState, useEffect } from 'react'
+import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Toast from './components/common/Toast'
 import ErrorBoundary from './components/common/ErrorBoundary'
@@ -23,8 +23,6 @@ import {
 } from './hooks/queries/useTransactionsQuery'
 import { sanitizeErrorMessage } from './utils/errorHandler'
 import { FullAppSkeleton } from './components/common/SkeletonLoaders'
-
-const RupayUpiModal = lazy(() => import('./features/wallet/RupayUpiModal'))
 
 const SERVICE_MODAL_PORTAL_CODES = {
   'Add Money': 'addmoney',
@@ -79,7 +77,6 @@ export default function App() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState('All')
-  const [isRupayModalOpen, setIsRupayModalOpen] = useState(false)
   const [isAppLoading, setIsAppLoading] = useState(true)
 
   const {
@@ -158,15 +155,7 @@ export default function App() {
       <ErrorBoundary name="BalanceCardsBoundary">
         <BalanceCards
           onAction={(card) => {
-            if (card.serviceModal === 'Rupay UPI Load') {
-              if (!isPortalServiceEnabled('rupayqr')) {
-                showToast('Rupay UPI Load is currently disabled by Admin.')
-                return
-              }
-              setIsRupayModalOpen(true)
-            } else {
-              handleOpenServiceModal(card.serviceModal)
-            }
+            handleOpenServiceModal(card.serviceModal)
           }}
           onTransfer={() => handleOpenServiceModal('Payout')}
           onShowToast={showToast}
@@ -279,17 +268,6 @@ export default function App() {
           showToast(`Welcome back, ${loggedUser?.name || 'User'}!`)
         }}
       />
-
-      {/* Shared Modals */}
-      <Suspense fallback={null}>
-        {isRupayModalOpen && (
-          <RupayUpiModal
-            isOpen={isRupayModalOpen}
-            onClose={() => setIsRupayModalOpen(false)}
-            onShowToast={showToast}
-          />
-        )}
-      </Suspense>
 
       <Toast toast={toast} />
     </>

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, cleanup, act } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import ServiceWorkspaceView from '../features/services/ServiceWorkspaceView'
@@ -224,7 +224,9 @@ describe('ServiceWorkspaceView', () => {
     expect(screen.getByText('BBPS is currently turned off in Service Manager.')).toBeTruthy()
     expect(screen.getAllByText('Payout').length).toBeGreaterThan(0)
 
-    await portalMasterService.toggleService(34, true)
+    await act(async () => {
+      await portalMasterService.toggleService(34, true)
+    })
     await waitFor(() => {
       expect(screen.getByRole('button', { name: 'BBPS' })).toBeTruthy()
       expect(

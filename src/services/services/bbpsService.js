@@ -1,10 +1,17 @@
-const DEFAULT_BBPS_BASE_URL = 'https://digiphonepay.com/public/api'
-
 function getBbpsConfig() {
-  const baseUrl = String(import.meta.env.VITE_BBPS_BASE_URL || DEFAULT_BBPS_BASE_URL)
+  const baseUrl = String(
+    import.meta.env.VITE_BBPS_BASE_URL ||
+      import.meta.env.VITE_DIGIPHONE_BASE_URL ||
+      import.meta.env.VITE_PORTAL_BASE_URL ||
+      '',
+  )
     .trim()
     .replace(/^['"]+|['"]+$/g, '')
     .replace(/\/+$/, '')
+
+  if (!baseUrl) {
+    throw new Error('BBPS base URL is missing. Set VITE_BBPS_BASE_URL in your .env.local file.')
+  }
 
   const token = String(import.meta.env.VITE_BBPS_TOKEN || '')
     .trim()
